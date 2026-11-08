@@ -291,7 +291,7 @@ export class World {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setIndex(idx);
       g.computeVertexNormals();
-      const map = loader.load('data/' + image);
+      const map = loader.load(this.lake.place.data + image);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = this.light ? 4 : 8;
       const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
@@ -355,7 +355,7 @@ export class World {
       const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
       list.forEach((t, i) => {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.variant * 7);
-        mat.compose(new THREE.Vector3(t.x, t.h, -t.y), q, new THREE.Vector3(t.size, t.size, t.size));
+        mat.compose(new THREE.Vector3(t.x, t.h - this.lake.lowered(t.x, t.y), -t.y), q, new THREE.Vector3(t.size, t.size, t.size));
         m.setMatrixAt(i, mat);
         const gc = greens[Math.floor(t.variant * 5) % 5], k = t.conifer ? 0.8 : 1;
         col.setRGB(gc[0] * k, gc[1] * k, gc[2] * k, THREE.SRGBColorSpace);
@@ -383,6 +383,10 @@ export class World {
         // il terreno qui e' stato spianato: la casa poggia sul nuovo piano
         const g = this.lake.height(mx, my), hgt = clamp(hs.top - hs.bottom - 2, 5, 9);
         hs.bottom = g - 1; hs.top = g + hgt;
+      } else {
+        // appena dietro la base il terreno risale piano a quello vero: la casa scende con lui
+        const d = this.lake.lowered(mx, my);
+        hs.bottom -= d; hs.top -= d;
       }
       const wc = walls[hs.wall % walls.length];
       const rc = hs.wall === 7 ? [0.52, 0.52, 0.54] : hs.wall === 8 ? [0.47, 0.44, 0.42] : roofs[hs.roof % 4];

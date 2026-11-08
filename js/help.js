@@ -78,7 +78,8 @@ const SECTIONS = [
   ]],
   ['VENTO, BARCA E MENU', [
     { t: 'Vento', k: [['1…6'], ['G', 'raffiche']], b: MENU, d: '6, 10, 15, 20, 25 o 30 nodi; raffiche e salti di vento sì o no.' },
-    { t: 'Ora o Sover', k: [['D']], b: MENU, d: 'L\'Ora da sud, il pomeriggio; il Sover da nord, la mattina.' },
+    { t: 'Vento da sud o da nord', k: [['D']], b: MENU, d: 'Da sud il pomeriggio (l\'Ora a Iseo, la Breva sul Lago di Como), da nord la mattina (il Sover, il Tivano).' },
+    { t: 'Lago', k: [['ESC', 'menu, prima riga']], b: MENU, d: 'Il Lago d\'Iseo con la base Sportaction di Castro, o il Lago di Como col centro Marvèlia di Dongo: nel menu, la prima riga.' },
     { t: 'Timone e barca', k: [['B', 'timone'], ['V', 'barca']], b: MENU, d: 'Barra semplice, barra reale o ruota; barca nera SPORTACTION o bianca ITA 09.' },
     { t: 'Ricomincia', k: [['N']], b: MENU, d: 'Di nuovo davanti alla base.', dt: 'Dal menu, uscendo di nuovo in mare.' },
     { t: 'Menu e aiuto', k: [['ESC', 'menu'], ['H', 'aiuto']], b: [['☰', 'in alto a sinistra']], d: 'Nel menu si scelgono vento, barca, aiuti e voci.' },

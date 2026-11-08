@@ -10,12 +10,17 @@ import { Ear } from './listen.js';
 import { renderHelp } from './help.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
 import { BOATS, loadSailLogo } from './textures.js';
+import { currentPlace, choosePlace, PLACE_IDS } from './places.js';
 import { clamp, norm180, twaOf, speedKn, Spec } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
 
 // telefono o tablet: comandi a dito e grafica piu' leggera (?touch=1 o ?touch=0 per provarlo)
 const params = new URLSearchParams(location.search);
+const PLACE = currentPlace();                  // il lago: Iseo (Castro) o Como (Dongo)
+$('loadText').textContent = PLACE.loading;
+$('placeSub').textContent = PLACE.where;
+$('placePhotos').textContent = PLACE.photos;
 const TOUCH = params.has('touch') ? params.get('touch') !== '0' : matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', TOUCH);
 
@@ -24,13 +29,13 @@ async function loadData() {
   let done = 0;
   const cache = {};
   await Promise.all([loadSailLogo(), ...files.map(async (f) => {
-    const r = await fetch('data/' + f);
-    if (!r.ok) throw new Error('manca data/' + f);
+    const r = await fetch(PLACE.data + f);
+    if (!r.ok) throw new Error('manca ' + PLACE.data + f);
     cache[f] = await r.arrayBuffer();
     done++;
     $('loadBar').style.width = `${done / files.length * 70}%`;
   })]);
-  return Lake.load(async (name) => cache[name]);
+  return Lake.load(async (name) => cache[name], PLACE);
 }
 
 async function main() {
@@ -143,8 +148,11 @@ async function main() {
     $('credits').style.visibility = kind === 'help' ? 'hidden' : '';      // sul telefono finirebbe sopra l'aiuto
     if (kind === 'menu') hud.showMenu(sim.settings, changeSetting);
   };
-  function changeSetting(row, d) {
+  function changeSetting(row0, d) {
     const st = sim.settings;
+    // il lago: i dati sono altri, si ricarica la pagina
+    if (row0 === 0) { choosePlace(PLACE_IDS[(PLACE_IDS.indexOf(PLACE.id) + (d > 0 ? 1 : PLACE_IDS.length - 1)) % PLACE_IDS.length]); return; }
+    const row = row0 - 1;
     if (row === 0) { st.windIndex = (st.windIndex + d + WINDS.length) % WINDS.length; sim.applyWind(); }
     if (row === 1) { st.gusts = !st.gusts; sim.applyWind(); }
     if (row === 2) { st.windFrom = (st.windFrom + 1) % 2; sim.reset(); world.wake.reset(); }

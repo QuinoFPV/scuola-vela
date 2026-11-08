@@ -260,10 +260,10 @@ body.touch #markPtr { width: 58px; height: 58px; }
   #sheets .acts button { height: 30px; padding: 0 6px; font-size: 10px; }
   #sheets .calls button { height: 30px; min-width: 150px; font-size: 10px; }
 
-  .card h1 { font-size: 30px; }
+  .card h1 { font-size: 26px; }
   .card .sub { font-size: 12px; margin: 2px 0 8px; }
   #menuRows { padding: 4px 16px; }
-  #menuRows .row { font-size: 13px; padding: 3px 0; }
+  #menuRows .row { font-size: 13px; padding: 2px 0; }
   #menuRows b { padding: 0 12px; }
   .card button { margin-top: 8px; font-size: 17px; }
   .card .hint { font-size: 12px; margin: 4px 0 0; }

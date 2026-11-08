@@ -30,7 +30,8 @@ export class Waves {
 }
 
 export const WINDS = [['LEGGERO', 6], ['MODERATO', 10], ['TESO', 15], ['FRESCO', 20], ['FORTE', 25], ['MOLTO FORTE', 30]];
-/** I venti del Sebino: l'Ora sale da sud il pomeriggio, il Sover scende da nord la mattina. */
+/** I venti del Sebino: l'Ora sale da sud il pomeriggio, il Sover scende da nord la mattina. Ogni lago ha i suoi
+ *  (lake.winds, da places.js: sul Lario la Breva e il Tivano); questi valgono per il Lago d'Iseo. */
 export const DIRECTIONS = [['ORA', 'da sud, pomeriggio', 180], ['SOVER', 'da nord, mattina', 0]];
 export const STEERING = ['BARRA SEMPLICE (freccia = verso)', 'BARRA REALE (spingi a sinistra, vai a dritta)', 'RUOTA'];
 export const COURSE = [0, 2, 1];
@@ -96,7 +97,8 @@ export class Simulation {
     this.reset();
   }
   get windKn() { return WINDS[this.settings.windIndex][1]; }
-  get windDir() { return norm360(this.lake.axis + DIRECTIONS[this.settings.windFrom][2]); }
+  get winds() { return this.lake.winds ?? DIRECTIONS; }
+  get windDir() { return norm360(this.lake.axis + this.winds[this.settings.windFrom][2]); }
 
   /** Ricomincia: barca davanti alla base, al traverso verso il largo. */
   reset() {
@@ -128,7 +130,7 @@ export class Simulation {
     this.ironsTimer = 0;
     this.waves.amp = Waves.amplitude(this.windKn) * 0.55;
     this.waves.dirRad = rad(this.wind.baseDir + 180);
-    this.say(`${DIRECTIONS[this.settings.windFrom][0]} ${this.windKn} NODI · SI ESCE DALLA BASE: TRAVERSO ${lee > 0 ? 'MURE A SINISTRA' : 'MURE A DRITTA'}`, 'info', true);
+    this.say(`${this.winds[this.settings.windFrom][0]} ${this.windKn} NODI · SI ESCE DALLA BASE: TRAVERSO ${lee > 0 ? 'MURE A SINISTRA' : 'MURE A DRITTA'}`, 'info', true);
   }
 
   /** Boe allineate al vento: bolina a 300 m sopravento del centro, poppa a 250 m sottovento, una di traverso.

@@ -1,6 +1,7 @@
-// Il lago d'Iseo intorno alla base Sportaction (spiaggia di Castro): quote, profondita',
-// contorni, alberi e case. Origine = punto di partenza; x = est, y = nord (metri).
+// Il lago intorno alla base della scuola (Iseo: spiaggia Sportaction di Castro; Como: centro Marvelia di Dongo):
+// quote, profondita', contorni, alberi e case. Origine = punto di partenza; x = est, y = nord (metri).
 import { clamp, dirVec, norm360, add, mul, Rng } from './physics.js';
+import { PLACES } from './places.js';
 
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -17,9 +18,11 @@ class Grid {
 }
 
 export class Lake {
-  /** load(name) deve restituire un ArrayBuffer (o del testo per info.json). */
-  static async load(fetchBuffer) {
+  /** load(name) deve restituire un ArrayBuffer (o del testo per info.json); place: il lago, da places.js. */
+  static async load(fetchBuffer, place = PLACES.iseo) {
     const lake = new Lake();
+    lake.place = place;
+    lake.winds = place.winds;
     const t = new DataView(await fetchBuffer('terrain.bin'));
     let off = 4;
     lake.grids = [];
@@ -43,6 +46,8 @@ export class Lake {
     const info = JSON.parse(new TextDecoder().decode(await fetchBuffer('info.json')));
     lake.axis = info.axis;
     lake.shoreOut = norm360(info.axis + 90);
+    // verso il largo: dalla base l'acqua profonda e' da una parte dell'asse (a Castro e a Dongo a est, sulla riva ovest)
+    if (lake.depth(mul(dirVec(lake.shoreOut), 300)) < lake.depth(mul(dirVec(lake.shoreOut + 180), 300))) lake.shoreOut = norm360(lake.shoreOut + 180);
     const out = dirVec(lake.shoreOut);
     // il campo un po' piu' al largo, dove c'e' spazio per un percorso di 600 m
     lake.center = { x: info.center[0] + out.x * 250, y: info.center[1] + out.y * 250 };
@@ -98,9 +103,25 @@ export class Lake {
       Object.assign(p, { tx, ty, nx, ny });
     });
     this.shore = shore;
+    if (this.place.base === 'dongo') {
+      // a Dongo il modello del terreno vede la riva 10 m sopra il lago; il prato del centro e' poco sopra l'acqua
+      this.roadIn = () => 45;                                         // fin dove arriva il prato della base
+      this.stripS = 280;
+      this.flattenStrip(300, 200);
+      this.layoutDongo();
+      return;
+    }
     this.roadIn = (s) => 32 + 14 * smooth(40, 90, s);               // dietro la Marini Marmi la strada si allontana
-    // spiana la striscia sulla griglia fine
+    this.stripS = 520;
+    this.flattenStrip(560, 380);
+    this.layoutBase();
+  }
+
+  /** Spiana la striscia tra il lago e la strada (roadIn) sulla griglia fine, tutta fino a s1 lungo la riva e sfumando
+   *  fino a s0; dietro la strada il terreno risale a quello vero. dropped: di quanto si e' abbassato, per case e alberi. */
+  flattenStrip(s0, s1) {
     const g = this.inner, n = g.n, half = g.half;
+    this.dropped = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = -half + 2 * half * i / (n - 1), y = -half + 2 * half * j / (n - 1);
       if (Math.abs(x) > 1100 || Math.abs(y) > 1100) continue;
@@ -109,7 +130,7 @@ export class Lake {
       if (!q || q.inland > 130) continue;
       // acqua vera solo oltre la riva di OpenStreetMap: le celle da 10 m la sbordavano a terra
       if (h <= 0 && q.inland < 1.5) continue;
-      const w = smooth(560, 380, Math.abs(q.s));
+      const w = smooth(s0, s1, Math.abs(q.s));
       if (w <= 0) continue;
       const road = this.roadIn(q.s);
       let target;
@@ -117,8 +138,15 @@ export class Lake {
       else if (q.inland < road + 4.5) target = 3.6;
       else target = 3.8 + (Math.max(h, 3.8) - 3.8) * smooth(road + 4.5, road + 45, q.inland);
       g.h[j * n + i] = Math.round((h + (target - h) * w) * 10);
+      this.dropped[j * n + i] = h - g.h[j * n + i] / 10;
     }
-    this.layoutBase();
+  }
+  /** Di quanti metri e' stato abbassato il terreno spianando la base (positivo = piu' basso di prima). */
+  lowered(x, y) {
+    const g = this.inner;
+    if (!this.dropped || Math.abs(x) >= g.half || Math.abs(y) >= g.half) return 0;
+    this.droppedGrid ??= new Grid(g.n, g.half, this.dropped);
+    return this.droppedGrid.value(x, y) * 10;                       // Grid conta in decimetri
   }
 
   /** Posizione rispetto alla riva della base: s lungo la riva (nord +), inland = distanza da riva. */
@@ -157,12 +185,12 @@ export class Lake {
   inBaseStrip(x, y) {
     if (Math.hypot(x, y) > 800) return false;
     const q = this.shorePos(x, y);
-    return q !== null && Math.abs(q.s) < 520 && q.inland > -5 && q.inland < this.roadIn(q.s) + 12;
+    return q !== null && Math.abs(q.s) < this.stripS && q.inland > -5 && q.inland < this.roadIn(q.s) + 12;
   }
 
   layoutBase() {
     const rng = new Rng(2025);
-    const B = { umbrellas: [], buildings: [], moorings: [], flags: [] };
+    const B = { umbrellas: [], buildings: [], moorings: [], flags: [], road: true, flagText: 'SPORTACTION' };
     // ombrelloni sul prato, a sud della base
     for (const d of [-8, -14, -20]) for (let s = -112; s <= -36; s += 5.5) B.umbrellas.push(this.basePoint(s + (d === -14 ? 2.7 : 0), d));
     // edifici della base (pianta allineata alla riva): punto ristoro, magazzino, ufficio
@@ -176,12 +204,41 @@ export class Lake {
     B.flags = [this.basePoint(-30, -3), this.basePoint(-4, -3)];
     B.pier = { from: this.basePoint(-22, -2), to: this.basePoint(-22, 14) };
     B.sock = this.basePoint(-6, -6);
-    // barche all'ormeggio nella baia, lasciando libero il corridoio d'uscita lungo la rotta di partenza: la boa a
-    // piu' di 24 m dalla rotta, cosi' anche la barca girata col vento (fino a 10 m dalla boa) resta a 14 m
+    this.placeMoorings(B, rng, 22, -170, 280);
+    // gavitello della scuola, fuori dal campo d'ormeggio a sud del pontile: sottovento, sia con l'Ora sia col Sover,
+    // c'e' acqua libera per risalire di bolina e arrivarci prua al vento senza passare tra le barche
+    const g = this.basePoint(-75, 215);
+    B.gav = { x: g.x, y: g.y };
+    this.base = B;
+  }
+
+  /** Il centro Marvelia a Dongo (loc. Bersaglio): area piana sul delta, con gli edifici del circolo (quelli veri, da
+   *  OpenStreetMap), il prato col bar, le derive sui carrelli, le bandiere, la manica a vento (si fa anche kite),
+   *  un pontile e qualche barca all'ormeggio. La statale Regina passa piu' all'interno, tra le case: niente strada
+   *  lungo la riva e niente terreno da spianare. */
+  layoutDongo() {
+    const rng = new Rng(2026);
+    const B = { umbrellas: [], buildings: [], moorings: [], flags: [], dinghies: [], road: false, flagText: 'MARVÈLIA' };
+    for (const d of [-12, -18]) for (let s = 18; s <= 44; s += 6.5) B.umbrellas.push(this.basePoint(s + (d === -18 ? 3 : 0), d));
+    // derive sui carrelli in file sul prato, con la prua verso il lago
+    for (let s = -60; s <= -14; s += 3.2) for (const d of [-9, -15]) B.dinghies.push({ ...this.basePoint(s + (d === -15 ? 1.6 : 0), d), len: rng.range(4.2, 4.8) });
+    B.flags = [this.basePoint(-8, -3), this.basePoint(10, -3), this.basePoint(-34, -3)];
+    B.pier = { from: this.basePoint(2, -2), to: this.basePoint(2, 16) };
+    B.sock = this.basePoint(14, -6);
+    this.placeMoorings(B, rng, 10, -200, 200);
+    const g = this.basePoint(-75, 215);
+    B.gav = { x: g.x, y: g.y };
+    this.base = B;
+  }
+
+  /** Barche all'ormeggio davanti alla base, tra s0 e s1 lungo la riva, lasciando libero il corridoio d'uscita lungo la
+   *  rotta di partenza: la boa a piu' di 24 m dalla rotta, cosi' anche la barca girata col vento (fino a 10 m dalla
+   *  boa) resta a 14 m. */
+  placeMoorings(B, rng, count, s0, s1) {
     const start = this.startPoint(), out = dirVec(this.shoreOut), left = dirVec(this.shoreOut - 90);
     let tries = 0;
-    while (B.moorings.length < 22 && tries++ < 600) {
-      const s = rng.range(-170, 280), d = rng.range(28, 165);
+    while (B.moorings.length < count && tries++ < 600) {
+      const s = rng.range(s0, s1), d = rng.range(28, 165);
       const p = this.basePoint(s, d), rx = p.x - start.x, ry = p.y - start.y;
       if (rx * out.x + ry * out.y > -60 && rx * out.x + ry * out.y < 260 && Math.abs(rx * left.x + ry * left.y) < 24) continue;
       if (this.depth(p) < 4) continue;
@@ -189,11 +246,6 @@ export class Lake {
       const motor = rng.unit() < 0.3;
       B.moorings.push({ x: p.x, y: p.y, motor, len: motor ? rng.range(5, 7) : rng.range(6.5, 9), turn: rng.range(-14, 14) });
     }
-    // gavitello della scuola, fuori dal campo d'ormeggio a sud del pontile: sottovento, sia con l'Ora sia col Sover,
-    // c'e' acqua libera per risalire di bolina e arrivarci prua al vento senza passare tra le barche
-    const g = this.basePoint(-75, 215);
-    B.gav = { x: g.x, y: g.y };
-    this.base = B;
   }
 
   /** Quota del terreno (m sul lago); sott'acqua e' negativa (profondita'). */

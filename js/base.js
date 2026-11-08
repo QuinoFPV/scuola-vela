@@ -1,6 +1,8 @@
-// La base Sportaction sulla spiaggia di Castro, come nelle foto aeree: statale SS469 lungo la riva,
-// prato con ombrelloni, punto ristoro, magazzino con l'insegna, bandiere, pontile, manica a vento,
+// La base della scuola. Iseo: la base Sportaction sulla spiaggia di Castro, come nelle foto aeree: statale SS469
+// lungo la riva, prato con ombrelloni, punto ristoro, magazzino con l'insegna, bandiere, pontile, manica a vento,
 // il capannone Marini Marmi a nord e le barche all'ormeggio nella baia (che si girano col vento).
+// Como: il centro Marvelia di Dongo, con gli edifici veri del circolo (dalle case di OpenStreetMap), il prato con gli
+// ombrelloni del bar, le derive sui carrelli, bandiere, pontile, manica a vento e qualche barca all'ormeggio.
 import * as THREE from './vendor/three.module.min.js';
 import { hullGeometry, halfBeam, sheer, tAt, rod } from './boat.js';
 import { rad, dirVec } from './physics.js';
@@ -32,7 +34,7 @@ export function buildBase(lake) {
   });
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
   const rp = [], ruv = [], ri = [];
-  for (let s = -560, k = 0; s <= 560; s += 4, k++) {
+  for (let s = -560, k = 0; B.road && s <= 560; s += 4, k++) {
     const c = lake.basePoint(s, -lake.roadIn(s));
     for (const side of [-1, 1]) {
       const x = c.x + c.nx * 3.75 * side, y = c.y + c.ny * 3.75 * side;
@@ -122,12 +124,12 @@ export function buildBase(lake) {
     root.add(grp);
   }
 
-  // --- bandiere a vela SPORTACTION -----------------------------------------------------------
+  // --- bandiere a vela con il nome della scuola ---------------------------------------------------
   const flagTex = canvasTex(128, 512, (g, w, h) => {
     g.fillStyle = '#121418'; g.fillRect(0, 0, w, h);
     g.save(); g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2);
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'italic bold 62px "Helvetica Neue", Arial, sans-serif'; g.fillText('SPORTACTION', 0, 0);
+    g.font = 'italic bold 62px "Helvetica Neue", Arial, sans-serif'; g.fillText(B.flagText, 0, 0, h * 0.92);
     g.restore();
   });
   for (const f of B.flags) {
@@ -175,6 +177,27 @@ export function buildBase(lake) {
 
   // --- barche all'ormeggio -------------------------------------------------------------------
   const hullGeo = hullGeometry();
+
+  // --- derive sui carrelli (Dongo): scafo bianco, albero smontato sul carrello, la prua verso il lago --------------
+  if (B.dinghies?.length) {
+    const colors = [0xf3f4f5, 0xf3f4f5, 0xd8e6f2, 0xe8402c, 0x2d5fb0];
+    for (const [i, d] of B.dinghies.entries()) {
+      const grp = new THREE.Group(), k = d.len / 7.9;
+      grp.position.set(d.x, ground(d) + 0.45, -d.y);
+      grp.rotation.y = Math.atan2(d.nx, -d.ny) + Math.PI;            // prua (-Z locale) verso l'acqua
+      const hull = new THREE.Mesh(hullGeo, std(colors[i % colors.length], 0.3));
+      hull.scale.set(k * 1.05, k * 0.55, k);
+      grp.add(hull);
+      grp.add(rod(V(0, 0.55, -1.6), V(0, 0.55, 2.4), 0.04, std(0xbfc4c8, 0.3, 0.6)));       // albero smontato
+      for (const z of [-1.2, 1.2]) for (const x of [-0.45, 0.45]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10), std(0x1c1c1c, 0.8));
+        wheel.rotation.z = Math.PI / 2; wheel.position.set(x * (z > 0 ? 1 : 0.2), -0.29, z);
+        if (z > 0 || x > 0) grp.add(wheel);
+      }
+      grp.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      root.add(grp);
+    }
+  }
   const white = std(0xf3f4f5, 0.25), covers = [0x1f4a8c, 0x2e6b4f, 0x8c1f1f, 0x2b2b2b];
   const deckShape = new THREE.Shape();
   for (let i = 0; i <= 20; i++) { const t = i / 20; deckShape[i ? 'lineTo' : 'moveTo'](halfBeam(t) * 0.99, 3.95 - 7.9 * t); }

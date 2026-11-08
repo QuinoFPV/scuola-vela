@@ -1,6 +1,6 @@
 # Scuola di Vela — versione web
 
-Il simulatore della scuola Sportaction sul Lago d'Iseo, nel browser e per computer. La fisica, il vento, i consigli dell'istruttore, il giro delle boe e la moviola sono gli stessi della versione Mac.
+Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versione, del centro Marvèlia di Dongo sul Lago di Como), nel browser e per computer. La fisica, il vento, i consigli dell'istruttore, il giro delle boe e la moviola sono gli stessi della versione Mac.
 
 ## Novità rispetto al Mac
 - **Due barche**, da scegliere nel menu o col tasto V:
@@ -144,6 +144,17 @@ Il test automatico confronta con la polare ORC:
 - di bolina: VMG con 10 nodi;
 - col fiocco: 60°, 75° e 90°;
 - con lo spi: 120°, 150° e il VMG di poppa.
+
+## Lago di Como: il centro Marvèlia di Dongo
+Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
+- **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo; la scelta resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.
+- **Il punto:** su OpenStreetMap l'edificio del circolo "Skiffsailing" in loc. Bersaglio, cioè l'indirizzo del centro Marvèlia (46,1346 N, 9,2907 E). La riva davanti va verso est-sud-est (126°).
+- **I venti:** la Breva da sud il pomeriggio e il Tivano da nord la mattina, lungo l'asse del lago vicino a Dongo (36° dal nord: in questo tratto il lago gira verso Colico). D li cambia come Ora e Sover.
+- **La base:** gli edifici del centro sono quelli veri di OpenStreetMap. Il gioco aggiunge il prato con gli ombrelloni del bar, due file di derive sui carrelli (si fanno corsi su derive e skiff), tre bandiere MARVÈLIA, la manica a vento (si fa anche kite), un pontile e 10 barche all'ormeggio fuori dal corridoio d'uscita. Niente strada lungo la riva: la statale Regina passa più all'interno, tra le case.
+  - Il modello del terreno vede la riva 10 m sopra il lago; il prato del centro è invece poco sopra l'acqua. Come a Castro si spiana una striscia di 45 m lungo la riva (per 280 m da una parte e dall'altra della base) e dietro il terreno risale a quello vero entro 90 m. Case e alberi in quella fascia scendono col terreno (vale anche per Iseo, dove prima nella fascia di raccordo restavano un po' sollevati).
+- **Il campo:** il centro del campo è il punto d'acqua libera (almeno 450 m da riva) più vicino, spostato di 250 m verso il largo, come a Iseo: 67 m di fondo. Partenza con 7,5 m di fondo; boe a 49, 67 e 53 m di fondo; gavitello della scuola a 25 m di fondo.
+- **Le foto satellitari:** il server EOX delle foto usate per Iseo non risponde più (e il suo indirizzo nuovo vuole la registrazione). Per Dongo si usano le immagini Sentinel-2 originali dell'archivio pubblico Copernicus su AWS: quattro giornate estive senza nuvole (24/8/2022, 19/8/2023, 8/8/2025, 13/8/2025). Per ogni punto si prende il colore di mezzo, così spariscono nuvole e ombre; poi luminosità e contrasto si portano a quelli delle foto di Iseo, così i due laghi sembrano fotografati allo stesso modo. La riga chiara verso est è vera: è il canale dritto con cui l'Adda entra nel lago a Colico.
+- **Prove:** partenza, boe, gavitello, corridoio libero e nomi dei venti; le lezioni del gavitello, del giro delle boe e dell'uomo a mare fatte dal pilota con tre stelle, con la Breva e col Tivano.
 
 ## Lezioni guidate
 Un percorso a tappe come a scuola, in otto lezioni: le andature, la virata, la strambata, prua al vento e ripartenza, le vele a mano, uomo a mare, il gavitello, il giro delle boe.
@@ -362,11 +373,16 @@ node test/selftest.mjs
 Controlla polare, virata, prua al vento, strambata, bilanciamento, secche, giro delle boe, moviola, uomo a mare, gavitello, chiamata delle manovre e voci.
 
 ## Dati
-Sono preparati da `Gaming/Mac/Scuola Vela/tools/export_web.py`, a partire da quelli della versione Mac.
+Quelli del Lago d'Iseo (`data/`) sono preparati da `Gaming/Mac/Scuola Vela/tools/export_web.py`, a partire da quelli della versione Mac. Quelli del Lago di Como (`data/dongo/`) da `tools/prepara_lago.py`, che fa tutto in un colpo solo per un luogo qualsiasi (elencato in `PLACES` dentro lo script):
+```
+python3 tools/prepara_lago.py dongo CARTELLA_CACHE [TCI.tif ...]
+```
+Le immagini TCI.tif (Sentinel-2 a colori veri) servono quando il server EOX non risponde; per leggerle ci vuole `tifffile` con `imagecodecs`.
 
 Fonti:
 - contorno ed edifici © OpenStreetMap contributors (ODbL);
-- Sentinel-2 cloudless 2016 di EOX IT Services, s2maps.eu (CC BY 4.0, dati Copernicus);
+- Iseo: Sentinel-2 cloudless 2016 di EOX IT Services, s2maps.eu (CC BY 4.0, dati Copernicus);
+- Como: dati Copernicus Sentinel-2 modificati (2022-2025), dall'archivio pubblico su AWS (earth-search.aws.element84.com);
 - quote Terrarium (AWS Open Data).
 
-I crediti compaiono in basso a destra nella pagina.
+I crediti compaiono in basso a destra nella pagina, con le foto del lago scelto.

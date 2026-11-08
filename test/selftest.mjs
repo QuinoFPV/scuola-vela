@@ -8,6 +8,7 @@ import { Simulation, Coach, COURSE, WINDS, MOB, mobPlan, GAV, gavPlan, CALL } fr
 import { speechText, Voice } from '../js/voice.js';
 import { heardCommands, Ear } from '../js/listen.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex } from '../js/lessons.js';
+import { PLACES } from '../js/places.js';
 
 const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
 let failures = 0;
@@ -133,6 +134,8 @@ check(at30[3].heel < at30[2].heel && at30[2].heel < at30[0].heel && at30[3].heel
 
 // lago
 const lake = await Lake.load(async (name) => { const b = readFileSync(dataDir + name); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); });
+// il Lago di Como, col centro Marvelia di Dongo (prove in fondo)
+const lakeD = await Lake.load(async (name) => { const b = readFileSync(dataDir + 'dongo/' + name); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }, PLACES.dongo);
 check(lake.rings.length > 10 && lake.rings[0].length > 500, `contorno del lago (${lake.rings[0].length} punti, ${lake.rings.length - 1} isole)`);
 const behind = mul(dirVec(lake.shoreOut + 180), 30);
 check(lake.height(behind.x, behind.y) > 0, `alle spalle della base c'è la spiaggia (${f1(lake.height(behind.x, behind.y))} m)`);
@@ -825,8 +828,8 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       return toward(sm, add(M, mul(dirVec(bearing(sub(M, b.pos)) + 90), 10)));
     },
   };
-  const lesson2 = (id, windFrom = 0, meddle = null) => {
-    const def = LESSONS.find((l) => l.id === id), sm = new Simulation(lake);
+  const lesson2 = (id, windFrom = 0, meddle = null, lk = lake) => {
+    const def = LESSONS.find((l) => l.id === id), sm = new Simulation(lk);
     Object.assign(sm.settings, { windIndex: lessonWindIndex(def), gusts: false, aids: true, voices: 0, windFrom });
     sm.reset(); sm.wind.shifts = false; sm.autoTrim = true; sm.forceCalls = true;
     placeForLesson(sm, def);
@@ -855,6 +858,21 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   const mo = lesson2('uomo', 0, (sm, run, t) => { if (run.step.title === 'UOMO A MARE' && t > 12 && !thrown) { thrown = t; sm.manOverboard(); } });
   check(mo.run.done && mo.run.stars === 3 && thrown && !pr.run.errors(pr.sm).length,
     `prua al vento apposta non conta come errore; salvagente annullato a ${f0(thrown)} s e ributtato, lezione finita in ${f0(mo.t)} s`);
+
+  // Lago di Como, centro Marvelia di Dongo: si parte in acqua verso il largo, le boe e il gavitello sono in acqua
+  // libera, il corridoio d'uscita e' libero, i venti sono la Breva e il Tivano; le lezioni che partono da posti propri
+  // (gavitello, boe) e l'uomo a mare si fanno con tre stelle con tutti e due i venti
+  const dg = new Simulation(lakeD), st0 = lakeD.startPoint(), out = dirVec(lakeD.shoreOut);
+  const corridor = lakeD.base.moorings.every((m) => { const r = sub(m, st0), a = r.x * out.x + r.y * out.y; return a < -60 || a > 260 || Math.abs(r.x * out.y - r.y * out.x) >= 24; });
+  const names = [0, 1].map((k) => { dg.settings.windFrom = k; dg.reset(); return dg.message.split(' ')[0]; });
+  check(lakeD.depth(st0) > 3 && lakeD.depth(add(st0, mul(out, 150))) > 15 && dg.marks.every((m) => lakeD.depth(m) > 15) && lakeD.depth(lakeD.base.gav) > 8 && corridor
+    && names.join() === 'BREVA,TIVANO' && lakeD.base.dinghies.length > 10,
+    `Dongo: partenza con ${f1(lakeD.depth(st0))} m di fondo verso ${f0(lakeD.shoreOut)}°, boe a ${dg.marks.map((m) => f0(lakeD.depth(m))).join('/')} m di fondo, gavitello a ${f0(lakeD.depth(lakeD.base.gav))} m, ${lakeD.base.moorings.length} barche all'ormeggio fuori dal corridoio, venti ${names.join(' e ')}`);
+  for (const id of ['gavitello', 'boe', 'uomo']) for (const windFrom of [0, 1]) {
+    const { run, sm, t } = lesson2(id, windFrom, null, lakeD);
+    check(run.done && run.stars === 3 && t < run.def.par * 0.7 && !sm.stats.aground,
+      `Dongo, lezione «${run.def.title}» con ${names[windFrom].toLowerCase()}: ${f0(t)} s, ${run.stars ?? 0} stelle${run.done ? '' : ` (ferma a ${run.step.title})`}${run.errors(sm).map(([l, n]) => `, ${n} ${l}`).join('')}`);
+  }
 }
 
 console.log(failures === 0 ? 'TUTTO OK' : `${failures} ERRORI`);

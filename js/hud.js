@@ -27,7 +27,7 @@ export class HUD {
     this.map = hiDPI($('map'), 200, 220, k);
     this.tell = hiDPI($('tellCanvas'), 226, 96, k);
     this.helm = hiDPI($('helmCanvas'), 230, 104, k);
-    this.menuRow = 0;
+    this.menuRow = 1;                            // il vento: la riga 0 (il lago) ricarica la pagina
     this.textTime = -1;
     this.phone = matchMedia('(max-height: 520px)');       // telefono in orizzontale: strumenti ridotti
     this.ptr = { el: $('markPtr'), tag: $('markTag'), v: new Vector3(), shown: false, size: 0, text: null, b: null, t: 0, side: 1, mob: false };
@@ -377,7 +377,7 @@ export class HUD {
     g.fillStyle = '#fff'; g.font = 'bold 12px "Avenir Next", sans-serif'; g.textAlign = 'center';
     g.fillText('N', cx, cy - R + 16);
     g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '11px "Avenir Next", sans-serif';
-    g.fillText("LAGO D'ISEO · 3 km", cx, 214);
+    g.fillText(`${this.lake.place?.lake ?? "LAGO D'ISEO"} · 3 km`, cx, 214);
   }
 
   /** Barra (vista dall'alto) o ruota, e inclinometro. */
@@ -442,10 +442,12 @@ export class HUD {
 
   // --- menu e aiuto ---------------------------------------------------------------------------
   menuRows(st) {
+    const winds = this.lake.winds ?? DIRECTIONS;
     return [
+      ['LAGO', this.lake.place?.name ?? "ISEO · CASTRO"],
       ['VENTO', `${WINDS[st.windIndex][0]}  ${WINDS[st.windIndex][1]} NODI`],
       ['RAFFICHE E SALTI', st.gusts ? 'SÌ' : 'NO (vento costante)'],
-      ['DIREZIONE', `${DIRECTIONS[st.windFrom][0]} (${DIRECTIONS[st.windFrom][1]})`],
+      ['DIREZIONE', `${winds[st.windFrom][0]} (${winds[st.windFrom][1]})`],
       ['TIMONE', STEERING[st.steering]],
       ['BARCA', BOATS[st.boat].name],
       ['AIUTI ISTRUTTORE', st.aids ? 'SÌ' : 'NO'],
