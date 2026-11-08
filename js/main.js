@@ -9,7 +9,7 @@ import { Voice } from './voice.js';
 import { Ear } from './listen.js';
 import { renderHelp } from './help.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
-import { BOATS, loadSailLogo } from './textures.js';
+import { loadSailLogo } from './textures.js';
 import { currentPlace, choosePlace, PLACE_IDS } from './places.js';
 import { clamp, norm180, twaOf, speedKn, Spec } from './physics.js';
 
@@ -18,6 +18,7 @@ const $ = (id) => document.getElementById(id);
 // telefono o tablet: comandi a dito e grafica piu' leggera (?touch=1 o ?touch=0 per provarlo)
 const params = new URLSearchParams(location.search);
 const PLACE = currentPlace();                  // il lago: Iseo (Castro) o Como (Dongo)
+const BOATS = PLACE.boats;                     // le barche della scuola di quel lago
 $('loadText').textContent = PLACE.loading;
 $('placeSub').textContent = PLACE.where;
 $('placePhotos').textContent = PLACE.photos;
@@ -58,6 +59,7 @@ async function main() {
   sim.settings.boat = 0;
   sim.autoTrim = true;                         // si parte sempre con le vele regolate in automatico
   const world = new World(renderer, lake, { light: TOUCH });
+  world.boat.setStyle(BOATS[0].sails);           // a Dongo si parte con la barca di Marvelia
   const hud = new HUD(lake, TOUCH);
   const audio = new Audio();
   const voice = new Voice();

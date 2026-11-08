@@ -185,7 +185,7 @@ export class BoatModel {
     this.mainMat = sailMaterial(null, this.sunDirView);
     this.jibMat = sailMaterial(null, this.sunDirView);
     this.stormMat = sailMaterial(stormTexture(), this.sunDirView);
-    this.spiMat = sailMaterial(spiTexture(), this.sunDirView);
+    this.spiMat = sailMaterial(null, this.sunDirView);
     this.buildHull();
     this.buildDeck();
     this.buildRig();
@@ -196,7 +196,7 @@ export class BoatModel {
     this.setStyle('black');
   }
 
-  /** Barca nera (SPORTACTION.IT sul fiocco) o bianca (ITA 09). */
+  /** Barca nera (SPORTACTION.IT sul fiocco), bianca (ITA 09) o Marvelia (bianca e blu, col guidone sulla randa). */
   setStyle(style) {
     if (this.style === style) return;
     this.style = style;
@@ -205,7 +205,10 @@ export class BoatModel {
     this.reefBundle.material.color.set(style === 'black' ? 0x1c1d20 : 0xeeeeea);
     this.jibMat.map = k('jib', () => sailTexture(style, false));
     this.hullMat.map = k('hull', () => hullTexture(style));
-    for (const m of [this.mainMat, this.jibMat, this.hullMat]) m.needsUpdate = true;
+    this.spiMat.map = k('spi', () => spiTexture(style));
+    const word = style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
+    this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word)); m.needsUpdate = true; });
+    for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
 
   buildHull() {
@@ -343,11 +346,11 @@ export class BoatModel {
     }
     this.tilt.add(rod(STAY0, STAY1, 0.007, this.lineMat, 5));
     this.tilt.add(rod(V(0, HEAD_Y + 0.15, mz), V(0, 0.62, HL - 0.05), 0.006, this.lineMat, 5));
-    // boma bianco con SPORTACTION sui due lati
+    // boma bianco col nome della scuola sui due lati (la scritta la mette setStyle)
     this.boomPivot = new THREE.Group(); this.boomPivot.position.set(0, BOOM_Y - 0.05, mz); this.tilt.add(this.boomPivot);
     const plain = std(0xf2f2f2, 0.3);
-    const lettered = (c) => new THREE.MeshStandardMaterial({ map: boomTexture(c), roughness: 0.3 });
-    const boom = mesh(new THREE.BoxGeometry(0.08, 0.14, 3.55), [lettered(0.42), lettered(0.58), plain, plain, plain, plain]);
+    this.boomMats = [0.42, 0.58].map((c) => [new THREE.MeshStandardMaterial({ roughness: 0.3 }), c]);
+    const boom = mesh(new THREE.BoxGeometry(0.08, 0.14, 3.55), [this.boomMats[0][0], this.boomMats[1][0], plain, plain, plain, plain]);
     boom.position.z = 1.77;
     this.boomPivot.add(boom);
     this.boomPivot.add(rod(V(0, -0.03, 0.95), V(0, -0.6, 0.12), 0.018, std(0x262626, 0.4)));

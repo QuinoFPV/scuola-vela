@@ -866,8 +866,8 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   const corridor = lakeD.base.moorings.every((m) => { const r = sub(m, st0), a = r.x * out.x + r.y * out.y; return a < -60 || a > 260 || Math.abs(r.x * out.y - r.y * out.x) >= 24; });
   const names = [0, 1].map((k) => { dg.settings.windFrom = k; dg.reset(); return dg.message.split(' ')[0]; });
   check(lakeD.depth(st0) > 3 && lakeD.depth(add(st0, mul(out, 150))) > 15 && dg.marks.every((m) => lakeD.depth(m) > 15) && lakeD.depth(lakeD.base.gav) > 8 && corridor
-    && names.join() === 'BREVA,TIVANO' && lakeD.base.dinghies.length > 10,
-    `Dongo: partenza con ${f1(lakeD.depth(st0))} m di fondo verso ${f0(lakeD.shoreOut)}°, boe a ${dg.marks.map((m) => f0(lakeD.depth(m))).join('/')} m di fondo, gavitello a ${f0(lakeD.depth(lakeD.base.gav))} m, ${lakeD.base.moorings.length} barche all'ormeggio fuori dal corridoio, venti ${names.join(' e ')}`);
+    && names.join() === 'BREVA,TIVANO' && lakeD.base.dinghies.length > 10 && PLACES.dongo.boats[0].sails === 'marvelia' && PLACES.iseo.boats[0].sails === 'black',
+    `Dongo: partenza con ${f1(lakeD.depth(st0))} m di fondo verso ${f0(lakeD.shoreOut)}°, boe a ${dg.marks.map((m) => f0(lakeD.depth(m))).join('/')} m di fondo, gavitello a ${f0(lakeD.depth(lakeD.base.gav))} m, ${lakeD.base.moorings.length} barche all'ormeggio fuori dal corridoio, venti ${names.join(' e ')}, si parte con la barca di Marvèlia`);
   for (const id of ['gavitello', 'boe', 'uomo']) for (const windFrom of [0, 1]) {
     const { run, sm, t } = lesson2(id, windFrom, null, lakeD);
     check(run.done && run.stars === 3 && t < run.def.par * 0.7 && !sm.stats.aground,

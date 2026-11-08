@@ -425,10 +425,11 @@ export class World {
     return new THREE.Mesh(g, m);
   }
 
-  /** Boa gonfiabile da regata: cilindro giallo di 2 m di diametro, alto 2,2 m piu' la cupola, con la fascia SPORTACTION. */
+  /** Boa gonfiabile da regata: cilindro giallo di 2 m di diametro, alto 2,2 m piu' la cupola, con la fascia col nome
+   *  della scuola (SPORTACTION o MARVÈLIA). */
   buildBuoy() {
     const n = new THREE.Group();
-    this.markMap ??= markTexture();
+    this.markMap ??= markTexture(this.lake.base.flagText);
     const side = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.06, 2.2, 48, 1, true),
       new THREE.MeshStandardMaterial({ map: this.markMap, roughness: 0.5 }));
     side.position.y = 0.85;

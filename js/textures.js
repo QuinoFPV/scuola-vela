@@ -14,11 +14,47 @@ function tex(c, srgb = true) {
   return t;
 }
 
-/** Le due barche della scuola. */
-export const BOATS = [
-  { name: 'SPORTACTION NERA', sails: 'black' },
-  { name: 'SPORTACTION BIANCA · ITA 09', sails: 'white' },
-];
+// Le barche delle scuole sono in places.js (boats); qui le loro livree: 'black' e 'white' Sportaction, 'marvelia'.
+
+// Marvelia (Dongo): il blu della croce del guidone, l'arancione della "e" e l'azzurro del sito (logo di marvelia.it)
+const MV = { navy: '#222e54', orange: '#e27d45', sky: '#4db1f4' };
+
+/** Il guidone di Marvelia: bianco a coda di rondine, con la croce blu e al centro la "e" arancione rovesciata col
+ *  gabbiano azzurro sopra. (x, y) = angolo in alto all'inferitura, h = altezza all'inferitura; largo 1,6 h. */
+function drawBurgee(g, x, y, h) {
+  const w = h * 1.6;
+  g.save();
+  g.translate(x, y);
+  const shape = () => {
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h * 0.3); g.lineTo(w * 0.8, h * 0.5); g.lineTo(w, h * 0.7); g.lineTo(0, h); g.closePath();
+  };
+  shape(); g.fillStyle = '#ffffff'; g.fill();
+  g.save(); shape(); g.clip();
+  g.fillStyle = MV.navy;
+  g.fillRect(0, h * 0.4, w, h * 0.2);                     // braccio lungo della croce
+  g.fillRect(w * 0.26, 0, h * 0.2, h);                     // braccio corto, vicino all'inferitura
+  g.restore();
+  shape(); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = Math.max(1, h * 0.02); g.stroke();
+  // la "e" rovesciata, arancione, sull'incrocio, e il gabbiano azzurro sopra
+  const cx = w * 0.26 + h * 0.1, cy = h * 0.5;
+  g.save(); g.translate(cx, cy); g.scale(-1, 1);
+  g.font = `bold ${h * 0.62}px "Avenir Next", "Helvetica Neue", Arial, sans-serif`;
+  g.fillStyle = MV.orange; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('e', 0, h * 0.02);
+  g.restore();
+  g.strokeStyle = MV.sky; g.lineWidth = h * 0.05; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(cx - h * 0.2, cy - h * 0.3); g.quadraticCurveTo(cx - h * 0.1, cy - h * 0.38, cx, cy - h * 0.29);
+  g.quadraticCurveTo(cx + h * 0.1, cy - h * 0.38, cx + h * 0.2, cy - h * 0.3); g.stroke();
+  g.restore();
+}
+
+/** Una parola centrata in (x, y), con la È nel colore della "e" del logo (MARVÈLIA); le altre lettere in base. */
+function brandWord(g, text, x, y, base, accent = MV.orange) {
+  const parts = text.split(/(È)/).filter(Boolean);
+  let cx = x - parts.reduce((t, p) => t + g.measureText(p).width, 0) / 2;
+  g.textAlign = 'left';
+  for (const p of parts) { g.fillStyle = p === 'È' ? accent : base; g.fillText(p, cx, y); cx += g.measureText(p).width; }
+}
 
 // genoa della Protagonist 7.50 (certificato ORC): inferitura 8,70 m, base 3,83 m (LP 3,59)
 const JIB_FOOT = 3.83, LUFF = 8.7;
@@ -50,7 +86,7 @@ export function loadSailLogo(url = 'img/logo-randa.png') {
 export function sailTexture(style, main) {
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
-  const black = style === 'black';
+  const black = style === 'black', marv = style === 'marvelia';
   g.fillStyle = black ? '#1b1c1f' : '#f3f3f0';
   g.fillRect(0, 0, W, H);
   if (black) {
@@ -78,7 +114,10 @@ export function sailTexture(style, main) {
     }
   }
   if (main) {
-    if (!black) {
+    if (marv) {
+      // nastro blu sull'inferitura; il guidone vicino alla penna e MARVÈLIA a meta' altezza, con l'onda azzurra del logo
+      g.fillStyle = MV.navy; g.fillRect(0, 0, 6, H);
+    } else if (!black) {
       // nastro rosso sull'inferitura e righe nere orizzontali, come sulla randa ITA 09
       g.fillStyle = '#c8302c'; g.fillRect(0, 0, 6, H);
       g.fillStyle = '#151515';
@@ -89,13 +128,25 @@ export function sailTexture(style, main) {
     for (const f of [0.25, 0.42, 0.6, 0.78, 0.9]) g.fillRect(W - 40, yOf(f), 36, 5);
     g.fillStyle = black ? '#2b2c30' : '#e2e2de';
     for (const f of [0.22, 0.42, 0.62, 0.82]) g.fillRect(W * 0.62, yOf(f) - 6, W * 0.36, 12);
-    if (sailLogo) {
+    if (marv) {
+      // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
+      const pxH = H / 8.5, wide = (f) => (W / mainChord(f)) / pxH;
+      // guidone alto 0,75 m (largo 1,2 m), dove la randa e' larga 1,5 m
+      g.save(); g.translate(W * 0.46, yOf(0.74)); g.scale(wide(0.74), 1); drawBurgee(g, -0.6 * pxH, -0.375 * pxH, 0.75 * pxH); g.restore();
+      g.save(); g.translate(W * 0.5, yOf(0.5)); g.scale(wide(0.5), 1);
+      g.font = `italic bold ${0.42 * pxH}px "Avenir Next", "Helvetica Neue", Arial, sans-serif`; g.textBaseline = 'middle';
+      brandWord(g, 'MARVÈLIA', 0, 0, MV.navy);
+      g.strokeStyle = MV.sky; g.lineWidth = 0.04 * pxH;
+      g.beginPath(); g.moveTo(-0.9 * pxH, 0.3 * pxH);
+      g.bezierCurveTo(-0.4 * pxH, 0.22 * pxH, 0.3 * pxH, 0.38 * pxH, 0.9 * pxH, 0.28 * pxH); g.stroke();
+      g.restore();
+    } else if (sailLogo) {
       // logo vicino alla penna, alto 0,6 m: la tela segue la corda, quindi lo si allarga per restare proporzionato
       const f = 0.8, hM = 0.6, wM = hM * sailLogo.width / sailLogo.height;
       const pxW = W / mainChord(f), pxH = H / 8.5;
       g.drawImage(sailLogo, W * 0.44 - wM * pxW / 2, yOf(f) - hM * pxH / 2, wM * pxW, hM * pxH);
     }
-    if (!black) {
+    if (!black && !marv) {
       // la tela segue la corda, che si stringe salendo: le scritte si allargano per restare proporzionate
       const write = (text, f, size, color, font, x = 0.5) => {
         const sx = (W / mainChord(f)) / (H / 8.5);
@@ -112,12 +163,17 @@ export function sailTexture(style, main) {
       g.fillStyle = '#c9d82b';
       g.beginPath(); g.arc(W * 0.555, yOf(0.24) - 2, 5, 0, Math.PI * 2); g.fill();
     }
-  } else if (black) {
-    // SPORTACTION.IT in verticale, dall'alto verso il basso, lettere rivolte verso la balumina
+  } else if (black || marv) {
+    // SPORTACTION.IT (o MARVELIA.IT) in verticale, dall'alto verso il basso, lettere rivolte verso la balumina
     const capH = 72, letterM = 0.36;
     let f = 0.74;
+    if (marv) {
+      // fiocco Marvelia: bianco con la fascia anti-UV azzurra su balumina e base, scritta blu
+      g.fillStyle = MV.sky; g.fillRect(W - 34, 0, 34, H); g.fillRect(0, H - 30, W, 30);
+      f = 0.7;
+    }
     g.font = 'bold 100px "Helvetica Neue Condensed Black", "HelveticaNeue-CondensedBlack", "Arial Narrow", Impact, sans-serif';
-    for (const ch of 'SPORTACTION.IT') {
+    for (const ch of marv ? 'MARVELIA.IT' : 'SPORTACTION.IT') {
       const adv = g.measureText(ch).width;
       const wM = adv / capH * letterM;
       const chord = JIB_FOOT * (1 - f) + 0.08;
@@ -125,7 +181,7 @@ export function sailTexture(style, main) {
       g.translate(W * 0.5, yOf(f));
       g.rotate(Math.PI / 2);
       g.scale((H / LUFF) * letterM / capH, (W / chord) * letterM / capH);
-      g.fillStyle = '#f7f7f7'; g.textBaseline = 'middle';
+      g.fillStyle = marv ? MV.navy : '#f7f7f7'; g.textBaseline = 'middle';
       g.fillText(ch, 0, 0);
       g.restore();
       f -= wM / LUFF;
@@ -138,10 +194,27 @@ export function sailTexture(style, main) {
   return tex(c);
 }
 
-/** Spinnaker della scuola: giallo con la fascia blu, la scritta SPORTACTION.IT e il logo (u = dall'inferitura alla balumina, v = dalla base alla penna). */
-export function spiTexture() {
+/** Spinnaker della scuola: giallo con la fascia blu, la scritta SPORTACTION.IT e il logo; per Marvelia azzurro con la
+ *  fascia blu, MARVELIA.IT e il guidone (u = dall'inferitura alla balumina, v = dalla base alla penna). */
+export function spiTexture(style = 'black') {
   const W = 1024, H = 1024;
   const [c, g] = canvas(W, H);
+  if (style === 'marvelia') {
+    g.fillStyle = MV.sky; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(20,60,110,0.22)'; g.lineWidth = 3;
+    for (let k = 1; k < 10; k++) { g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W * k / 10, H); g.stroke(); }
+    for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(0, H * k / 6); g.lineTo(W, H * k / 6); g.stroke(); }
+    g.fillStyle = MV.navy;
+    g.beginPath(); g.moveTo(0, H * 0.78); g.quadraticCurveTo(W * 0.5, H * 0.5, W, H * 0.66);
+    g.lineTo(W, H * 0.8); g.quadraticCurveTo(W * 0.5, H * 0.66, 0, H * 0.92); g.closePath(); g.fill();
+    g.font = 'bold 74px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle';
+    g.save(); g.translate(W * 0.5, H * 0.715); g.rotate(-0.05); brandWord(g, 'MARVELIA.IT', 0, 0, '#ffffff'); g.restore();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.arc(W * 0.5, H * 0.3, H * 0.17, 0, Math.PI * 2); g.fill();
+    drawBurgee(g, W * 0.5 - H * 0.12, H * 0.3 - H * 0.075, H * 0.15);
+    g.fillStyle = MV.navy; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H); g.fillRect(0, H - 16, W, 16);
+    return tex(c);
+  }
   g.fillStyle = '#ffc20e'; g.fillRect(0, 0, W, H);
   // ferzi a raggiera dalla penna
   g.strokeStyle = 'rgba(150,100,0,0.22)'; g.lineWidth = 3;
@@ -199,7 +272,19 @@ export function hullTexture(style) {
       g.restore();
     }
   };
-  if (style === 'black') {
+  if (style === 'marvelia') {
+    // carena blu, MARVÈLIA a prua con l'onda azzurra del logo sotto, la scuola verso poppa
+    g.fillStyle = MV.navy; g.fillRect(0, yPx(0.05), W, H);
+    g.fillStyle = MV.sky; g.fillRect(0, yPx(0.12), W, yPx(0.05) - yPx(0.12));
+    for (const half of [0, 1]) {
+      const u = (t) => half === 0 ? 0.5 * (1 - t) : 0.5 + 0.5 * t;
+      g.save(); g.translate(W * u(0.24), yPx(0.6)); g.scale(sx, 1);
+      g.font = 'italic bold 64px "Avenir Next", "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle';
+      brandWord(g, 'MARVÈLIA', 0, 0, MV.navy);
+      g.restore();
+    }
+    put('Centro Formazione Vela · Dongo', 0.72, 0.45, '500 34px "Avenir Next", Arial, sans-serif', MV.navy);
+  } else if (style === 'black') {
     put('SPORTACTION', 0.24, 0.6, 'italic bold 64px "Helvetica Neue", Arial, sans-serif', '#142a6b');
   } else {
     put('SPORTACTION', 0.2, 0.55, 'bold 58px "DIN Condensed", "Arial Narrow", Impact, sans-serif', '#8ea2b4');
@@ -208,9 +293,9 @@ export function hullTexture(style) {
   return tex(c);
 }
 
-/** Boma bianco con la scritta SPORTACTION centrata in "center" (0...1). */
-/** Fianco della boa gonfiabile da regata (alta 2,2 m, 1 m di raggio): spicchi, fascia SPORTACTION, linea di galleggiamento. */
-export function markTexture() {
+/** Fianco della boa gonfiabile da regata (alta 2,2 m, 1 m di raggio): spicchi, fascia col nome della scuola, linea di
+ *  galleggiamento. */
+export function markTexture(word = 'SPORTACTION') {
   const W = 2048, H = 512, perM = H / 2.2;
   const [c, g] = canvas(W, H);
   const yPx = (y) => H * (1 - (y + 0.25) / 2.2);                       // y = metri sopra l'acqua
@@ -230,8 +315,8 @@ export function markTexture() {
   for (let k = 0; k < 3; k++) {
     g.save();
     g.translate(W * (k + 0.5) / 3, yPx(1.225)); g.scale(sx, 1);
-    g.font = 'italic bold 64px "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#142a6b'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('SPORTACTION', 0, 2);
+    g.font = 'italic bold 64px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle';
+    brandWord(g, word, 0, 2, word.includes('È') ? MV.navy : '#142a6b');
     g.restore();
   }
   // piede scuro, bagnato
@@ -241,16 +326,16 @@ export function markTexture() {
   return tex(c);
 }
 
-export function boomTexture(center) {
+/** Boma bianco con la scritta della scuola centrata in "center" (0...1). */
+export function boomTexture(center, word = 'SPORTACTION') {
   const W = 1024, H = 44;
   const [c, g] = canvas(W, H);
   g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H);
   g.save();
   g.translate(W * center, H / 2);
   g.scale((W / 3.35) / (H / 0.14), 1);
-  g.font = 'italic bold 30px "Helvetica Neue", Arial, sans-serif';
-  g.fillStyle = '#142a6b'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('SPORTACTION', 0, 0);
+  g.font = 'italic bold 30px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle';
+  brandWord(g, word, 0, 0, word.includes('È') ? MV.navy : '#142a6b');
   g.restore();
   return tex(c);
 }

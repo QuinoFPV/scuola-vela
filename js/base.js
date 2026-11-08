@@ -126,7 +126,7 @@ export function buildBase(lake) {
 
   // --- bandiere a vela con il nome della scuola ---------------------------------------------------
   const flagTex = canvasTex(128, 512, (g, w, h) => {
-    g.fillStyle = '#121418'; g.fillRect(0, 0, w, h);
+    g.fillStyle = B.flagColor ?? '#121418'; g.fillRect(0, 0, w, h);
     g.save(); g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2);
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = 'italic bold 62px "Helvetica Neue", Arial, sans-serif'; g.fillText(B.flagText, 0, 0, h * 0.92);

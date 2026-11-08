@@ -3,7 +3,6 @@ import { Vector3 } from './vendor/three.module.min.js';
 import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec } from './physics.js';
 import { Coach, WINDS, DIRECTIONS, STEERING, MARK_NAMES, MARK_NEAR, MARK_FAR } from './sim.js';
 import { CAMERAS } from './world.js';
-import { BOATS } from './textures.js';
 import { VOICE_MODES } from './voice.js';
 
 const COLORS = { good: '#73ff80', warn: '#ffd94d', bad: '#ff6b61', info: '#ffffff' };
@@ -449,7 +448,7 @@ export class HUD {
       ['RAFFICHE E SALTI', st.gusts ? 'SÌ' : 'NO (vento costante)'],
       ['DIREZIONE', `${winds[st.windFrom][0]} (${winds[st.windFrom][1]})`],
       ['TIMONE', STEERING[st.steering]],
-      ['BARCA', BOATS[st.boat].name],
+      ['BARCA', this.lake.place.boats[st.boat].name],
       ['AIUTI ISTRUTTORE', st.aids ? 'SÌ' : 'NO'],
       ['TRIANGOLO DEI VENTI', st.triangle ? 'SÌ (frecce sull\'acqua)' : 'NO'],
       ['ARIA SPORCA', st.dirtyAir ? 'SÌ (scia sottovento)' : 'NO'],

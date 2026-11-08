@@ -218,7 +218,7 @@ export class Lake {
    *  lungo la riva e niente terreno da spianare. */
   layoutDongo() {
     const rng = new Rng(2026);
-    const B = { umbrellas: [], buildings: [], moorings: [], flags: [], dinghies: [], road: false, flagText: 'MARVÈLIA' };
+    const B = { umbrellas: [], buildings: [], moorings: [], flags: [], dinghies: [], road: false, flagText: 'MARVÈLIA', flagColor: '#222e54' };
     for (const d of [-12, -18]) for (let s = 18; s <= 44; s += 6.5) B.umbrellas.push(this.basePoint(s + (d === -18 ? 3 : 0), d));
     // derive sui carrelli in file sul prato, con la prua verso il lago
     for (let s = -60; s <= -14; s += 3.2) for (const d of [-9, -15]) B.dinghies.push({ ...this.basePoint(s + (d === -15 ? 1.6 : 0), d), len: rng.range(4.2, 4.8) });

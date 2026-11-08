@@ -148,6 +148,12 @@ Il test automatico confronta con la polare ORC:
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo; la scelta resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.
+- **La barca di Marvèlia:** a Dongo si parte con la Protagonist nei colori del centro, presi dal logo di marvelia.it: il blu della croce del guidone (#222e54), l'arancione della "e" (#e27d45) e l'azzurro del sito (#4db1f4).
+  - Randa bianca col guidone (bianco a coda di rondine, croce blu, "e" arancione rovesciata col gabbiano azzurro) e MARVÈLIA a metà altezza, con la È arancione e sotto l'onda azzurra del logo; nastro blu sull'inferitura.
+  - Fiocco bianco con MARVELIA.IT in blu, in verticale come SPORTACTION.IT sul fiocco nero, e la fascia anti-UV azzurra.
+  - Scafo bianco con la carena blu, una riga azzurra sopra la linea di galleggiamento, MARVÈLIA a prua e "Centro Formazione Vela · Dongo" verso poppa; boma con MARVÈLIA.
+  - Spinnaker azzurro con la fascia blu, MARVELIA.IT e il guidone su un disco bianco.
+  - Anche le boe del percorso hanno la fascia MARVÈLIA e le bandiere della base sono blu. Con V (o BARCA nel menu) si possono prendere anche le due barche Sportaction.
 - **Il punto:** su OpenStreetMap l'edificio del circolo "Skiffsailing" in loc. Bersaglio, cioè l'indirizzo del centro Marvèlia (46,1346 N, 9,2907 E). La riva davanti va verso est-sud-est (126°).
 - **I venti:** la Breva da sud il pomeriggio e il Tivano da nord la mattina, lungo l'asse del lago vicino a Dongo (36° dal nord: in questo tratto il lago gira verso Colico). D li cambia come Ora e Sover.
 - **La base:** gli edifici del centro sono quelli veri di OpenStreetMap. Il gioco aggiunge il prato con gli ombrelloni del bar, due file di derive sui carrelli (si fanno corsi su derive e skiff), tre bandiere MARVÈLIA, la manica a vento (si fa anche kite), un pontile e 10 barche all'ormeggio fuori dal corridoio d'uscita. Niente strada lungo la riva: la statale Regina passa più all'interno, tra le case.
