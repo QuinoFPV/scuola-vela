@@ -3,119 +3,13 @@
 import * as THREE from './vendor/three.module.min.js';
 import { BoatModel, foamMaterial, rod } from './boat.js';
 import { buildBase } from './base.js';
+import { waterMaterial, waterGeometry } from './water.js';
 import { WindTriangle, DirtyAir, RoundingArrows } from './overlays.js';
 import { skyTexture, skyDir, markTexture } from './textures.js';
 import { rad, clamp, dirVec, norm180, norm360, len, sub, bearing, twaOf } from './physics.js';
 import { Waves, MOB } from './sim.js';
 
 export const CAMERAS = ["GOMMONE DELL'ISTRUTTORE", 'TIMONIERE', 'LATERALE', "DALL'ALTO"];
-
-const WATER_VERT = /* glsl */`
-uniform float simTime, waveAmp, waveDir;
-uniform vec2 origin;
-varying vec3 vWorld;
-const float LAM[5] = float[5](34.0, 21.0, 13.0, 8.0, 5.0);
-const float AMK[5] = float[5](0.36, 0.26, 0.18, 0.12, 0.08);
-const float OFF[5] = float[5](0.0, 0.45, -0.5, 0.9, -1.1);
-const float PHS[5] = float[5](0.0, 1.7, 4.1, 2.3, 5.5);
-void main() {
-  vec2 p = position.xz + origin;
-  float dist = length(position.xz);
-  float h = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float a = waveDir + OFF[i];
-    vec2 d = vec2(sin(a), -cos(a));
-    float k = 6.2831853 / LAM[i];
-    float fade = clamp(2.0 - dist / (6.0 * LAM[i]), 0.0, 1.0);
-    h += waveAmp * AMK[i] * fade * sin(k * dot(d, p) - sqrt(9.81 * k) * simTime + PHS[i]);
-  }
-  vec4 w = modelMatrix * vec4(position.x, position.y + h, position.z, 1.0);
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-
-const WATER_FRAG = /* glsl */`
-uniform float simTime, waveAmp, waveDir, windDir, ripple, whitecap;
-uniform vec4 puffs[6];
-uniform samplerCube envMap;
-uniform vec3 sunDir, sunColor, fogColor;
-uniform float fogNear, fogFar;
-varying vec3 vWorld;
-const float LAM[5] = float[5](34.0, 21.0, 13.0, 8.0, 5.0);
-const float AMK[5] = float[5](0.36, 0.26, 0.18, 0.12, 0.08);
-const float OFF[5] = float[5](0.0, 0.45, -0.5, 0.9, -1.1);
-const float PHS[5] = float[5](0.0, 1.7, 4.1, 2.3, 5.5);
-const float RL[6] = float[6](2.7, 1.9, 1.3, 0.9, 0.62, 0.43);
-const float RO[6] = float[6](0.0, 0.5, -0.45, 0.8, -0.7, 0.25);
-void main() {
-  vec2 p = vWorld.xz;
-  float vd = length(cameraPosition - vWorld);
-  float h = 0.0;
-  vec2 g = vec2(0.0);
-  for (int i = 0; i < 5; i++) {
-    float a = waveDir + OFF[i];
-    vec2 d = vec2(sin(a), -cos(a));
-    float k = 6.2831853 / LAM[i];
-    float A = waveAmp * AMK[i];
-    float th = k * dot(d, p) - sqrt(9.81 * k) * simTime + PHS[i];
-    h += A * sin(th);
-    g += A * k * cos(th) * d * clamp(1.0 - vd / (60.0 * LAM[i]), 0.0, 1.0);
-  }
-  // raffiche (piu' increspato, piu' scuro) e buchi di vento (liscio, chiaro)
-  float gust = 0.0;
-  for (int i = 0; i < 6; i++) {
-    vec2 q = p - puffs[i].xy;
-    gust += puffs[i].w * exp(-dot(q, q) / (puffs[i].z * puffs[i].z * 0.6));
-  }
-  gust = clamp(gust, -0.9, 1.5);
-  float rip = max(0.0, ripple * (1.0 + gust));
-  for (int i = 0; i < 6; i++) {
-    float a = windDir + RO[i];
-    vec2 d = vec2(sin(a), -cos(a));
-    float k = 6.2831853 / RL[i];
-    float A = RL[i] * 0.016 * rip * clamp(1.0 - vd / (35.0 * RL[i]), 0.0, 1.0);
-    g += A * k * cos(k * dot(d, p) - sqrt(9.81 * k) * simTime + float(i) * 1.3) * d;
-  }
-  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
-  vec3 v = normalize(cameraPosition - vWorld);
-  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-  vec3 r = reflect(-v, n);
-  r.y = abs(r.y);
-  vec3 refl = textureCube(envMap, r).rgb;
-  float crest = clamp(h / max(waveAmp, 0.05) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 body = mix(vec3(0.010, 0.055, 0.075), vec3(0.020, 0.130, 0.140), crest * 0.7) * (1.0 - 0.28 * gust);
-  // luce diffusa del cielo dentro l'acqua
-  body += vec3(0.02, 0.06, 0.07) * max(dot(n, sunDir), 0.0);
-  vec3 col = mix(body, refl, fres);
-  // luccichio del sole
-  vec3 hv = normalize(sunDir + v);
-  float spec = pow(max(dot(n, hv), 0.0), 380.0) * 6.0 + pow(max(dot(n, hv), 0.0), 60.0) * 0.12;
-  col += sunColor * spec * (1.0 - clamp(rip * 0.25, 0.0, 0.5));
-  // creste bianche con vento forte
-  float wn = sin(p.x * 0.9 + simTime * 0.7) * sin(p.y * 1.1 - simTime * 0.5) * sin(p.x * 0.37 - p.y * 0.29 + simTime * 0.3);
-  float foam = whitecap * (0.6 + 0.4 * clamp(gust, 0.0, 1.0)) * smoothstep(0.62, 0.92, crest) * smoothstep(0.25, 0.75, wn) * clamp(1.0 - vd / 400.0, 0.0, 1.0);
-  col = mix(col, vec3(0.80, 0.86, 0.88), foam * 0.8);
-  float fog = smoothstep(fogNear, fogFar, vd);
-  col = mix(col, fogColor, fog);
-  gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
-/** Specchio d'acqua: griglia fitta vicino alla barca, larga fino a 15 km. */
-function waterGeometry(n = 300) {
-  const s = (t) => 120 * t + 14880 * Math.pow(Math.abs(t), 7) * Math.sign(t);
-  const pos = [], idx = [];
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) pos.push(s(i / n * 2 - 1), 0, s(j / n * 2 - 1));
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
-    idx.push(a, c, b, b, c, d);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  return g;
-}
 
 /** Scia: un nastro di schiuma che segue la poppa e si allarga. */
 class Wake {
@@ -179,16 +73,7 @@ export class World {
     this.scene.add(new THREE.HemisphereLight(0xc6dcf0, 0x2a3a30, 0.6));
 
     // acqua
-    this.waterMat = new THREE.ShaderMaterial({
-      uniforms: {
-        simTime: { value: 0 }, waveAmp: { value: 0.2 }, waveDir: { value: Math.PI }, origin: { value: new THREE.Vector2() },
-        windDir: { value: Math.PI }, ripple: { value: 1 }, whitecap: { value: 0 },
-        puffs: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0)) },
-        envMap: { value: null }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
-        fogColor: { value: new THREE.Color(0xb3c9db) }, fogNear: { value: 900 }, fogFar: { value: 22000 },
-      },
-      vertexShader: WATER_VERT, fragmentShader: WATER_FRAG,
-    });
+    this.waterMat = waterMaterial(light);
     this.water = new THREE.Mesh(waterGeometry(light ? 200 : 300), this.waterMat);
     this.water.frustumCulled = false;
     this.scene.add(this.water);
@@ -224,7 +109,7 @@ export class World {
     this.rounding = new RoundingArrows(3);
     this.scene.add(this.triangle.root, this.dirtyAir.root, this.rounding.root);
 
-    this.cubeTarget = new THREE.WebGLCubeRenderTarget(light ? 256 : 512, { type: THREE.HalfFloatType });
+    this.cubeTarget = new THREE.WebGLCubeRenderTarget(light ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cubeCam = new THREE.CubeCamera(1, 30000, this.cubeTarget);
     this.scene.add(this.cubeCam);
     this.morning = null;
@@ -519,9 +404,7 @@ export class World {
     this.water.position.set(x, 0, z);
     u.origin.value.set(x, z);
     u.simTime.value = waves.time; u.waveAmp.value = waves.amp; u.waveDir.value = waves.dirRad;
-    u.windDir.value = rad(sim.wind.direction + 180);
-    u.ripple.value = 0.35 + sim.wind.baseSpeed / 14;
-    u.whitecap.value = clamp((sim.wind.baseSpeed - 13) / 9, 0, 1);
+    u.windMs.value = sim.wind.baseSpeed * 0.5144;
     const puffs = [...sim.wind.puffs].sort((a, b) => len(sub(a.pos, s.pos)) - len(sub(b.pos, s.pos)));
     for (let i = 0; i < 6; i++) {
       const p = puffs[i];

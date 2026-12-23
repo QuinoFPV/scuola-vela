@@ -97,6 +97,14 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - la scia viola parte dalle vele lungo il vento apparente, per circa 90 m, e si allarga;
   - quando le vele sbattono la scia quasi sparisce.
 
+## L'acqua (`js/water.js`)
+- **Onde:** le stesse cinque su cui galleggia la barca (`Waves` in sim.js), con sopra tre strati di increspature fini (due su telefoni e tablet) che corrono sottovento. È solo disegno: la fisica non cambia.
+- **Il vento si legge dall'acqua:** l'increspatura cresce col vento (pendenze secondo Cox e Munk).
+  - Le raffiche sono chiazze scure e increspate coi bordi sfrangiati, che avanzano verso la barca; i buchi di vento sono lisci e chiari. Sono le stesse raffiche che sente la barca.
+  - Le creste bianche compaiono verso i 12 nodi (prima nelle raffiche) e aumentano col vento; oltre i 20 nodi anche strisce di schiuma lungo il vento.
+- **Riflessi:** l'increspatura troppo piccola per vedersi da lontano diventa "ruvidezza", che sfuma il riflesso e allarga il luccichio del sole: così l'acqua lontana non sfarfalla.
+- **Peso:** circa 2 ms in più a fotogramma in 4K sul Mac, con lo schermo pieno d'acqua.
+
 ## La barca: Protagonist 7.50 con le polari ORC
 La fisica è tarata sulla Protagonist 7.50:
 - lunghezza 7,50 m, 850 kg più l'equipaggio (in tutto 1090 kg);
