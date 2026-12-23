@@ -1,7 +1,8 @@
 // La scena 3D: cielo, lago con riflessi, montagne con la foto satellitare, alberi, case,
 // base Sportaction, boe, gommone dell'istruttore, scia e telecamere.
 import * as THREE from './vendor/three.module.min.js';
-import { BoatModel, foamMaterial, rod } from './boat.js';
+import { BoatModel, rod } from './boat.js';
+import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
 import { waterMaterial, waterGeometry } from './water.js';
 import { WindTriangle, DirtyAir, RoundingArrows } from './overlays.js';
@@ -10,43 +11,6 @@ import { rad, clamp, dirVec, norm180, norm360, len, sub, bearing, twaOf } from '
 import { Waves, MOB } from './sim.js';
 
 export const CAMERAS = ["GOMMONE DELL'ISTRUTTORE", 'TIMONIERE', 'LATERALE', "DALL'ALTO"];
-
-/** Scia: un nastro di schiuma che segue la poppa e si allarga. */
-class Wake {
-  constructor() {
-    this.points = [];
-    this.life = 28;
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), foamMaterial());
-    this.mesh.renderOrder = 5;
-    this.mesh.frustumCulled = false;
-  }
-  reset() { this.points = []; }
-  update(p, side, speed, time, waves) {
-    const P = this.points;
-    if (P.length < 2 || Math.hypot(P[P.length - 2].p.x - p.x, P[P.length - 2].p.y - p.y) >= 0.8) P.push({ p, side, t: time, speed });
-    else P[P.length - 1] = { p, side, t: time, speed };
-    while (P.length && time - P[0].t > this.life) P.shift();
-    if (P.length < 2) { this.mesh.visible = false; return; }
-    this.mesh.visible = true;
-    const pos = [], uv = [], idx = [];
-    P.forEach((q, i) => {
-      const age = time - q.t, w = 0.55 + age * 0.09 + q.speed * 0.08;
-      const alpha = clamp(q.speed / 3, 0, 1) * Math.pow(1 - age / this.life, 1.5) * 0.6;
-      for (const s of [-1, 1]) {
-        const x = q.p.x + q.side.x * w * s, z = q.p.y + q.side.y * w * s;
-        pos.push(x, waves.sample(x, z).h + 0.04, z);
-        uv.push(s < 0 ? 0 : 1, alpha);
-      }
-      if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    this.mesh.geometry.dispose();
-    this.mesh.geometry = g;
-  }
-}
 
 const std = (color, rough = 0.5, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 
@@ -89,8 +53,9 @@ export class World {
     this.scene.add(this.boat.root, this.boat.sprayPoints);
     this.helmMount = new THREE.Object3D();
     this.boat.tilt.add(this.helmMount);
-    this.wake = new Wake();
-    this.scene.add(this.wake.mesh);
+    this.wake = new Wake(this.waterMat);
+    this.bowWave = new BowWave(this.waterMat);
+    this.scene.add(this.wake.mesh, this.bowWave.mesh);
     this.buoys = [0, 1, 2].map(() => { const b = this.buildBuoy(); this.scene.add(b); return b; });
     this.lifebuoy = this.buildLifebuoy();
     this.lifebuoy.visible = false;
@@ -101,7 +66,7 @@ export class World {
     this.gavLine.visible = false;
     this.scene.add(this.gav, this.gavLine);
     this.rib = this.buildRib();
-    this.ribWake = new Wake();
+    this.ribWake = new Wake(this.waterMat, { half: 0.7, bow: 0 });
     this.scene.add(this.rib, this.ribWake.mesh);
     this.rib.userData = { pos: { x: 0, y: 0 }, heading: 0, ready: false };
     this.triangle = new WindTriangle();
@@ -137,7 +102,7 @@ export class World {
   captureEnvironment() {
     const c = this.lake.center;
     this.cubeCam.position.set(c.x, 3, -c.y);
-    const hide = [this.water, this.boat.root, this.wake.mesh, this.rib, this.ribWake.mesh, this.boat.sprayPoints, ...this.buoys, this.lifebuoy, this.gav, this.gavLine,
+    const hide = [this.water, this.boat.root, this.wake.mesh, this.bowWave.mesh, this.rib, this.ribWake.mesh, this.boat.sprayPoints, ...this.buoys, this.lifebuoy, this.gav, this.gavLine,
                   this.triangle.root, this.dirtyAir.root, this.rounding.root];
     const vis = hide.map((o) => o.visible);
     hide.forEach((o) => { o.visible = false; });
@@ -412,7 +377,8 @@ export class World {
     }
     // scia
     const fwd = dirVec(s.heading), stb = dirVec(s.heading + 90);
-    if (sim.replay === null) this.wake.update({ x: x - fwd.x * 3.7, y: z + fwd.y * 3.7 }, { x: stb.x, y: -stb.y }, Math.max(0, s.u), s.time, waves);
+    if (sim.replay === null) this.wake.update({ x: x - fwd.x * 3.7, y: z + fwd.y * 3.7 }, { x: stb.x, y: -stb.y }, { x: fwd.x, y: -fwd.y }, Math.max(0, s.u), s.time);
+    this.bowWave.update(s, s.time);
     // boe
     this.buoys.forEach((b, i) => {
       const p = sim.marks[i], smp = waves.sample(p.x, -p.y);
@@ -449,11 +415,13 @@ export class World {
     const rs = waves.sample(r.pos.x, -r.pos.y);
     this.rib.position.set(r.pos.x, rs.h, -r.pos.y);
     this.rib.rotation.set(-rs.gz * 0.5 + Math.min(0.08, ribSpeed * 0.012), -rad(r.heading), rs.gx * 0.5);
-    this.rib.visible = this.ribWake.mesh.visible = this.mode !== 0;
+    this.rib.visible = this.mode !== 0;
     if (sim.replay === null) {
       const rsd = dirVec(r.heading + 90);
-      this.ribWake.update({ x: r.pos.x - rf.x * 2.6, y: -r.pos.y + rf.y * 2.6 }, { x: rsd.x, y: -rsd.y }, ribSpeed * 0.6, s.time, waves);
+      this.ribWake.update({ x: r.pos.x - rf.x * 2.6, y: -r.pos.y + rf.y * 2.6 }, { x: rsd.x, y: -rsd.y }, { x: rf.x, y: -rf.y }, ribSpeed * 0.6, s.time);
     }
+    if (this.mode === 0) this.ribWake.mesh.visible = false;               // la telecamera e' sul gommone
+    else this.ribWake.mesh.visible = this.ribWake.points.length > 1;
     // aiuti sull'acqua, se accesi nel menu
     this.triangle.update(s, sim.settings.triangle, waves, this.camera);
     // dall'alto, col triangolo acceso, si guarda un po' sopravento per vedere tutte le frecce (spostamento morbido)

@@ -2,7 +2,7 @@
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib } from './physics.js';
-import { sailTexture, hullTexture, boomTexture, foamTexture, dropTexture, stormTexture, spiTexture, mainChord } from './textures.js';
+import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord } from './textures.js';
 
 // Protagonist 7.50, misure dal certificato ORC: lunghezza 7,495 m, larghezza 2,422 m, pescaggio 1,76 m;
 // albero 2,67 m dietro lo strallo (J), che e' 0,26 m dietro la prua; boma 1,13 m sopra la coperta (BAS),
@@ -32,7 +32,7 @@ export function deckY(t, x) {
   const b = Math.max(0.01, halfBeam(t)), u = clamp(x / b, -1, 1);
   return sheer(t) + 0.06 * (1 - u * u) * Math.min(1, b / 0.6);
 }
-function waterlineHalf(t) {
+export function waterlineHalf(t) {
   const top = sheer(t), bot = keelLine(t);
   if (bot >= 0) return 0.05;
   const sn = Math.pow(top / (top - bot), 1 / 0.85);
@@ -192,7 +192,7 @@ export class BoatModel {
     this.buildFittings();
     this.buildCrew();
     this.buildSails();
-    this.buildBowWave();
+    this.buildSpray();
     this.setStyle('black');
   }
 
@@ -481,12 +481,7 @@ export class BoatModel {
     for (let i = 0; i < p.length; i++) p[i] += nr[i] * 0.004;
   }
 
-  buildBowWave() {
-    this.foam = foamMaterial();
-    this.bowWave = new THREE.Mesh(new THREE.BufferGeometry(), this.foam);
-    this.bowWave.renderOrder = 6;
-    this.bowWave.frustumCulled = false;
-    this.root.add(this.bowWave);
+  buildSpray() {
     // spruzzi: piccole gocce nel mondo
     this.spray = { n: 260, life: new Float32Array(260), vel: new Float32Array(260 * 3), next: 0, acc: 0 };
     const g = new THREE.BufferGeometry();
@@ -587,7 +582,7 @@ export class BoatModel {
     for (const m of this.mainTail) m.visible = !this.crewHidden && !s.backMain;
     if (this.crewHidden) { for (const m of this.jibTail) m.visible = false; this.winchHandle.visible = false; }
     this.lastMainSheet = s.mainSheet;
-    this.updateBowWave(s, waves, dt);
+    this.updateSpray(s, waves, dt);
   }
 
   /** La prolunga va dalla punta della barra alla mano sottovento del timoniere, l'altra mano sul ginocchio.
@@ -860,30 +855,9 @@ export class BoatModel {
     return clew;
   }
 
-  /** Onda di prua lungo i fianchi e spruzzi quando si va forte sull'onda. */
-  updateBowWave(s, waves, dt) {
+  /** Spruzzi quando si va forte sull'onda, in fuori dai due lati della prua (il baffo di schiuma e' in wake.js). */
+  updateSpray(s, waves, dt) {
     const speed = Math.max(0, Math.hypot(s.u, s.v) / 0.514444 * Math.sign(s.u));
-    const strength = clamp((speed - 1.2) / 4.5, 0, 1);
-    this.bowWave.visible = strength > 0.01;
-    if (this.bowWave.visible) {
-      const pos = [], uv = [], idx = [];
-      for (const sd of [-1, 1]) {
-        const base = pos.length / 3, n = 12;
-        for (let i = 0; i <= n; i++) {
-          const f = i / n, z = -HL + 0.15 + f * 5.0, t = tAt(z);
-          const inner = waterlineHalf(t) + 0.02;
-          const lee = 1 + 0.6 * clamp(s.heel * sd / 20, -0.5, 1);
-          const width = (0.15 + f * 1.3) * (0.5 + strength) * lee;
-          pos.push(sd * inner, 0.06, z, sd * (inner + width), 0.04, z + width * 0.4);
-          const age = f * 0.85 + (1 - strength) * 0.15;
-          uv.push(0.5, 1 - age, 1.0, 1 - age);
-          if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-        }
-      }
-      this.bowWave.geometry.dispose();
-      this.bowWave.geometry = geometry(pos, idx, uv, new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)));
-      this.foam.uniforms.opacity.value = 0.35 + 0.65 * strength;
-    }
     // spruzzi
     const sp = this.spray, arr = this.sprayPoints.geometry.attributes.position.array;
     sp.acc += Math.max(0, speed - 4.5) * (0.4 + waves.amp * 4) * 70 * dt;
@@ -891,9 +865,10 @@ export class BoatModel {
     const fw = dirVec(s.heading);
     while (sp.acc >= 1) {
       sp.acc -= 1;
+      const out = Math.random() < 0.5 + clamp(s.heel / 60, -0.3, 0.3) ? 1 : -1;     // di piu' sottovento
       const k = sp.next; sp.next = (sp.next + 1) % sp.n;
-      arr[k * 3] = bowW.x + (Math.random() - 0.5) * 0.9; arr[k * 3 + 1] = bowW.y; arr[k * 3 + 2] = bowW.z + (Math.random() - 0.5) * 0.5;
-      const sideways = (Math.random() - 0.5) * 3;
+      arr[k * 3] = bowW.x + out * Math.cos(rad(s.heading)) * 0.3 + (Math.random() - 0.5) * 0.3; arr[k * 3 + 1] = bowW.y; arr[k * 3 + 2] = bowW.z + out * Math.sin(rad(s.heading)) * 0.3 + (Math.random() - 0.5) * 0.3;
+      const sideways = out * (0.6 + Math.random() * 2);
       sp.vel[k * 3] = fw.x * 1.5 + Math.cos(rad(s.heading)) * sideways;
       sp.vel[k * 3 + 1] = 1.5 + Math.random() * 2;
       sp.vel[k * 3 + 2] = -fw.y * 1.5 + Math.sin(rad(s.heading)) * sideways;
@@ -907,19 +882,4 @@ export class BoatModel {
     }
     this.sprayPoints.geometry.attributes.position.needsUpdate = true;
   }
-}
-
-/** Schiuma trasparente: sfuma ai bordi (u) e con l'eta' (v, 1 = nuova). */
-export function foamMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { map: { value: foamTexture() }, opacity: { value: 1 } },
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float opacity; varying vec2 vUv;
-      void main() {
-        float across = abs(vUv.x * 2.0 - 1.0);
-        float a = clamp(vUv.y, 0.0, 1.0) * (1.0 - across * across) * texture2D(map, vUv * vec2(1.0, 4.0)).r * 0.9 * opacity;
-        gl_FragColor = vec4(vec3(0.93, 0.97, 1.0), a);
-      }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  });
 }

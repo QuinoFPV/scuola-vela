@@ -340,23 +340,6 @@ export function boomTexture(center, word = 'SPORTACTION') {
   return tex(c);
 }
 
-/** Schiuma a chiazze (la trasparenza la calcola lo shader). */
-export function foamTexture() {
-  const N = 64;
-  const [c, g] = canvas(N, N);
-  const img = g.createImageData(N, N);
-  for (let i = 0; i < N * N; i++) {
-    const x = i % N, y = (i / N) | 0;
-    const v = 0.35 + 0.65 * (0.5 + 0.25 * Math.sin(x * 0.9 + Math.sin(y * 0.7) * 2) + 0.25 * Math.sin(y * 1.3 + x * 0.4));
-    const b = Math.max(0, Math.min(255, v * 255));
-    img.data.set([b, b, b, 255], i * 4);
-  }
-  g.putImageData(img, 0, 0);
-  const t = tex(c, false);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 /** Goccia di spruzzo. */
 export function dropTexture() {
   const [c, g] = canvas(32, 32);

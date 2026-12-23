@@ -103,6 +103,10 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - Le raffiche sono chiazze scure e increspate coi bordi sfrangiati, che avanzano verso la barca; i buchi di vento sono lisci e chiari. Sono le stesse raffiche che sente la barca.
   - Le creste bianche compaiono verso i 12 nodi (prima nelle raffiche) e aumentano col vento; oltre i 20 nodi anche strisce di schiuma lungo il vento.
 - **Riflessi:** l'increspatura troppo piccola per vedersi da lontano diventa "ruvidezza", che sfuma il riflesso e allarga il luccichio del sole: così l'acqua lontana non sfarfalla.
+- **Scia e baffo di prua** (`js/wake.js`), che stanno sulle onde con la stessa formula dell'acqua:
+  - la scia di poppa si rompe in chiazze e svanisce invecchiando: a 6 nodi è un pizzo leggero, in planata è piena. Resta ferma nell'acqua, quindi si vedono le virate e lo scarroccio;
+  - dalla prua si aprono due onde a V (19,5°, più strette in planata);
+  - il baffo di prua cresce con la velocità, è più grande sottovento e in planata arretra; gli spruzzi partono in fuori dai due lati.
 - **Peso:** circa 2 ms in più a fotogramma in 4K sul Mac, con lo schermo pieno d'acqua.
 
 ## La barca: Protagonist 7.50 con le polari ORC

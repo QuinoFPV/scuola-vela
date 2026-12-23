@@ -8,14 +8,10 @@ const float AMK[5] = float[5](0.36, 0.26, 0.18, 0.12, 0.08);
 const float OFF[5] = float[5](0.0, 0.45, -0.5, 0.9, -1.1);
 const float PHS[5] = float[5](0.0, 1.7, 4.1, 2.3, 5.5);`;
 
-const VERT = /* glsl */`
-uniform float simTime, waveAmp, waveDir;
-uniform vec2 origin;
-varying vec3 vWorld;
+/** Altezza dell'acqua in un punto del mondo, a dist metri dalla barca: la usano l'acqua e la schiuma (wake.js). */
+export const WAVE_HEIGHT = /* glsl */`
 ${WAVES}
-void main() {
-  vec2 p = position.xz + origin;
-  float dist = length(position.xz);
+float waveHeight(vec2 p, float dist) {
   float h = 0.0;
   for (int i = 0; i < 5; i++) {
     float a = waveDir + OFF[i];
@@ -24,6 +20,16 @@ void main() {
     float fade = clamp(2.0 - dist / (6.0 * LAM[i]), 0.0, 1.0);
     h += waveAmp * AMK[i] * fade * sin(k * dot(d, p) - sqrt(9.81 * k) * simTime + PHS[i]);
   }
+  return h;
+}`;
+
+const VERT = /* glsl */`
+uniform float simTime, waveAmp, waveDir;
+uniform vec2 origin;
+varying vec3 vWorld;
+${WAVE_HEIGHT}
+void main() {
+  float h = waveHeight(position.xz + origin, length(position.xz));
   vec4 w = modelMatrix * vec4(position.x, position.y + h, position.z, 1.0);
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
