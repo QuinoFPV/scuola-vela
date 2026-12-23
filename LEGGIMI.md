@@ -109,6 +109,13 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - il baffo di prua cresce con la velocità, è più grande sottovento e in planata arretra; gli spruzzi partono in fuori dai due lati.
 - **Peso:** circa 2 ms in più a fotogramma in 4K sul Mac, con lo schermo pieno d'acqua.
 
+## Bosco e montagne
+- **Alberi** (`js/trees.js`): cartoncini che guardano la telecamera, con sei chiome di latifoglie e due di conifere disegnate a ciuffi all'avvio. L'immagine contiene il verso dei ciuffi, non il colore, così il sole le illumina davvero.
+  - Ai 90.000 alberi ricavati dalla foto satellitare se ne aggiungono altri vicino alla base (circa 259.000 in tutto a Castro, 216.000 a Dongo; meno sui telefoni). Mai sulle case, sulla striscia della base o in acqua.
+- **Terreno** (`buildTerrain` in world.js): la foto dà i colori, con sopra la grana di bosco e prati; sui pendii ripidi ci sono sottobosco e calcare a strati, con il rilievo. Sui telefoni la roccia è calcolata in modo più semplice.
+- Il bordo tra il terreno vicino e quello lontano combacia: prima restavano fessure bianche.
+- **La statale di Castro** si ferma dove il modello del terreno diventa troppo ripido (prima saliva sul monte come una rampa).
+
 ## La barca: Protagonist 7.50 con le polari ORC
 La fisica è tarata sulla Protagonist 7.50:
 - lunghezza 7,50 m, 850 kg più l'equipaggio (in tutto 1090 kg);

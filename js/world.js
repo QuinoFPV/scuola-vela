@@ -5,6 +5,7 @@ import { BoatModel, rod } from './boat.js';
 import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
 import { waterMaterial, waterGeometry } from './water.js';
+import { buildForest } from './trees.js';
 import { WindTriangle, DirtyAir, RoundingArrows } from './overlays.js';
 import { skyTexture, skyDir, markTexture } from './textures.js';
 import { rad, clamp, dirVec, norm180, norm360, len, sub, bearing, twaOf } from './physics.js';
@@ -43,7 +44,7 @@ export class World {
     this.scene.add(this.water);
 
     this.terrain = this.buildTerrain();
-    this.trees = this.buildTrees();
+    this.trees = buildForest(this.lake, this.waterMat.uniforms, light);
     this.houses = this.buildHouses();
     this.scene.add(this.terrain, this.trees, this.houses);
     this.base = buildBase(this.lake);
@@ -127,6 +128,17 @@ export class World {
           uv.push((x + half) / (2 * half), (y + half) / (2 * half));
         }
       }
+      if (hole === null) {
+        // il bordo del quadrato fine segue le maglie larghe del terreno intorno (100 m): altrimenti restano fessure
+        const cell = 2 * half / (n - 1), big = 2 * outer.half / ((outer.n - 1) / 2), m = Math.round(big / cell);
+        const edge = (at) => {
+          for (let k = 0; k < n; k++) {
+            const k0 = Math.min(n - 1 - m, Math.floor(k / m) * m), t = (k - k0) / m;
+            pos[at(k) * 3 + 1] = pos[at(k0) * 3 + 1] * (1 - t) + pos[at(k0 + m) * 3 + 1] * t;
+          }
+        };
+        edge((k) => k); edge((k) => (n - 1) * n + k); edge((k) => k * n); edge((k) => k * n + n - 1);
+      }
       for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
         if (hole !== null) {
           const x0 = -half + 2 * half * i / (n - 1), x1 = -half + 2 * half * (i + 1) / (n - 1);
@@ -145,77 +157,59 @@ export class World {
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = this.light ? 4 : 8;
       const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
-      // la foto e' un po' scura; sui pendii ripidi, stirata, la si sostituisce con bosco e roccia
+      // la foto (10 m per punto) da' i colori; da vicino le si aggiunge la grana di bosco e prati, e sui pendii ripidi,
+      // dove sarebbe stirata, la si sostituisce con sottobosco e roccia a strati, proiettati sui tre assi
       m.onBeforeCompile = (sh) => {
+        sh.uniforms.noiseMap = this.waterMat.uniforms.noiseMap;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN;')
           .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vN = normal;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+            varying vec3 vW; varying vec3 vN;
+            uniform sampler2D noiseMap;
+            float rockH = 0.0, rockK = 0.0;
+            vec2 grain(vec3 w, float s) {${this.light ? `
+              // telefoni: una sola proiezione, quella dell'asse piu' in vista
+              return texture2D(noiseMap, (w.y > 0.5 ? vW.xz : w.x > w.z ? vW.zy : vW.xy) / s).xy; }
+            vec2 grain3(vec3 w, float s) {` : ''}
+              return texture2D(noiseMap, vW.zy / s).xy * w.x + texture2D(noiseMap, vW.xy / s + 0.4).xy * w.z + texture2D(noiseMap, vW.xz / s + 0.7).xy * w.y;
+            }`)
           .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 nw = normalize(vN), tw = pow(abs(nw), vec3(4.0));
+            tw /= tw.x + tw.y + tw.z;
+            vec2 g1 = grain(tw, 310.0), g2 = grain(tw, 74.0), g3 = grain(tw, 17.0);
             vec3 photo = pow(diffuseColor.rgb, vec3(0.85)) * vec3(1.35, 1.32, 1.18);
-            float n1 = sin(vW.x * 0.13 + sin(vW.z * 0.07) * 2.0) * sin(vW.z * 0.11 + vW.y * 0.05);
-            float n2 = sin(vW.x * 0.031 - vW.z * 0.027 + vW.y * 0.02);
-            vec3 forest = mix(vec3(0.10, 0.17, 0.08), vec3(0.18, 0.24, 0.12), 0.5 + 0.5 * n1);
-            vec3 rock = vec3(0.42, 0.40, 0.36) * (0.85 + 0.15 * n1);
-            float ny = normalize(vN).y;
-            vec3 steep = mix(forest, rock, smoothstep(0.2, 0.7, 0.5 + 0.5 * n2) * smoothstep(0.55, 0.3, ny));
-            diffuseColor.rgb = mix(photo, mix(photo, steep, 0.75), smoothstep(0.82, 0.5, ny));`);
+            float green = smoothstep(0.0, 0.03, photo.g - photo.r);
+            photo *= mix(1.0, 0.62 + 0.42 * g2.x + 0.34 * g3.y, 0.35 + 0.65 * green);
+            vec3 under = mix(vec3(0.055, 0.085, 0.030), vec3(0.115, 0.150, 0.055), g2.x) * (0.65 + 0.6 * g3.y);
+            // calcare grigio: strati quasi orizzontali, macchie ruggine e colature scure
+            float strata = texture2D(noiseMap, vec2((vW.y + 9.0 * g1.x + 0.06 * vW.x) / 46.0, 0.31 + (vW.x + vW.z) / 900.0)).x;
+            vec3 rock = mix(vec3(0.17, 0.16, 0.14), vec3(0.36, 0.345, 0.30), 0.30 * g2.y + 0.40 * g3.y + 0.40 * strata);
+            rock = mix(rock, vec3(0.36, 0.25, 0.15), smoothstep(0.62, 0.85, g1.y) * 0.5);
+            rock *= 0.80 + 0.26 * smoothstep(0.25, 0.6, texture2D(noiseMap, vec2((vW.x - vW.z) / 85.0 + 0.3 * g2.x, vW.y / 260.0)).x);
+            rock = mix(rock, under, smoothstep(0.52, 0.72, g2.x) * 0.75);        // cespugli sulle cenge
+            float bare = smoothstep(0.66, 0.40, nw.y + (g2.x - 0.5) * 0.55 + (g1.x - 0.5) * 0.4);
+            float steepK = smoothstep(0.86, 0.62, nw.y);
+            // cave e rive chiare della foto non si spalmano sul pendio: li' c'e' bosco
+            photo = mix(photo, under * 1.15, (1.0 - green) * smoothstep(0.985, 0.90, nw.y) * 0.8);
+            rockK = bare * steepK;
+            rockH = (g2.y * 4.0 + g3.y * 1.6 + strata * 3.0) * rockK;
+            diffuseColor.rgb = mix(photo, mix(mix(photo, under, 0.7), rock, bare), steepK);`)
+          // bosco e roccia non luccicano: controluce i monti sembravano di plastica
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.05; reflectedLight.indirectSpecular *= 0.3;')
+          // rilievo della roccia, dalle differenze di quota fra punti vicini dello schermo
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+            if (rockK > 0.01) {
+              vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+              float det = dot(dx, r1);
+              vec3 gr = sign(det) * (dFdx(rockH) * r1 + dFdy(rockH) * r2);
+              normal = normalize(abs(det) * normal + gr * 0.55);
+            }`);
       };
       const meshT = new THREE.Mesh(g, m);
       meshT.receiveShadow = true;
       return meshT;
     };
     root.add(make(outer, inner.half, 'sat_outer.jpg', 2), make(inner, null, 'sat_inner.jpg'));
-    return root;
-  }
-
-  /** Alberi (istanze): chiome tonde a due anelli per le latifoglie, coni per le conifere. */
-  buildTrees() {
-    const root = new THREE.Group();
-    const crown = (() => {
-      const pos = [], idx = [];
-      const ring = (y, r, rot) => { for (let j = 0; j < 5; j++) { const a = rot + j * 2 * Math.PI / 5; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); } };
-      ring(0.45, 0.38, 0); ring(0.8, 0.27, 0.6);
-      pos.push(0, 1, 0, 0, 0.28, 0);
-      for (let j = 0; j < 5; j++) {
-        const a0 = j, a1 = (j + 1) % 5, b0 = 5 + j, b1 = 5 + (j + 1) % 5;
-        idx.push(a0, b0, a1, a1, b0, b1, b0, 10, b1, a0, a1, 11);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setIndex(idx); g.computeVertexNormals();
-      return g;
-    })();
-    const cone = new THREE.ConeGeometry(0.24, 0.88, 5, 1, true).translate(0, 0.56, 0);
-    // lontano basta una chioma a un solo anello
-    const simple = (() => {
-      const pos = [], idx = [];
-      for (let j = 0; j < 5; j++) { const a = j * 2 * Math.PI / 5; pos.push(Math.cos(a) * 0.36, 0.55, Math.sin(a) * 0.36); }
-      pos.push(0, 1, 0, 0, 0.2, 0);
-      for (let j = 0; j < 5; j++) idx.push(j, 5, (j + 1) % 5, j, (j + 1) % 5, 6);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setIndex(idx); g.computeVertexNormals();
-      return g;
-    })();
-    const greens = [[0.20, 0.30, 0.12], [0.25, 0.34, 0.14], [0.17, 0.27, 0.11], [0.29, 0.36, 0.16], [0.22, 0.29, 0.15]];
-    const all = [...this.lake.trees()].filter((t) => !this.lake.inBaseStrip(t.x, t.y));
-    const nearR = this.light ? 800 : 1500, near = (t) => t.x * t.x + t.y * t.y < nearR * nearR;
-    const make = (geo, list) => {
-      const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.95, color: 0xffffff }), list.length);
-      const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
-      list.forEach((t, i) => {
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.variant * 7);
-        mat.compose(new THREE.Vector3(t.x, t.h - this.lake.lowered(t.x, t.y), -t.y), q, new THREE.Vector3(t.size, t.size, t.size));
-        m.setMatrixAt(i, mat);
-        const gc = greens[Math.floor(t.variant * 5) % 5], k = t.conifer ? 0.8 : 1;
-        col.setRGB(gc[0] * k, gc[1] * k, gc[2] * k, THREE.SRGBColorSpace);
-        m.setColorAt(i, col);
-      });
-      m.receiveShadow = false;
-      return m;
-    };
-    root.add(make(crown, all.filter((t) => !t.conifer && near(t))), make(simple, all.filter((t) => !t.conifer && !near(t))),
-             make(cone, all.filter((t) => t.conifer)));
     return root;
   }
 

@@ -34,14 +34,18 @@ export function buildBase(lake) {
   });
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
   const rp = [], ruv = [], ri = [];
-  for (let s = -560, k = 0; B.road && s <= 560; s += 4, k++) {
+  let cut = true;
+  for (let s = -560; B.road && s <= 560; s += 4) {
     const c = lake.basePoint(s, -lake.roadIn(s));
+    // oltre la striscia spianata il modello del terreno e' troppo ripido: li' la statale entra nel bosco (e in galleria)
+    if (lake.height(c.x, c.y) > 6) { cut = true; continue; }
     for (const side of [-1, 1]) {
       const x = c.x + c.nx * 3.75 * side, y = c.y + c.ny * 3.75 * side;
       rp.push(x, lake.height(x, y) + 0.12, -y);
       ruv.push(side < 0 ? 0 : 1, s / 20);
     }
-    if (k > 0) { const a = (k - 1) * 2; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    if (!cut) { const a = rp.length / 3 - 4; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    cut = false;
   }
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
