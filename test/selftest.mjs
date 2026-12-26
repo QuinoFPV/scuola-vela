@@ -8,7 +8,7 @@ import { Simulation, Coach, COURSE, WINDS, MOB, mobPlan, GAV, gavPlan, CALL } fr
 import { speechText, Voice } from '../js/voice.js';
 import { heardCommands, Ear } from '../js/listen.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex } from '../js/lessons.js';
-import { PLACES } from '../js/places.js';
+import { PLACES, currentPlace } from '../js/places.js';
 
 const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
 let failures = 0;
@@ -221,6 +221,26 @@ check(!simB.boat.bando && speedKn(simB.boat) > bandoFrom * 0.85, `riprese le sco
 simB.toggleBando(); simB.autoTrim = false;
 simB.update(0.1, { main: 1 });
 check(!simB.boat.bando, 'cazzando la randa si esce dal bando');
+// al lasco e in poppa: il fiocco in bando vola in avanti e sbatte, la randa resta sulle sartie e la barca rallenta poco
+for (const a of [130, 165]) {
+  const sm = new Simulation(lake);
+  sm.settings.gusts = false; sm.reset(); sm.wind.shifts = false; sm.autoTrim = true;
+  sm.boat.pos = add(lake.center, mul(dirVec(sm.wind.baseDir), 300)); sm.boat.heading = sm.wind.baseDir - a;
+  const st = () => ({ tillerTarget: clamp(norm180(twaOf(sm.boat) - a) * 1.2 - sm.boat.r * 0.8, -25, 25) });
+  for (let i = 0; i < 25 * 60; i++) sm.update(1 / 60, st());
+  const before = speedKn(sm.boat);
+  sm.toggleBando();
+  for (let i = 0; i < 6 * 60; i++) sm.update(1 / 60, st());
+  check(sm.boat.jibLuff > 0.9 && speedKn(sm.boat) < before && sm.message.includes('ORZA PER FERMARTI'), `vele in bando a ${a}°: il fiocco sbatte (${f1(before)} → ${f1(speedKn(sm.boat))} kn)`);
+}
+{
+  // senza indicazioni si apre Iseo, anche se l'ultima volta si era a Dongo
+  globalThis.localStorage = { getItem: () => 'dongo', setItem() {} };
+  globalThis.location = { search: '' }; const home = currentPlace().id;
+  globalThis.location = { search: '?lago=dongo' }; const como = currentPlace().id;
+  delete globalThis.localStorage; delete globalThis.location;
+  check(home === 'iseo' && como === 'dongo', `si parte da Iseo, Dongo solo se richiesto (${home}, ${como})`);
+}
 // randa scontrata: da fermi prua al vento, vento costante, lontano dalle boe
 {
 const irons = (kn) => {

@@ -166,7 +166,7 @@ export class HUD {
     }
     const W = innerWidth, H = innerHeight, A = P.size || 50;
     // sul telefono la parte libera dello schermo sta tra i pulsanti in alto e quelli in basso
-    const small = this.touch && this.phone.matches, top = small ? A * 1.3 + (W < 840 ? 86 : 46) : A * 2.2, low = small ? H * 0.6 : H * 0.95;
+    const small = this.touch && this.phone.matches, top = small ? A * 1.3 + 86 : A * 2.2, low = small ? H * 0.6 : H * 0.95;
     // la cima della boa sullo schermo; se e' dietro la telecamera la proiezione si capovolge
     const v = P.v.set(m.x, mob ? 0.8 : gav ? 0.6 : 2.4, -m.y).project(world.camera), behind = v.z > 1;
     const sx = (1 + (behind ? -v.x : v.x)) / 2 * W, sy = (1 - (behind ? -v.y : v.y)) / 2 * H;
@@ -190,7 +190,7 @@ export class HUD {
     if (sx > W * 0.75) P.side = -1; else if (sx < W * 0.65) P.side = 1;
     const lw = P.lw || 120, lh = P.lh || 40, back = A * 0.45 + Math.abs(c) * lw / 2 + Math.abs(sn) * lh / 2 + 4;
     const nx = x + P.side * (A * 0.42 + lw / 2 + 8), tx = x - c * back, ty = y - sn * back;
-    const lx = clamp(nx + (tx - nx) * b, lw / 2 + 4, W - lw / 2 - 4), ly = clamp(y + (ty - y) * b, lh / 2 + (small ? (W < 840 ? 88 : 48) : 4), H - lh / 2 - 4);
+    const lx = clamp(nx + (tx - nx) * b, lw / 2 + 4, W - lw / 2 - 4), ly = clamp(y + (ty - y) * b, lh / 2 + (small ? 88 : 4), H - lh / 2 - 4);
     P.tag.style.transform = `translate(${(lx - lw / 2).toFixed(1)}px, ${(ly - lh / 2).toFixed(1)}px)`;
     const op = k.toFixed(2);
     if (P.el.style.opacity !== op) P.el.style.opacity = P.tag.style.opacity = op;

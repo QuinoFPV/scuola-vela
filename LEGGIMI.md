@@ -35,7 +35,8 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - Con vento forte l'istruttore suggerisce la riduzione giusta.
 - **Vento fino a 30 nodi** (tasti 1–6): 6, 10, 15, 20, 25, 30 nodi.
 - **Vele in bando** (SPAZIO, sul telefono il pulsante in basso a destra):
-  - le scotte si liberano e randa e fiocco vanno fuori del tutto in un paio di secondi; la barca rallenta (in poppa poco);
+  - le scotte si liberano e randa e fiocco vanno fuori del tutto in un paio di secondi; la barca rallenta;
+  - oltre il traverso il fiocco vola in avanti e sbatte, ma la randa resta appoggiata alle sartie e spinge ancora: si rallenta poco, e per fermarsi bisogna orzare (lo dice il messaggio);
   - di nuovo SPAZIO per riprenderle: con le vele automatiche si regolano da sole, con quelle manuali si cazza a mano;
   - con le vele manuali anche cazzare una scotta fa uscire dal bando.
 - **Andatura a farfalla** (Y; sul telefono il pulsante FARFALLA, che compare solo in poppa):
@@ -166,7 +167,7 @@ Il test automatico confronta con la polare ORC:
 
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
-- **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo; la scelta resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.
+- **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.
 - **La barca di Marvèlia:** a Dongo si parte con la Protagonist nei colori del centro, presi dal logo di marvelia.it: il blu della croce del guidone (#222e54), l'arancione della "e" (#e27d45) e l'azzurro del sito (#4db1f4).
   - Randa bianca col guidone (bianco a coda di rondine, croce blu, "e" arancione rovesciata col gabbiano azzurro) e MARVÈLIA a metà altezza, con la È arancione e sotto l'onda azzurra del logo; nastro blu sull'inferitura.
   - Fiocco bianco con MARVELIA.IT in blu, in verticale come SPORTACTION.IT sul fiocco nero, e la fascia anti-UV azzurra.
@@ -269,7 +270,7 @@ L'esercizio di fine lezione: si rientra e si prende il gavitello della scuola a 
 Equipaggio e istruttore parlano con la voce italiana del telefono o del computer (sintesi vocale del sistema, nessuna registrazione).
 Il timbro cambia da un dispositivo all'altro; dove c'è una voce italiana sola (sul Mac "Alice") i ruoli si distinguono dal tono.
 Le voci robotiche del Mac (Eddy, Reed, Grandma...) si usano solo se non ce n'è un'altra.
-- **Modalità vocale, accesa o spenta tutta insieme:** l'icona col fumetto negli strumenti (accanto al microfono), il tasto 7 sul computer, o nel menu la riga MODALITÀ VOCALE.
+- **Modalità vocale, accesa o spenta tutta insieme:** il pulsante VOCE SÌ / VOCE NO sul telefono, l'icona col fumetto negli strumenti o il tasto 7 sul computer, o nel menu la riga MODALITÀ VOCALE.
   - Spenta: niente voci, il microfono si spegne e sparisce, nessuna chiamata e nessuna protesta se non si avvisa. Il pulsante PRONTI A VIRARE? sparisce e il tasto 9 non fa niente. Il fumetto barrato prende il posto del microfono.
   - **Strambata con la voce spenta:** l'8 resta, senza parole. Con le vele automatiche chi sta alla randa la cazza al centro (messaggio RANDA AL CENTRO PER STRAMBARE, poi RANDA AL CENTRO: ORA STRAMBA quando è al centro), e dopo la strambata la tiene al centro ancora 2,5 s, come con la chiamata. Sul telefono il pulsante si chiama RANDA AL CENTRO e diventa arancione, ORA STRAMBA, quando la randa è al centro; con le vele manuali sparisce (la randa la cazza l'allievo), e l'8 ricorda solo di cazzarla (Q). Senza l'8 il boma passa di colpo: è una strambata involontaria.
     - Prima con la voce spenta l'8 non faceva niente e, con le vele automatiche, ogni strambata usciva involontaria: l'unico modo era passare alle vele manuali.
@@ -358,11 +359,14 @@ Si riconoscono da soli (schermo touch) e si usano in orizzontale; in verticale c
 - **CAZZA / LASCA** in basso a destra, per randa e fiocco, si tengono premuti. Compaiono solo con le vele manuali; la barretta arancione mostra quanto è cazzata la scotta e la tacca verde la regolazione giusta.
 - **Pulsanti in alto:**
   - ☰ apre il menu (vento, raffiche, Ora o Sover, timone, barca, aiuti, voci);
-  - VISTA, VELE AUTO/MAN., RIDUCI/AUMENTA, UOMO A MARE, MOVIOLA, PAUSA.
+  - VISTA, VELE AUTO/MAN., RIDUCI/AUMENTA, UOMO A MARE, MOVIOLA, PAUSA;
+  - VOCE SÌ / VOCE NO accende e spegne la modalità vocale (vedi "Voci a bordo");
+  - NASCONDI TASTI toglie tutti i pulsanti e lascia barra e strumenti; al suo posto resta MOSTRA TASTI, che li rimette.
+  - Rispondono quando si alza il dito, anche mentre un altro dito tiene la barra (`tap` in main.js): il "click" del secondo dito sull'iPhone può non arrivare.
 - **Scena:** un dito gira intorno alla barca, due dita avvicinano o allontanano.
 - **Telefono:** gli strumenti sono ridotti; toccandoli si vedono tutti i dati (intanto mappa e consigli si nascondono).
   - In alto dati, pulsanti e rosa del vento; a sinistra la mappa con i consigli accanto, sopra la barra; a destra filetti e manovre. Nella rosa le frecce sono R (vento reale) e A (apparente).
-  - I pulsanti in alto stanno su una riga; su due negli schermi stretti (sotto 840 punti, come iPhone SE e mini).
+  - I pulsanti in alto stanno su due file da cinque, uguali su telefoni e tablet.
   - Con le vele manuali le manovre si dispongono in griglia accanto a CAZZA e LASCA, e i filetti salgono di fianco alla rosa.
   - Tutto resta dentro i margini della tacca e della barra Home. Il menu è su due colonne e sta intero nello schermo; TORNA AL MENU e CHIUDI sono sempre in alto a destra.
 - **Tablet:** lo schermo è come sul computer.

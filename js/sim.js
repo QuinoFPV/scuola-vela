@@ -221,7 +221,9 @@ export class Simulation {
   toggleBando() {
     const b = this.boat;
     b.bando = !b.bando;
-    if (b.bando) this.say('VELE IN BANDO: SCOTTE LIBERATE DEL TUTTO, LA BARCA RALLENTA', 'warn');
+    // oltre il traverso la randa resta appoggiata alle sartie e porta ancora: per fermarsi bisogna orzare
+    if (b.bando) this.say(Math.abs(twaOf(b)) > 110 ? 'VELE IN BANDO: LA RANDA SPINGE ANCORA, ORZA PER FERMARTI'
+      : 'VELE IN BANDO: SCOTTE LIBERATE DEL TUTTO, LA BARCA RALLENTA', 'warn');
     else this.say(this.autoTrim ? 'SI RIPRENDONO LE SCOTTE: LE VELE SI REGOLANO DA SOLE' : 'SCOTTE IN MANO: ORA CAZZA RANDA E FIOCCO', 'info');
   }
 

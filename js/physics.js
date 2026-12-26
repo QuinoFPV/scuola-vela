@@ -277,7 +277,9 @@ export function step(s, wind, dt) {
     // mentre si prende una mano (o si cambia il fiocco) la drizza e' lasca: la vela sbandiera
     const changing = main ? s.reefTimer > 0 : s.jibTimer > 0;
     // in cappa la scotta sopravento del fiocco e' cazzata e strozzata
-    const limit = changing ? 180 : !main && (s.cappa || s.jibAback) ? Spec.jibMin + 4 : sheetAngle(main, main ? s.mainSheet : s.jibSheet);
+    // fiocco in bando: niente sartie a fermarlo, vola in avanti e sbandiera a ogni andatura (la randa invece si appoggia
+    // alle sartie, e al lasco e in poppa continua a spingere)
+    const limit = changing || (!main && s.bando && !s.cappa && !s.farfalla && s.jibSheet > 0.95) ? 180 : !main && (s.cappa || s.jibAback) ? Spec.jibMin + 4 : sheetAngle(main, main ? s.mainSheet : s.jibSheet);
     const side = main ? s.mainSide : s.jibSide;
     const area = main ? Spec.mainArea * Spec.reefArea[mainReefs(s)] : Spec.jibArea * (stormJib(s) ? Spec.stormJibArea : 1);
     const target = main && s.backMain ? s.backMain * s.backAng : side * (side === leeSide ? Math.min(limit, absAwa) : limit);

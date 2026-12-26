@@ -109,6 +109,8 @@ async function main() {
   }, (text) => { hud.heard = { text, at: performance.now() / 1000 }; }, showMic, () => voice.recent());
   function showMic() {
     $('talk').classList.toggle('off', !voice.on);
+    $('tVoice').textContent = voice.on ? 'VOCE SÌ' : 'VOCE NO';
+    $('tVoice').classList.toggle('off', !voice.on);
     $('talk').title = voice.on ? 'Modalità vocale accesa: voci, microfono e chiamate (tocca per spegnere tutto)' : 'Modalità vocale spenta (tocca per accenderla)';
     $('instruments').classList.toggle('voiceoff', !voice.on);       // il microfono sparisce, il fumetto prende il suo posto
     const b = $('mic');
@@ -394,17 +396,37 @@ async function main() {
     b.addEventListener('lostpointercapture', off);
   }
   // la barra dei pulsanti fa le veci dei tasti; toccando gli strumenti si vedono tutti i dati
-  for (const b of document.querySelectorAll('#tbar button, #sheets .acts button, #sheets .calls button')) b.addEventListener('click', () => command(b.dataset.k));
+  // Col dito il comando parte quando lo si alza dal pulsante, senza aspettare il "click": sull'iPhone il click del secondo
+  // dito non arriva se il primo sta tenendo la barra. Col mouse resta il click
+  const tap = (el, fn) => {
+    let at = -1e4, id = null;
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { id = e.pointerId; capture(el, e); } });
+    el.addEventListener('pointercancel', () => { id = null; });
+    el.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      const r = el.getBoundingClientRect(), m = 12;      // dito scivolato via: ci ha ripensato
+      if (e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m) return;
+      at = performance.now();
+      fn();
+    });
+    el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - at > 700) fn(); });
+  };
+  for (const b of document.querySelectorAll('#tbar button[data-k], #sheets .acts button, #sheets .calls button')) tap(b, () => command(b.dataset.k));
+  // via tutti i pulsanti per guardare la barca e il lago: restano la barra, gli strumenti e questo per rimetterli
+  tap($('tHide'), () => {
+    const off = document.body.classList.toggle('nokeys');
+    $('tHide').textContent = off ? 'MOSTRA TASTI' : 'NASCONDI TASTI';
+  });
   // senza fuoco sul pulsante: la barra spaziatrice resta "vele in bando" e non riaccende l'audio
   $('sound').addEventListener('mousedown', (e) => e.preventDefault());
-  $('sound').addEventListener('click', (e) => { e.stopPropagation(); command('KeyM'); });    // senza aprire gli strumenti
+  tap($('sound'), () => command('KeyM'));    // senza aprire gli strumenti
   // se il browser ha spento il microfono e vuole un tocco per riaccenderlo, va bene qualunque tocco o tasto
   for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { if (ear.blocked) ear.start(true); }, true);
   $('talk').addEventListener('mousedown', (e) => e.preventDefault());
-  $('talk').addEventListener('click', (e) => { e.stopPropagation(); command('Digit7'); });
+  tap($('talk'), () => command('Digit7'));
   $('mic').addEventListener('mousedown', (e) => e.preventDefault());
-  $('mic').addEventListener('click', (e) => {
-    e.stopPropagation();
+  tap($('mic'), () => {
     if (!ear.supported) { sim.say('QUESTO BROWSER NON SA ASCOLTARE: USA SAFARI O CHROME', 'warn'); return; }
     deniedSaid = false;
     ear.toggle();

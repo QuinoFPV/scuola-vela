@@ -1,5 +1,5 @@
 // I laghi del simulatore: dove sono i dati, la base della scuola, i nomi dei venti. Si sceglie dal menu (riga LAGO) o
-// dall'indirizzo (?lago=dongo); la scelta resta per le volte dopo.
+// dall'indirizzo (?lago=dongo); senza indicazioni si apre Iseo.
 
 /** Per ogni lago: data cartella dei dati (fatti da tools/prepara_lago.py, Iseo dalla versione Mac); base quale base
  *  disporre in lake.js; winds i due venti, come [nome, quando, gradi rispetto all'asse del lago] (180 = da sud);
@@ -23,18 +23,15 @@ export const PLACES = {
 };
 export const PLACE_IDS = Object.keys(PLACES);
 
-/** Il lago scelto: quello dell'indirizzo (che resta anche per le volte dopo), poi l'ultimo scelto, poi Iseo. */
+/** Il lago scelto: quello dell'indirizzo, altrimenti sempre Iseo (la scelta non si ricorda: lo vuole la scuola). */
 export function currentPlace() {
   let id = null;
   try { id = new URLSearchParams(location.search).get('lago'); } catch { /* fuori dal browser */ }
-  if (PLACES[id]) { try { localStorage.setItem('scuolaVela.lago', id); } catch { /* vale solo adesso */ } return PLACES[id]; }
-  try { id = localStorage.getItem('scuolaVela.lago'); } catch { id = null; }
   return PLACES[id] ?? PLACES.iseo;
 }
 
 /** Cambia lago: i dati sono altri, quindi si ricarica la pagina (col lago nell'indirizzo, da poter mandare ad altri). */
 export function choosePlace(id) {
-  try { localStorage.setItem('scuolaVela.lago', id); } catch { /* resta nell'indirizzo */ }
   const u = new URL(location.href);
   u.searchParams.set('lago', id);
   location.href = u.toString();

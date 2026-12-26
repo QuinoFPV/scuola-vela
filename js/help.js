@@ -60,7 +60,7 @@ const SECTIONS = [
       d: 'Segui il freccione giallo. Le boe si lasciano a sinistra (si girano in senso antiorario); il cronometro parte alla boa di bolina.' },
   ]],
   ['VOCE', [
-    { t: 'Modalità vocale', k: [['7']], b: [['💬', 'negli strumenti', 'icon']],
+    { t: 'Modalità vocale', k: [['7']], b: [['VOCE SÌ / NO', 'in alto']],
       d: 'Accende o spegne tutto insieme: voci dell\'equipaggio e dell\'istruttore, microfono, chiamate delle manovre. Nel menu c\'è anche «senza l\'istruttore a voce».' },
     { t: 'Microfono', k: [['🎤', 'negli strumenti', 'icon']], b: [['🎤', 'negli strumenti', 'icon']],
       d: 'Verde: ascolta. Le frasi da dire sono in verde sotto ogni funzione; sopra la barca compare quello che ha capito. La prima volta il browser chiede il permesso (Safari o Chrome).' },
@@ -70,6 +70,7 @@ const SECTIONS = [
     { t: 'Vista', k: [['C']], b: [['VISTA', 'in alto']], d: 'Dal gommone dell\'istruttore, dal timoniere, di lato, dall\'alto.' },
     { t: 'Girare intorno e zoom', k: [['tasto destro', 'trascina'], ['rotella', 'zoom']], b: [['un dito', 'gira'], ['due dita', 'zoom']],
       d: 'Per guardare la barca da ogni parte, da vicino o da lontano.' },
+    { t: 'Nascondere i tasti', touch: true, b: [['NASCONDI TASTI', 'in alto']], d: 'Toglie tutti i pulsanti per guardare la barca e il lago: restano la barra e gli strumenti. MOSTRA TASTI li rimette.' },
     { t: 'Moviola', k: [['R']], b: [['MOVIOLA', 'in alto']], d: 'Gli ultimi 20 secondi al rallentatore; di nuovo per tornare in diretta.' },
     { t: 'Pausa', k: [['P']], b: [['PAUSA', 'in alto']], d: 'Ferma tutto; la vista si può girare per spiegare.' },
     { t: 'Aiuti dell\'istruttore', k: [['I']], b: MENU, d: 'Consigli, filetti del fiocco e regolazione ideale delle scotte.' },
@@ -98,7 +99,7 @@ export function renderHelp(body, nav, touch, voiceOn) {
     if ((it.desk && touch) || (it.touch && !touch)) return '';
     const keys = touch ? (!voiceOn && it.bq) || it.b || [] : it.k ?? [];
     const who = (label, text) => text ? `<div class="hwho"><span>${label}</span> ${esc(text)}</div>` : '';
-    const off = it.call && !voiceOn ? `<div class="hwho"><span>Spenta:</span> ${it.quiet ? esc(it.quiet) : `accendi la modalità vocale (${touch ? '💬' : '7'}).`}</div>` : '';
+    const off = it.call && !voiceOn ? `<div class="hwho"><span>Spenta:</span> ${it.quiet ? esc(it.quiet) : `accendi la modalità vocale (${touch ? 'VOCE' : '7'}).`}</div>` : '';
     const voice = voiceOn && it.v ? `<div class="hvoice">🎤 ${it.v.map((p) => `«${esc(p)}»`).join(' · ')}</div>` : '';
     return `<div class="hitem"><div class="hkeys">${keys.map(cap).join('') || '<span class="kc"><small>da solo</small></span>'}</div>`
       + `<div class="htext"><b>${esc(it.t)}</b><p>${esc((touch && it.dt) || it.d)}</p>${who('Tu:', it.you)}${who('Equipaggio:', it.crew)}${off}${voice}</div></div>`;

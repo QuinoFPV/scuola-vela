@@ -195,9 +195,11 @@ body.touch #touchUI { display: block; position: fixed; inset: 0; pointer-events:
 #sheets .calls button { pointer-events: auto; min-width: 170px; line-height: 1.05; height: 36px; padding: 0 14px; border-radius: 9px; font-size: 11px; font-weight: 700;
   letter-spacing: .3px; background: rgba(20, 70, 120, .8); border: 1px solid rgba(140, 200, 255, .4); }
 #sheets .calls button.on { background: rgba(242, 140, 26, .95); }
-/* con le vele manuali sopra c'e' poco posto (filetti): va in basso a sinistra, accanto a CAZZA e LASCA */
-body:not(.auto-trim) #sheets .calls { position: absolute; left: 0; bottom: 0; }
-body:not(.auto-trim) #sheets .calls button { min-width: 0; width: 104px; padding: 0 6px; }
+/* vele manuali: chiamate e manovre in griglia a sinistra di CAZZA e LASCA (sul telefono i filetti salgono accanto alla rosa) */
+body:not(.auto-trim) #sheets { display: grid; grid-template-columns: var(--key, 104px) var(--key, 104px) auto; grid-auto-rows: minmax(36px, auto); gap: 5px; }
+body:not(.auto-trim) #sheets :is(.calls, .acts) { display: contents; }
+body:not(.auto-trim) #sheets .calls button { width: auto; min-width: 0; padding: 0 4px; }
+body:not(.auto-trim) #sheets .cols { grid-column: 3; grid-row: 1 / 4; gap: 5px; }
 .sheet { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 90px; padding: 6px;
   background: rgba(8, 18, 31, .62); border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; }
 .sheet button { pointer-events: auto; width: 100%; height: 42px; border-radius: 9px; font-size: 12px; font-weight: 700;
@@ -216,23 +218,29 @@ body.touch #tell { right: var(--sr); bottom: calc(var(--sb) + 150px); transform:
 body.touch #tips { left: var(--sl); bottom: calc(var(--sb) + 90px); width: min(470px, 44vw); min-height: 0; }
 body.touch #instruments { left: var(--sl); top: var(--st); width: 292px; font-size: 13px; line-height: 19px; }
 body.touch #dial { right: var(--sr); top: var(--st); }
-body.touch #message { top: calc(var(--st) + 46px); left: 316px; right: 240px; font-size: 20px; }
-body.touch #status { top: calc(var(--st) + 112px); left: 316px; right: 240px; }
-body.touch #alarm { top: calc(var(--st) + 138px); left: 316px; right: 240px; }
+body.touch #message { top: calc(var(--st) + 84px); left: 316px; right: 240px; font-size: 20px; }
+body.touch #status { top: calc(var(--st) + 146px); left: 316px; right: 240px; }
+body.touch #alarm { top: calc(var(--st) + 170px); left: 316px; right: 240px; }
 body.touch #alarm b { font-size: 18px; }
 body.touch #markPtr { width: 58px; height: 58px; }
 #tbar { left: calc(var(--sl) + 300px); right: calc(var(--sr) + 226px); transform: none; justify-content: center; }
-/* una riga sola anche sui tablet: i nomi di due parole vanno a capo dentro il pulsante */
-#tbar { gap: 4px; }
-#tbar button { flex: 0 1 auto; min-width: min-content; padding: 0 5px; line-height: 1.05; }
-#tbar #tMob { white-space: nowrap; }
+/* pulsanti in alto: due file da cinque, uguali su telefoni e tablet */
+#tbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#tbar button { height: 36px; padding: 0 3px; line-height: 1.05; }
+#tbar button:first-child { font-size: 15px; }
+#tbar #tVoice.off { color: #ff9a8a; border-color: rgba(255, 154, 138, .6); }
+/* la voce ha il suo pulsante col nome: il fumetto negli strumenti sarebbe un doppione */
+body.touch #talk { display: none; }
+/* tasti nascosti: resta solo quello per rimetterli, dov'era */
+body.nokeys :is(#tbar button:not(#tHide), #sheets, #sound, #mic) { visibility: hidden; }
+body.nokeys #sheets button { pointer-events: none; }
 @media (min-height: 521px) { body.touch:not(.auto-trim) #tell { bottom: calc(var(--sb) + 184px); } }
 #tbar button:first-child { min-width: 34px; }
 
 /* telefono in orizzontale: in alto dati, pulsanti e rosa del vento; a sinistra mappa e consigli affiancati, sotto la barra;
    a destra filetti e manovre. Le colonne laterali hanno misure fisse, i pulsanti si prendono il posto che resta. */
 @media (max-height: 520px) {
-  body.touch { --left: 216px; --right: 116px; --tb: 36px; }
+  body.touch { --left: 216px; --right: 116px; --tb: 76px; --key: 84px; }
   body.touch #instruments { width: var(--left); padding: 4px 8px 5px; font-size: 11px; line-height: 15px; }
   body.touch #instruments .big { font-size: 18px; line-height: 32px; white-space: nowrap; }
   body.touch :is(#sound, #mic, #talk) { top: 3px; width: 32px; height: 32px; padding: 7px; }
@@ -265,19 +273,12 @@ body.touch #markPtr { width: 58px; height: 58px; }
   body.touch #markTag { padding: 2px 8px 3px; border-radius: 9px; }
   body.touch #markTag b { font-size: 8px; letter-spacing: 1.2px; }
   body.touch #markTag span { font-size: 13px; }
-  /* i pulsanti in alto si dividono lo spazio tra dati e rosa: sempre su una riga, o su due dove non ci stanno */
-  #tbar { left: calc(var(--sl) + var(--left) + 5px); right: calc(var(--sr) + var(--right) + 3px); gap: 4px; flex-wrap: nowrap; }
-  #tbar button { flex: 1 1 0; min-width: min-content; height: 36px; padding: 0 3px; font-size: 10px; letter-spacing: 0; line-height: 1.1; }
-  #tbar #tMob { white-space: nowrap; }
-  #tbar button:first-child { min-width: 34px; font-size: 14px; }
+  #tbar { left: calc(var(--sl) + var(--left) + 5px); right: calc(var(--sr) + var(--right) + 3px); }
+  #tbar button { height: var(--tbk, 36px); font-size: 10px; letter-spacing: 0; padding: 0 1px; }
+  #tbar #tHide { font-size: 9px; }
   #tiller { height: 70px; width: 42vw; }
   #sheets .acts button, #sheets .calls button { height: 36px; min-width: 0; flex: 1 1 0; padding: 0 4px; font-size: 10px; }
   body.auto-trim #sheets { width: calc(58vw - var(--sl) - var(--sr) - 8px); max-width: 380px; }
-  /* vele manuali: chiamate e manovre in griglia a sinistra di CAZZA e LASCA, e i filetti salgono accanto alla rosa */
-  body:not(.auto-trim) #sheets { display: grid; grid-template-columns: 84px 84px auto; grid-auto-rows: 36px; gap: 5px; }
-  body:not(.auto-trim) #sheets :is(.calls, .acts) { display: contents; }
-  body:not(.auto-trim) #sheets .calls button { width: auto; }
-  body:not(.auto-trim) #sheets .cols { grid-column: 3; grid-row: 1 / 4; gap: 5px; }
   body.touch:not(.auto-trim) #tell { top: calc(var(--st) + var(--tb) + 6px); right: calc(var(--sr) + var(--right) + 3px); }
   body.touch:not(.auto-trim) :is(#message, #status, #alarm) { right: calc(var(--sr) + var(--right) + 120px); }
   .sheet { width: 80px; padding: 4px; gap: 2px; justify-content: space-between; }
@@ -317,17 +318,14 @@ body.touch #markPtr { width: 58px; height: 58px; }
   .help #helpNav button { padding: 4px 8px; font-size: 10px; }
   .help section { scroll-margin-top: 40px; }
 }
-/* schermi stretti (iPhone SE, mini): pulsanti in alto su due righe */
-@media (max-height: 520px) and (max-width: 839px) {
-  body.touch { --tb: 76px; }
-  #tbar { display: grid; grid-template-columns: repeat(4, 1fr); }
-}
 /* schermo bassissimo: sotto la rosa non c'e' posto per i filetti */
 @media (max-height: 322px) {
   body.touch #tell { top: calc(var(--st) + var(--tb) + 6px); right: calc(var(--sr) + var(--right) + 3px); }
   body.touch :is(#message, #status, #alarm) { right: calc(var(--sr) + var(--right) + 120px); }
-  body.touch { --row: 30px; --rowpad: 7px; }
+  body.touch { --row: 30px; --tb: 68px; --tbk: 32px; --rowpad: 7px; }
 }
+/* iPhone SE: con le false mure l'avviso prende il posto dei consigli */
+@media (max-height: 520px) and (max-width: 700px) { body.touch #hud:has(#alarm.on) #tips { display: none !important; } }
 /* telefono: menu, lezioni e aiuto stanno tra la tacca e la barra di sistema, con righe grandi da toccare */
 @media (max-height: 520px) {
   body.touch .overlay { padding: 6px var(--sr) var(--sb) var(--sl); }
