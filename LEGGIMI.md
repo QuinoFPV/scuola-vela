@@ -7,12 +7,15 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - Sportaction nera, con SPORTACTION.IT sul fiocco e il logo della scuola in alto sulla randa (`img/logo-randa.png`);
   - Sportaction bianca ITA 09, con il logo della scuola in cima alla randa e "target"; "pegaso" sullo scafo.
 - **Base di Castro come nelle foto aeree:**
-  - la statale SS469 lungo la riva;
-  - il prato con le file di ombrelloni e il punto ristoro;
-  - il magazzino con l'insegna, le bandiere SPORTACTION, il pontile con la piattaforma galleggiante e la manica a vento;
-  - le case e il capannone Marini Marmi a nord;
+  - la statale SS469 sul suo tracciato vero, col guardavia di massi e le auto parcheggiate;
+  - la spiaggia: ombrelloni bianchi in file sul prato verde, punto ristoro col tetto in coppi e la tettoia bianca, siepe lungo la strada, tavole e canoe gialle, bandiere SPORTACTION, manica a vento, pontile con la piattaforma e un pontile piccolo;
+  - le due case gialle di tre piani, il magazzino con l'insegna, il capannone di cemento Marini Marmi lungo 90 m con le travi del tetto a vista, e più a nord il piazzale con camper e barche;
+  - dietro la strada la cava, coi massi e la gru verde a traliccio;
+  - la riva è un muro di sasso davanti alla base e una scarpata con gli alberi a sud e a nord;
   - una ventina di barche all'ormeggio, che si girano col vento. Se ci si urta la barca si ferma.
   - si parte 10 m a nord del pontile, con la prua verso il largo, in un corridoio lasciato libero dalle barche all'ormeggio: per 260 m davanti la più vicina resta ad almeno 20 m dalla rotta.
+- **Riva e basi** (`js/sites.js`, `js/land.js`): la pianta dei due posti è scritta in metri in `sites.js`, prendendo le posizioni da mappe e foto aeree; nessuna immagine è copiata, è tutto disegnato dal gioco. Il suolo vicino alla base (400 m di lato) è dipinto a 20 cm per punto e sostituisce la foto satellitare, che ne ha uno ogni 10 m.
+  - I pontili sono solidi: la barca ci si ferma contro e l'istruttore lo dice. Lo stesso per le barche in porto.
 - **Freccia giù** (o su): la barra torna esattamente al centro, a 0°, anche premendo il tasto una volta sola. Le frecce destra e sinistra, il mouse o il dito la riprendono subito.
 - **Il gioco parte sempre con le vele regolate in automatico**; col tasto T si passa al manuale.
 - **Timoniere con la prolunga:** siede sopravento a poppa, girato in avanti verso il centro, e tiene con la mano sottovento la prolunga della barra (1,2 m, snodata in punta alla barra); l'altra mano sta sul ginocchio.
@@ -176,8 +179,8 @@ Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. 
   - Anche le boe del percorso hanno la fascia MARVÈLIA e le bandiere della base sono blu. Con V (o BARCA nel menu) si possono prendere anche le due barche Sportaction.
 - **Il punto:** su OpenStreetMap l'edificio del circolo "Skiffsailing" in loc. Bersaglio, cioè l'indirizzo del centro Marvèlia (46,1346 N, 9,2907 E). La riva davanti va verso est-sud-est (126°).
 - **I venti:** la Breva da sud il pomeriggio e il Tivano da nord la mattina, lungo l'asse del lago vicino a Dongo (36° dal nord: in questo tratto il lago gira verso Colico). D li cambia come Ora e Sover.
-- **La base:** gli edifici del centro sono quelli veri di OpenStreetMap. Il gioco aggiunge il prato con gli ombrelloni del bar, due file di derive sui carrelli (si fanno corsi su derive e skiff), tre bandiere MARVÈLIA, la manica a vento (si fa anche kite), un pontile e 10 barche all'ormeggio fuori dal corridoio d'uscita. Niente strada lungo la riva: la statale Regina passa più all'interno, tra le case.
-  - Il modello del terreno vede la riva 10 m sopra il lago; il prato del centro è invece poco sopra l'acqua. Come a Castro si spiana una striscia di 45 m lungo la riva (per 280 m da una parte e dall'altra della base) e dietro il terreno risale a quello vero entro 90 m. Case e alberi in quella fascia scendono col terreno (vale anche per Iseo, dove prima nella fascia di raccordo restavano un po' sollevati).
+- **La base**, come si vede dall'alto: il centro a tre ali basse intorno al cortile, col tetto rosso scuro e l'insegna; il parco delle derive (una settantina, molte con l'albero su); i parcheggi, il deposito dei pullman, la pista del parco giochi; la passeggiata, la spiaggia di ghiaia con lo scivolo, i pioppi e i platani. Davanti c'è il porticciolo del Bersaglio, due pontili ad angolo con 10 barche; altre 10 sono all'ormeggio fuori dal corridoio d'uscita.
+  - Il modello del terreno vede la riva 10 m sopra il lago; il prato del centro è invece poco sopra l'acqua. Come a Castro si spiana una striscia lungo la riva, qui di 85 m (per 280 m da una parte e dall'altra della base) e dietro il terreno risale a quello vero entro 130 m. Case e alberi in quella fascia scendono col terreno (vale anche per Iseo, dove prima nella fascia di raccordo restavano un po' sollevati).
 - **Il campo:** il centro del campo è il punto d'acqua libera (almeno 450 m da riva) più vicino, spostato di 250 m verso il largo, come a Iseo: 67 m di fondo. Partenza con 7,5 m di fondo; boe a 49, 67 e 53 m di fondo; gavitello della scuola a 25 m di fondo.
 - **Le foto satellitari:** il server EOX delle foto usate per Iseo non risponde più (e il suo indirizzo nuovo vuole la registrazione). Per Dongo si usano le immagini Sentinel-2 originali dell'archivio pubblico Copernicus su AWS: quattro giornate estive senza nuvole (24/8/2022, 19/8/2023, 8/8/2025, 13/8/2025). Per ogni punto si prende il colore di mezzo, così spariscono nuvole e ombre; poi luminosità e contrasto si portano a quelli delle foto di Iseo, così i due laghi sembrano fotografati allo stesso modo. La riga chiara verso est è vera: è il canale dritto con cui l'Adda entra nel lago a Colico.
 - **Prove:** partenza, boe, gavitello, corridoio libero e nomi dei venti; le lezioni del gavitello, del giro delle boe e dell'uomo a mare fatte dal pilota con tre stelle, con la Breva e col Tivano.

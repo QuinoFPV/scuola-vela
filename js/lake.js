@@ -2,8 +2,26 @@
 // quote, profondita', contorni, alberi e case. Origine = punto di partenza; x = est, y = nord (metri).
 import { clamp, dirVec, norm360, add, mul, Rng } from './physics.js';
 import { PLACES } from './places.js';
+import { SITES } from './sites.js';
 
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/** Profili della riva, dal largo verso terra: [distanza dalla riva (+ = in acqua), quota]. */
+export const RIVA = {
+  quay: [[0, -1.6], [0, 1.15], [-0.5, 1.3], [-9, 1.62], [-15, 1.3]],
+  beach: [[7, -1.4], [2, -0.12], [-2, 0.55], [-9, 1.62], [-15, 1.3]],
+  bank: [[3, -1.4], [0.6, 0.1], [-1.5, 0.95], [-9, 1.62], [-15, 1.3]],
+};
+
+/** Punto dentro un poligono [[x, y], ...]. */
+export function inside(ring, x, y) {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
 
 class Grid {
   constructor(n, half, h) { this.n = n; this.half = half; this.h = h; }
@@ -103,15 +121,23 @@ export class Lake {
       Object.assign(p, { tx, ty, nx, ny });
     });
     this.shore = shore;
+    this.site = SITES[this.place.base];
     if (this.place.base === 'dongo') {
-      // a Dongo il modello del terreno vede la riva 10 m sopra il lago; il prato del centro e' poco sopra l'acqua
-      this.roadIn = () => 45;                                         // fin dove arriva il prato della base
+      // a Dongo il modello del terreno vede la riva 10 m sopra il lago; tutto il delta del centro e' invece piano e basso
+      this.roadIn = () => 85;                                         // fin dove arriva il piano
       this.stripS = 280;
       this.flattenStrip(300, 200);
       this.layoutDongo();
       return;
     }
-    this.roadIn = (s) => 32 + 14 * smooth(40, 90, s);               // dietro la Marini Marmi la strada si allontana
+    // distanza della statale dalla riva, dal suo tracciato vero
+    const road = this.site.road.map(([x, y]) => this.shorePos(x, y)).sort((a, b) => a.s - b.s);
+    this.roadIn = (s) => {
+      let i = 1;
+      while (i < road.length - 1 && road[i].s < s) i++;
+      const a = road[i - 1], b = road[i], k = clamp((s - a.s) / Math.max(1, b.s - a.s), 0, 1);
+      return clamp(a.inland + (b.inland - a.inland) * k, 13, 45);
+    };
     this.stripS = 520;
     this.flattenStrip(560, 380);
     this.layoutBase();
@@ -134,9 +160,12 @@ export class Lake {
       if (w <= 0) continue;
       const road = this.roadIn(q.s);
       let target;
-      if (q.inland < road - 4) target = 1.2 + q.inland * 0.035;
-      else if (q.inland < road + 4.5) target = 3.6;
-      else target = 3.8 + (Math.max(h, 3.8) - 3.8) * smooth(road + 4.5, road + 45, q.inland);
+      const level = Math.max(3.6, 1.2 + (road - 4) * 0.035);          // quota della strada, o del fondo del prato
+      // vicino all'acqua sta sotto alla riva disegnata (land.js), che altrimenti ne verrebbe bucata
+      if (q.inland < 9) target = -0.35 + q.inland * 0.19;
+      else if (q.inland < road - 4) target = 1.2 + q.inland * 0.035;
+      else if (q.inland < road + 9) target = level;
+      else target = level + 0.2 + (Math.max(h, level + 0.2) - level - 0.2) * smooth(road + 9, road + 45, q.inland);
       g.h[j * n + i] = Math.round((h + (target - h) * w) * 10);
       this.dropped[j * n + i] = h - g.h[j * n + i] / 10;
     }
@@ -181,30 +210,64 @@ export class Lake {
     return add(mul(out, d + 45), mul(dirVec(this.shoreOut - 90), 10));
   }
 
-  /** Vero se il punto e' sulla striscia spianata (niente alberi). */
+  /** Quota di quello che si vede: il terreno, o la riva disegnata nei primi metri dall'acqua (profili in RIVA). */
+  standing(x, y) {
+    const h = this.height(x, y);
+    if (!this.site || Math.hypot(x, y) > 420) return h;
+    const q = this.shorePos(x, y), e = this.site.edges.find(([a, b]) => q.s >= a && q.s <= b);
+    if (!e || q.inland < 0 || q.inland > 15) return h;
+    const prof = RIVA[e[2]];
+    for (let i = 1; i < prof.length; i++) {
+      const [d0, h0] = prof[i - 1], [d1, h1] = prof[i];
+      if (-q.inland <= d0 && -q.inland >= d1 && d0 > d1) return Math.max(h, h0 + (h1 - h0) * (d0 + q.inland) / (d0 - d1));
+    }
+    return h;
+  }
+
+  /** Vero dove la pianta della base non vuole gli alberi della foto: cava, piazzali, strada, spiaggia. */
+  noTrees(x, y) {
+    if (Math.hypot(x, y) > 800) return false;
+    if (this.site.clear.some((ring) => inside(ring, x, y))) return true;
+    if (this.place.base === 'castro') return this.inBaseStrip(x, y);
+    const q = this.shorePos(x, y);
+    return Math.abs(q.s) < 270 && q.inland < (q.s > -125 ? 57 : 5);
+  }
+
+  /** Vero se il punto e' sulla striscia spianata. */
   inBaseStrip(x, y) {
     if (Math.hypot(x, y) > 800) return false;
     const q = this.shorePos(x, y);
     return q !== null && Math.abs(q.s) < this.stripS && q.inland > -5 && q.inland < this.roadIn(q.s) + 12;
   }
 
+  /** Quello che serve alla simulazione e al disegno, dalla pianta in sites.js. */
+  fromSite(B, rng) {
+    const S = this.site;
+    // i pontili fermano la barca (sim.js), quindi stanno qui e non solo nel disegno
+    B.docks = S.docks;
+    B.berths = (S.berths ?? []).map(([x, y, heading, len, motor]) => ({ x, y, heading, len, motor: !!motor }));
+    B.umbrellas = S.umbrellas.flatMap(([a, b, n]) => Array.from({ length: n }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / (n - 1), y: a[1] + (b[1] - a[1]) * i / (n - 1) })));
+    B.dinghies = S.dinghyRows.flatMap(([a, b, n, ang, len]) => Array.from({ length: n }, (_, i) => ({
+      x: a[0] + (b[0] - a[0]) * i / (n - 1), y: a[1] + (b[1] - a[1]) * i / (n - 1), ang: ang + rng.range(-6, 6), len: len * rng.range(0.92, 1.08),
+    })));
+    // facing: ogni bandiera e' messa di taglio rispetto alla riva, come prima
+    const near = ([x, y]) => { const p = this.shorePos(x, y).p; return { x, y, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny }; };
+    B.flags = S.flags.map(near);
+    B.sock = near(S.sock);
+    B.trees = S.trees.map(([x, y, size]) => ({ x, y, size }));
+    for (const g of S.groves) for (let s = g.s[0]; s < g.s[1]; s += g.step) for (let k = 0; k < 2; k++) {
+      const p = this.basePoint(s + rng.range(-2, 2), -rng.range(...g.inland));
+      if (this.shorePos(p.x, p.y).inland < this.roadIn(s) - 5) B.trees.push({ x: p.x, y: p.y, size: rng.range(...g.size) });
+    }
+    for (const [x, y, h] of S.poplars ?? []) B.trees.push({ x, y, size: h, poplar: true });
+    B.trees = B.trees.filter((t) => this.standing(t.x, t.y) > 0.4);      // nessuno coi piedi nell'acqua
+  }
+
   layoutBase() {
     const rng = new Rng(2025);
-    const B = { umbrellas: [], buildings: [], moorings: [], flags: [], road: true, flagText: 'SPORTACTION' };
-    // ombrelloni sul prato, a sud della base
-    for (const d of [-8, -14, -20]) for (let s = -112; s <= -36; s += 5.5) B.umbrellas.push(this.basePoint(s + (d === -14 ? 2.7 : 0), d));
-    // edifici della base (pianta allineata alla riva): punto ristoro, magazzino, ufficio
-    B.buildings.push({ ...this.basePoint(-72, -10), w: 7, l: 10, h: 3.6, roof: 'tile', wall: 0xeadfc8, sign: false });
-    B.buildings.push({ ...this.basePoint(-14, -23), w: 6, l: 13, h: 3.2, roof: 'flat', wall: 0xd9d9d4, sign: true });
-    B.buildings.push({ ...this.basePoint(4, -25), w: 6, l: 8, h: 3.0, roof: 'flat', wall: 0x9aa3a8, sign: false });
-    // Marini Marmi: capannone lungo sulla riva a nord, in tre tronconi che seguono la curva
-    for (const [s, l] of [[110, 80], [190, 80], [262, 64]]) {
-      B.buildings.push({ ...this.basePoint(s, -22), w: 30, l, h: 11, roof: 'factory', wall: 0x8a8378, sign: false });
-    }
-    B.flags = [this.basePoint(-30, -3), this.basePoint(-4, -3)];
-    B.pier = { from: this.basePoint(-22, -2), to: this.basePoint(-22, 14) };
-    B.sock = this.basePoint(-6, -6);
+    const B = { moorings: [], road: true, flagText: 'SPORTACTION' };
     this.placeMoorings(B, rng, 22, -170, 280);
+    this.fromSite(B, rng);
     // gavitello della scuola, fuori dal campo d'ormeggio a sud del pontile: sottovento, sia con l'Ora sia col Sover,
     // c'e' acqua libera per risalire di bolina e arrivarci prua al vento senza passare tra le barche
     const g = this.basePoint(-75, 215);
@@ -212,20 +275,13 @@ export class Lake {
     this.base = B;
   }
 
-  /** Il centro Marvelia a Dongo (loc. Bersaglio): area piana sul delta, con gli edifici del circolo (quelli veri, da
-   *  OpenStreetMap), il prato col bar, le derive sui carrelli, le bandiere, la manica a vento (si fa anche kite),
-   *  un pontile e qualche barca all'ormeggio. La statale Regina passa piu' all'interno, tra le case: niente strada
-   *  lungo la riva e niente terreno da spianare. */
+  /** Il centro Marvelia a Dongo (loc. Bersaglio): area piana sul delta, col centro a tre ali, il parco delle derive, la
+   *  passeggiata, la spiaggia di ghiaia e il porticciolo davanti. */
   layoutDongo() {
     const rng = new Rng(2026);
-    const B = { umbrellas: [], buildings: [], moorings: [], flags: [], dinghies: [], road: false, flagText: 'MARVÈLIA', flagColor: '#222e54' };
-    for (const d of [-12, -18]) for (let s = 18; s <= 44; s += 6.5) B.umbrellas.push(this.basePoint(s + (d === -18 ? 3 : 0), d));
-    // derive sui carrelli in file sul prato, con la prua verso il lago
-    for (let s = -60; s <= -14; s += 3.2) for (const d of [-9, -15]) B.dinghies.push({ ...this.basePoint(s + (d === -15 ? 1.6 : 0), d), len: rng.range(4.2, 4.8) });
-    B.flags = [this.basePoint(-8, -3), this.basePoint(10, -3), this.basePoint(-34, -3)];
-    B.pier = { from: this.basePoint(2, -2), to: this.basePoint(2, 16) };
-    B.sock = this.basePoint(14, -6);
+    const B = { moorings: [], road: false, flagText: 'MARVÈLIA', flagColor: '#222e54' };
     this.placeMoorings(B, rng, 10, -200, 200);
+    this.fromSite(B, rng);
     const g = this.basePoint(-75, 215);
     B.gav = { x: g.x, y: g.y };
     this.base = B;
@@ -242,6 +298,8 @@ export class Lake {
       const p = this.basePoint(s, d), rx = p.x - start.x, ry = p.y - start.y;
       if (rx * out.x + ry * out.y > -60 && rx * out.x + ry * out.y < 260 && Math.abs(rx * left.x + ry * left.y) < 24) continue;
       if (this.depth(p) < 4) continue;
+      const k = this.site.keepOff;                                    // il porto resta libero
+      if (k && Math.hypot(p.x - k[0], p.y - k[1]) < k[2]) continue;
       if (B.moorings.some((m) => Math.hypot(m.x - p.x, m.y - p.y) < 22)) continue;
       const motor = rng.unit() < 0.3;
       B.moorings.push({ x: p.x, y: p.y, motor, len: motor ? rng.range(5, 7) : rng.range(6.5, 9), turn: rng.range(-14, 14) });

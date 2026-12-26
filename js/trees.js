@@ -125,17 +125,23 @@ export function buildForest(lake, u, light) {
   };
   const reach = light ? 900 : 2300;
   for (const t of lake.trees()) {
-    if (lake.inBaseStrip(t.x, t.y)) continue;
+    if (lake.noTrees(t.x, t.y)) continue;
     put(t.x, t.y, t.h - lake.lowered(t.x, t.y), t.size, t.conifer, t.variant);
     const d = Math.hypot(t.x, t.y);
     if (d > reach) continue;
     const extra = light ? (d < 500 ? 3 : 1) : d < 700 ? 6 : d < 1500 ? 3 : 1;      // vicino alla barca il bosco e' chiuso
     for (let i = 0; i < extra; i++) {
       const x = t.x + rng.range(-8, 8), y = t.y + rng.range(-8, 8), v = rng.unit(), s = rng.range(0.55, 1);
-      if (taken.has(cell(x, y)) || lake.inBaseStrip(x, y)) continue;
+      if (taken.has(cell(x, y)) || lake.noTrees(x, y)) continue;
       const h = lake.height(x, y);
       if (h > 1.5) put(x, y, h, t.size * s, t.conifer || rng.unit() < 0.05, v);
     }
+  }
+  // gli alberi della pianta della base; il pioppo e' una pila di chiome strette
+  for (const t of lake.base.trees) {
+    const h = Math.max(0.6, lake.standing(t.x, t.y)), v = rng.unit();
+    if (!t.poplar) { put(t.x, t.y, h, t.size, false, v); continue; }
+    for (const [up, k] of [[0, 0.42], [0.2, 0.40], [0.4, 0.36], [0.6, 0.30], [0.76, 0.24]]) put(t.x, t.y, h + up * t.size, t.size * k, false, v);
   }
   const inst = new THREE.InstancedInterleavedBuffer(new Float32Array(out), 10);
   const g = new THREE.InstancedBufferGeometry();

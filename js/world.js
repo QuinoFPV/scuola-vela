@@ -4,6 +4,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { BoatModel, rod } from './boat.js';
 import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
+import { paintGround } from './land.js';
 import { waterMaterial, waterGeometry } from './water.js';
 import { buildForest } from './trees.js';
 import { WindTriangle, DirtyAir, RoundingArrows } from './overlays.js';
@@ -43,11 +44,12 @@ export class World {
     this.water.frustumCulled = false;
     this.scene.add(this.water);
 
+    this.ground = paintGround(this.lake, light ? 1024 : 2048);
     this.terrain = this.buildTerrain();
     this.trees = buildForest(this.lake, this.waterMat.uniforms, light);
     this.houses = this.buildHouses();
     this.scene.add(this.terrain, this.trees, this.houses);
-    this.base = buildBase(this.lake);
+    this.base = buildBase(this.lake, this.ground, light);
     this.scene.add(this.base.root);
 
     this.boat = new BoatModel();
@@ -159,13 +161,18 @@ export class World {
       const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
       // la foto (10 m per punto) da' i colori; da vicino le si aggiunge la grana di bosco e prati, e sui pendii ripidi,
       // dove sarebbe stirata, la si sostituisce con sottobosco e roccia a strati, proiettati sui tre assi
+      m.customProgramCacheKey = () => 'terreno' + (grid === inner);      // due shader diversi: solo quello vicino ha il suolo dipinto
       m.onBeforeCompile = (sh) => {
         sh.uniforms.noiseMap = this.waterMat.uniforms.noiseMap;
+        // intorno alla base il suolo dipinto (land.js) prende il posto della foto, che ha un punto ogni 10 m
+        const near = grid === inner;
+        if (near) Object.assign(sh.uniforms, { siteMap: { value: this.ground.map }, siteMask: { value: this.ground.mask }, siteRect: { value: this.ground.rect } });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN;')
           .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vN = normal;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
             varying vec3 vW; varying vec3 vN;
             uniform sampler2D noiseMap;
+            ${near ? 'uniform sampler2D siteMap, siteMask; uniform vec4 siteRect;' : ''}
             float rockH = 0.0, rockK = 0.0;
             vec2 grain(vec3 w, float s) {${this.light ? `
               // telefoni: una sola proiezione, quella dell'asse piu' in vista
@@ -193,7 +200,15 @@ export class World {
             photo = mix(photo, under * 1.15, (1.0 - green) * smoothstep(0.985, 0.90, nw.y) * 0.8);
             rockK = bare * steepK;
             rockH = (g2.y * 4.0 + g3.y * 1.6 + strata * 3.0) * rockK;
-            diffuseColor.rgb = mix(photo, mix(mix(photo, under, 0.7), rock, bare), steepK);`)
+            diffuseColor.rgb = mix(photo, mix(mix(photo, under, 0.7), rock, bare), steepK);
+            ${near ? `
+            vec2 su = (vec2(vW.x, -vW.z) - siteRect.xy) / siteRect.zw;
+            vec4 site = texture2D(siteMap, su);
+            float siteK = texture2D(siteMask, su).r;
+            if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) {
+              diffuseColor.rgb = mix(diffuseColor.rgb, site.rgb * (0.85 + 0.3 * g3.x), siteK);
+              rockK *= 1.0 - siteK;
+            }` : ''}`)
           // bosco e roccia non luccicano: controluce i monti sembravano di plastica
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.05; reflectedLight.indirectSpecular *= 0.3;')
           // rilievo della roccia, dalle differenze di quota fra punti vicini dello schermo
@@ -217,15 +232,18 @@ export class World {
   buildHouses() {
     const walls = [[0.86, 0.80, 0.68], [0.90, 0.86, 0.76], [0.82, 0.70, 0.55], [0.93, 0.91, 0.86], [0.85, 0.74, 0.62], [0.78, 0.66, 0.52], [0.88, 0.78, 0.70], [0.66, 0.66, 0.64], [0.88, 0.84, 0.76]];
     const roofs = [[0.62, 0.30, 0.20], [0.55, 0.27, 0.19], [0.68, 0.36, 0.24], [0.50, 0.26, 0.19]];
+    // i colori sopra sono scritti come si vedono sullo schermo: alla luce servono lineari, altrimenti sbiadiscono
+    for (const c of [...walls, ...roofs]) c.forEach((v, i) => { c[i] = v ** 2.0; });
     const pos = [], col = [];
     const tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) col.push(...k); };
     for (const hs0 of this.lake.houses()) {
       const hs = { ...hs0 };
       const n0 = hs.ring.length;
       const mx = hs.ring.reduce((t, p) => t + p.x, 0) / n0, my = hs.ring.reduce((t, p) => t + p.y, 0) / n0;
+      if (this.lake.site.hide.some(([x, y]) => Math.hypot(x - mx, y - my) < 3)) continue;       // ridisegnata in land.js
       if (this.lake.inBaseStrip(mx, my)) {
         // il terreno qui e' stato spianato: la casa poggia sul nuovo piano
-        const g = this.lake.height(mx, my), hgt = clamp(hs.top - hs.bottom - 2, 5, 9);
+        const g = this.lake.height(mx, my), hgt = clamp(hs.top - hs.bottom - 2, 5, this.lake.place.base === 'dongo' ? 6.6 : 9);
         hs.bottom = g - 1; hs.top = g + hgt;
       } else {
         // appena dietro la base il terreno risale piano a quello vero: la casa scende con lui
@@ -233,7 +251,7 @@ export class World {
         hs.bottom -= d; hs.top -= d;
       }
       const wc = walls[hs.wall % walls.length];
-      const rc = hs.wall === 7 ? [0.52, 0.52, 0.54] : hs.wall === 8 ? [0.47, 0.44, 0.42] : roofs[hs.roof % 4];
+      const rc = hs.wall === 7 ? [0.30, 0.30, 0.32] : hs.wall === 8 ? [0.24, 0.21, 0.19] : roofs[hs.roof % 4];
       const dark = wc.map((v) => v * 0.72);
       const n = hs.ring.length;
       let cx = 0, cy = 0;

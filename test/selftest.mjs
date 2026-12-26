@@ -202,6 +202,15 @@ const simM = new Simulation(lake), m0 = lake.base.moorings[0];
 simM.boat.pos = add(lake.mooredCenter(m0, simM.wind.direction), { x: 0, y: 1 }); simM.boat.u = 2.5;
 simM.update(1 / 30, {});
 check(simM.boat.u < 1 && simM.message.includes('ORMEGGIO'), "urtando una barca all'ormeggio ci si ferma");
+// pontili solidi: ci si arriva contro da nord e non si passa dall'altra parte; la statale segue il tracciato vero
+{
+  const sp = new Simulation(lake), [p0, p1] = lake.base.docks[0].pts, mid = { x: (p0[0] + p1[0]) / 2 + 5, y: p0[1] + 6 };
+  sp.boat.pos = { ...mid }; let south = 1e9;
+  for (let i = 0; i < 20 * 30; i++) { sp.boat.heading = 180; sp.boat.u = Math.max(sp.boat.u, 1); sp.update(1 / 30, {}); south = Math.min(south, sp.boat.pos.y - p0[1]); if (sp.boat.pos.x < p0[0] || sp.boat.pos.x > p1[0]) break; }
+  check(south > 1.5 && sp.stats.boatHits > 0, `il pontile ferma la barca (minimo ${f1(south)} m dall'asse)`);
+  const off = Math.max(...lake.site.road.slice(1, -1).map(([x, y]) => { const q = lake.shorePos(x, y); return Math.abs(q.inland - lake.roadIn(q.s)); }));
+  check(off < 1 && lake.base.trees.length > 60 && lake.base.trees.every((t) => lake.standing(t.x, t.y) > 0.4), `statale sul tracciato vero (scarto ${f1(off)} m), ${lake.base.trees.length} alberi della base, tutti all'asciutto`);
+}
 // vele in bando al traverso: le scotte corrono fuori e la barca rallenta; riprese, riparte
 const simB = new Simulation(lake);
 simB.settings.gusts = false; simB.reset(); simB.wind.shifts = false;          // vento fermo: la prova non dipende dal caso

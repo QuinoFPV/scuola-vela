@@ -152,6 +152,22 @@ export class Simulation {
     this.waves.amp = Waves.amplitude(this.windKn) * 0.55;
   }
 
+  /** Ostacolo fisso lungo il tratto p-q: a meno di reach metri la barca viene fermata e tenuta fuori. */
+  bump(p, q, reach, text) {
+    const b = this.boat, d = sub(q, p), l2 = d.x * d.x + d.y * d.y, r = sub(b.pos, p);
+    const k = l2 > 0 ? clamp((r.x * d.x + r.y * d.y) / l2, 0, 1) : 0, c = { x: p.x + d.x * k, y: p.y + d.y * k };
+    const away = sub(b.pos, c), dist = len(away);
+    if (dist >= reach || dist < 1e-6) return;
+    b.pos = add(c, mul(away, reach / dist));
+    b.u *= 0.9;
+    if (this.time - this.buoyTouch <= 5) return;
+    this.buoyTouch = this.time;
+    b.u *= 0.2;
+    this.say(text, 'bad', true);
+    this.stats.boatHits++;
+    this.events.push({ type: 'ground' });
+  }
+
   /** Messaggio sullo schermo; con voice l'istruttore lo dice anche a voce (solo cio' che griderebbe dal gommone). */
   say(text, tone, voice = false) {
     this.message = text; this.tone = tone; this.messageTime = this.time;
@@ -504,6 +520,11 @@ export class Simulation {
         this.stats.boatHits++;
         this.events.push({ type: 'ground' });
       }
+    }
+    // porto e pontili non si attraversano: la barca ci si ferma contro
+    for (const m of this.lake.base.berths) this.bump(m, m, m.len * 0.4 + 1.2, "HAI URTATO UNA BARCA IN PORTO!");
+    for (const d of this.lake.base.docks) for (let i = 1; i < d.pts.length; i++) {
+      this.bump({ x: d.pts[i - 1][0], y: d.pts[i - 1][1] }, { x: d.pts[i][0], y: d.pts[i][1] }, d.w / 2 + 1.4, 'HAI URTATO IL PONTILE! ARRIVA PIANO');
     }
     if (this.mob || this.gav) return;                     // durante l'uomo a mare e il gavitello le boe aspettano
     // la boa si gira in senso antiorario, lasciandola a sinistra: si somma l'angolo percorso intorno a lei
