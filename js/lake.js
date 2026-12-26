@@ -69,6 +69,10 @@ export class Lake {
     const out = dirVec(lake.shoreOut);
     // il campo un po' piu' al largo, dove c'e' spazio per un percorso di 600 m
     lake.center = { x: info.center[0] + out.x * 250, y: info.center[1] + out.y * 250 };
+    lake.level = info.lakeLevel;
+    // montagne lontane: per ogni direzione (0 = nord, in senso orario) le quote da 10 a 60 km
+    const f = await fetchBuffer('horizon.bin'), fv = new DataView(f);
+    lake.far = { na: fv.getInt32(0, true), nr: fv.getInt32(4, true), far: fv.getFloat32(8, true), h: new Int16Array(f.slice(12)) };
     lake.treesData = new DataView(await fetchBuffer('trees.bin'));
     lake.housesData = new DataView(await fetchBuffer('houses.bin'));
     lake.prepareBase();

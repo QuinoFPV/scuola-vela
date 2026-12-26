@@ -26,7 +26,7 @@ const TOUCH = params.has('touch') ? params.get('touch') !== '0' : matchMedia('(p
 document.body.classList.toggle('touch', TOUCH);
 
 async function loadData() {
-  const files = ['terrain.bin', 'lake.bin', 'info.json', 'trees.bin', 'houses.bin'];
+  const files = ['terrain.bin', 'lake.bin', 'info.json', 'horizon.bin', 'trees.bin', 'houses.bin'];
   let done = 0;
   const cache = {};
   await Promise.all([loadSailLogo(), ...files.map(async (f) => {

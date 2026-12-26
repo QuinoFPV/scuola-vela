@@ -4,6 +4,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { BoatModel, rod } from './boat.js';
 import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
+import { buildHorizon } from './horizon.js';
 import { paintGround } from './land.js';
 import { waterMaterial, waterGeometry } from './water.js';
 import { buildForest } from './trees.js';
@@ -24,7 +25,7 @@ export class World {
     this.light = light;
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xb3c9db, 900, 22000);
-    this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 30000);
+    this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 80000);
     this.mode = 0;
     this.orbitYaw = 0; this.orbitPitch = 0; this.zoom = 1;
     this.camYaw = 90;
@@ -48,7 +49,8 @@ export class World {
     this.terrain = this.buildTerrain();
     this.trees = buildForest(this.lake, this.waterMat.uniforms, light);
     this.houses = this.buildHouses();
-    this.scene.add(this.terrain, this.trees, this.houses);
+    this.horizon = buildHorizon(this.lake, this.waterMat.uniforms.noiseMap, light);
+    this.scene.add(this.horizon, this.terrain, this.trees, this.houses);
     this.base = buildBase(this.lake, this.ground, light);
     this.scene.add(this.base.root);
 
@@ -78,7 +80,7 @@ export class World {
     this.scene.add(this.triangle.root, this.dirtyAir.root, this.rounding.root);
 
     this.cubeTarget = new THREE.WebGLCubeRenderTarget(light ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    this.cubeCam = new THREE.CubeCamera(1, 30000, this.cubeTarget);
+    this.cubeCam = new THREE.CubeCamera(1, 80000, this.cubeTarget);
     this.scene.add(this.cubeCam);
     this.morning = null;
     this.setSun(false);

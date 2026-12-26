@@ -16,6 +16,9 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - si parte 10 m a nord del pontile, con la prua verso il largo, in un corridoio lasciato libero dalle barche all'ormeggio: per 260 m davanti la più vicina resta ad almeno 20 m dalla rotta.
 - **Riva e basi** (`js/sites.js`, `js/land.js`): la pianta dei due posti è scritta in metri in `sites.js`, prendendo le posizioni da mappe e foto aeree; nessuna immagine è copiata, è tutto disegnato dal gioco. Il suolo vicino alla base (400 m di lato) è dipinto a 20 cm per punto e sostituisce la foto satellitare, che ne ha uno ogni 10 m.
   - I pontili sono solidi: la barca ci si ferma contro e l'istruttore lo dice. Lo stesso per le barche in porto.
+- **Montagne lontane** (`js/horizon.js`, `horizon.bin` nei dati di ogni lago): oltre il terreno di ±10 km l'orizzonte continua fino a 60 km con le quote reali (Terrarium), quindi in fondo al lago si vedono i monti veri nella loro direzione.
+  - Una raggiera di 1080 direzioni × 72 distanze (la metà delle direzioni sui telefoni), curvatura della Terra compresa; colori per quota (bosco, pascoli, roccia, neve oltre i 3000 m) e foschia che cresce con la distanza.
+  - Si rifà con `python3 tools/prepara_sfondo.py data/dongo CARTELLA_CACHE` (`data` per Iseo).
 - **Freccia giù** (o su): la barra torna esattamente al centro, a 0°, anche premendo il tasto una volta sola. Le frecce destra e sinistra, il mouse o il dito la riprendono subito.
 - **Il gioco parte sempre con le vele regolate in automatico**; col tasto T si passa al manuale.
 - **Timoniere con la prolunga:** siede sopravento a poppa, girato in avanti verso il centro, e tiene con la mano sottovento la prolunga della barra (1,2 m, snodata in punta alla barra); l'altra mano sta sul ginocchio.
