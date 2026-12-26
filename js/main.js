@@ -57,6 +57,8 @@ async function main() {
 
   const sim = new Simulation(lake);
   sim.settings.boat = 0;
+  sim.settings.windIndex = 0;                  // si parte con 6 nodi; nel menu, riga VENTO, si cambia
+  sim.applyWind(); sim.reset();
   sim.autoTrim = true;                         // si parte sempre con le vele regolate in automatico
   const world = new World(renderer, lake, { light: TOUCH });
   world.boat.setStyle(BOATS[0].sails);           // a Dongo si parte con la barca di Marvelia

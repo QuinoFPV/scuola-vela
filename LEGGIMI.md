@@ -33,7 +33,7 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - Con i terzaroli la randa diventa più piccola e più bassa; durante la manovra sbatte per 6 secondi.
   - La tormentina arancione sostituisce il fiocco; il cambio dura 10 secondi, durante i quali sbatte il fiocco.
   - Con vento forte l'istruttore suggerisce la riduzione giusta.
-- **Vento fino a 30 nodi** (tasti 1–6): 6, 10, 15, 20, 25, 30 nodi.
+- **Vento fino a 30 nodi** (tasti 1–6): 6, 10, 15, 20, 25, 30 nodi. All'apertura sono 6; si cambia nel menu, riga VENTO. Le lezioni hanno il loro vento.
 - **Vele in bando** (SPAZIO, sul telefono il pulsante in basso a destra):
   - le scotte si liberano e randa e fiocco vanno fuori del tutto in un paio di secondi; la barca rallenta;
   - oltre il traverso il fiocco vola in avanti e sbatte, ma la randa resta appoggiata alle sartie e spinge ancora: si rallenta poco, e per fermarsi bisogna orzare (lo dice il messaggio);
