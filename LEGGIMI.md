@@ -360,7 +360,11 @@ Si riconoscono da soli (schermo touch) e si usano in orizzontale; in verticale c
   - ☰ apre il menu (vento, raffiche, Ora o Sover, timone, barca, aiuti, voci);
   - VISTA, VELE AUTO/MAN., RIDUCI/AUMENTA, UOMO A MARE, MOVIOLA, PAUSA.
 - **Scena:** un dito gira intorno alla barca, due dita avvicinano o allontanano.
-- **Telefono:** gli strumenti sono ridotti; toccandoli si vedono tutti i dati.
+- **Telefono:** gli strumenti sono ridotti; toccandoli si vedono tutti i dati (intanto mappa e consigli si nascondono).
+  - In alto dati, pulsanti e rosa del vento; a sinistra la mappa con i consigli accanto, sopra la barra; a destra filetti e manovre. Nella rosa le frecce sono R (vento reale) e A (apparente).
+  - I pulsanti in alto stanno su una riga; su due negli schermi stretti (sotto 840 punti, come iPhone SE e mini).
+  - Con le vele manuali le manovre si dispongono in griglia accanto a CAZZA e LASCA, e i filetti salgono di fianco alla rosa.
+  - Tutto resta dentro i margini della tacca e della barra Home. Il menu è su due colonne e sta intero nello schermo; TORNA AL MENU e CHIUDI sono sempre in alto a destra.
 - **Tablet:** lo schermo è come sul computer.
 - **Grafica più leggera:**
   - ombre, riflessi, acqua e alberi vicini semplificati;

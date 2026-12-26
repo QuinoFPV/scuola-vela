@@ -221,30 +221,43 @@ body.touch #status { top: calc(var(--st) + 112px); left: 316px; right: 240px; }
 body.touch #alarm { top: calc(var(--st) + 138px); left: 316px; right: 240px; }
 body.touch #alarm b { font-size: 18px; }
 body.touch #markPtr { width: 58px; height: 58px; }
-#tbar { left: calc(var(--sl) + 300px); right: calc(var(--sr) + 226px); transform: none; flex-wrap: wrap; justify-content: center; }
+#tbar { left: calc(var(--sl) + 300px); right: calc(var(--sr) + 226px); transform: none; justify-content: center; }
+/* una riga sola anche sui tablet: i nomi di due parole vanno a capo dentro il pulsante */
+#tbar { gap: 4px; }
+#tbar button { flex: 0 1 auto; min-width: min-content; padding: 0 5px; line-height: 1.05; }
+#tbar #tMob { white-space: nowrap; }
+@media (min-height: 521px) { body.touch:not(.auto-trim) #tell { bottom: calc(var(--sb) + 184px); } }
+#tbar button:first-child { min-width: 34px; }
 
-/* telefono in orizzontale: tutto più piccolo */
+/* telefono in orizzontale: in alto dati, pulsanti e rosa del vento; a sinistra mappa e consigli affiancati, sotto la barra;
+   a destra filetti e manovre. Le colonne laterali hanno misure fisse, i pulsanti si prendono il posto che resta. */
 @media (max-height: 520px) {
-  body.touch #instruments { width: 222px; padding: 5px 10px 6px; font-size: 11px; line-height: 15px; }
-  body.touch #instruments .big { font-size: 20px; line-height: 24px; }
-  body.touch #sound { right: 5px; top: 4px; width: 28px; height: 28px; padding: 5px; }
-  body.touch #mic { right: 38px; top: 4px; width: 28px; height: 28px; padding: 5px; }
-  body.touch #talk { right: 71px; top: 4px; width: 28px; height: 28px; padding: 5px; }
-  body.touch .voiceoff #talk { right: 38px; }
-  body.touch #instruments .big::after { content: "  ⌄"; font-size: .6em; color: rgba(255, 255, 255, .5); }
-  body.touch #instruments.open .big::after { content: "  ⌃"; }
+  body.touch { --left: 216px; --right: 116px; --tb: 36px; }
+  body.touch #instruments { width: var(--left); padding: 4px 8px 5px; font-size: 11px; line-height: 15px; }
+  body.touch #instruments .big { font-size: 18px; line-height: 32px; white-space: nowrap; }
+  body.touch :is(#sound, #mic, #talk) { top: 3px; width: 32px; height: 32px; padding: 7px; }
+  body.touch #sound { right: 4px; }
+  body.touch #mic { right: 39px; }
+  body.touch #talk { right: 74px; }
+  body.touch .voiceoff #talk { right: 39px; }
+  body.touch #instruments .big::after { content: " ⌄"; font-size: .6em; color: rgba(255, 255, 255, .5); }
+  body.touch #instruments.open .big::after { content: " ⌃"; }
   body.touch #instruments:not(.open) #lines { display: none; }
-  body.touch #dial { transform: scale(.45); }
-  body.touch #map { left: var(--sl); right: auto; top: calc(var(--st) + 88px); transform: scale(.5); transform-origin: top left; }
-  body.touch #instruments.open ~ #map { display: none; }
-  body.touch #tell { top: calc(var(--st) + 134px); bottom: auto; transform: scale(.46); transform-origin: top right; }
-  body.touch #tips { bottom: calc(var(--sb) + 84px); width: min(330px, 40vw); padding: 5px 10px; }
-  body.touch #tips h4 { display: none; }
-  body.touch #tips ul { font-size: 11px; line-height: 15px; padding-left: 14px; }
+  body.touch #dial { transform: scale(.42); }
+  body.touch #map { left: var(--sl); right: auto; top: calc(var(--st) + 92px); transform: scale(.5); transform-origin: top left; }
+  body.touch #instruments.open ~ :is(#map, #tips) { display: none !important; }
+  /* consigli accanto alla mappa, appoggiati sopra la barra */
+  body.touch #tips { left: calc(var(--sl) + 106px); bottom: calc(var(--sb) + 82px); width: max(196px, calc(42vw - 106px)); padding: 4px 9px; }
+  body.touch #tips h4, body.touch #tell h4 { display: none; }
+  body.touch #tips ul { font-size: 11px; line-height: 14px; padding-left: 12px; }
   body.touch #tips li:nth-child(n+3) { display: none; }
-  body.touch #message { top: calc(var(--st) + 44px); left: 250px; right: 150px; font-size: 15px; }
-  body.touch #status { top: calc(var(--st) + 86px); left: 250px; right: 150px; font-size: 12px; }
-  body.touch #alarm { top: calc(var(--st) + 104px); left: 250px; right: 150px; }
+  body.touch #tell { top: calc(var(--st) + 126px); bottom: auto; width: 113px; padding: 4px 6px; transform: none; }
+  body.touch #tellCanvas { display: block; width: 100% !important; height: auto !important; }
+  body.touch #tellVerdict { font-size: 9px; line-height: 11px; }
+  body.touch #message { top: calc(var(--st) + var(--tb) + 6px); left: calc(var(--sl) + var(--left) + 6px); right: calc(var(--sr) + var(--right) + 6px);
+    font-size: 14px; line-height: 17px; }
+  body.touch #status { top: calc(var(--st) + var(--tb) + 42px); left: calc(var(--sl) + var(--left) + 6px); right: calc(var(--sr) + var(--right) + 6px); font-size: 12px; }
+  body.touch #alarm { top: calc(var(--st) + var(--tb) + 60px); left: calc(var(--sl) + var(--left) + 6px); right: calc(var(--sr) + var(--right) + 6px); }
   body.touch #alarm b { font-size: 14px; letter-spacing: 1.5px; }
   body.touch #alarm span { font-size: 9px; }
   body.touch #markPtr { width: 44px; height: 44px; }
@@ -252,13 +265,23 @@ body.touch #markPtr { width: 58px; height: 58px; }
   body.touch #markTag { padding: 2px 8px 3px; border-radius: 9px; }
   body.touch #markTag b { font-size: 8px; letter-spacing: 1.2px; }
   body.touch #markTag span { font-size: 13px; }
-  #tbar { left: calc(var(--sl) + 230px); right: calc(var(--sr) + 128px); gap: 5px; }
-  #tbar button { height: 32px; padding: 0 5px; font-size: 10px; }
-  #tiller { height: 70px; }
-  .sheet { width: 80px; padding: 5px; gap: 3px; }
-  .sheet button { height: 34px; font-size: 11px; }
-  #sheets .acts button { height: 30px; padding: 0 6px; font-size: 10px; }
-  #sheets .calls button { height: 30px; min-width: 150px; font-size: 10px; }
+  /* i pulsanti in alto si dividono lo spazio tra dati e rosa: sempre su una riga, o su due dove non ci stanno */
+  #tbar { left: calc(var(--sl) + var(--left) + 5px); right: calc(var(--sr) + var(--right) + 3px); gap: 4px; flex-wrap: nowrap; }
+  #tbar button { flex: 1 1 0; min-width: min-content; height: 36px; padding: 0 3px; font-size: 10px; letter-spacing: 0; line-height: 1.1; }
+  #tbar #tMob { white-space: nowrap; }
+  #tbar button:first-child { min-width: 34px; font-size: 14px; }
+  #tiller { height: 70px; width: 42vw; }
+  #sheets .acts button, #sheets .calls button { height: 36px; min-width: 0; flex: 1 1 0; padding: 0 4px; font-size: 10px; }
+  body.auto-trim #sheets { width: calc(58vw - var(--sl) - var(--sr) - 8px); max-width: 380px; }
+  /* vele manuali: chiamate e manovre in griglia a sinistra di CAZZA e LASCA, e i filetti salgono accanto alla rosa */
+  body:not(.auto-trim) #sheets { display: grid; grid-template-columns: 84px 84px auto; grid-auto-rows: 36px; gap: 5px; }
+  body:not(.auto-trim) #sheets :is(.calls, .acts) { display: contents; }
+  body:not(.auto-trim) #sheets .calls button { width: auto; }
+  body:not(.auto-trim) #sheets .cols { grid-column: 3; grid-row: 1 / 4; gap: 5px; }
+  body.touch:not(.auto-trim) #tell { top: calc(var(--st) + var(--tb) + 6px); right: calc(var(--sr) + var(--right) + 3px); }
+  body.touch:not(.auto-trim) :is(#message, #status, #alarm) { right: calc(var(--sr) + var(--right) + 120px); }
+  .sheet { width: 80px; padding: 4px; gap: 2px; justify-content: space-between; }
+  .sheet button { height: 38px; font-size: 11px; }
 
   .card h1 { font-size: 26px; }
   .card .sub { font-size: 12px; margin: 2px 0 8px; }
@@ -294,10 +317,44 @@ body.touch #markPtr { width: 58px; height: 58px; }
   .help #helpNav button { padding: 4px 8px; font-size: 10px; }
   .help section { scroll-margin-top: 40px; }
 }
-@media (max-height: 520px) and (max-width: 700px) {
-  body.touch #message, body.touch #status { top: calc(var(--st) + 80px); }
-  body.touch #status { top: calc(var(--st) + 118px); }
-  body.touch #alarm { top: calc(var(--st) + 136px); }
+/* schermi stretti (iPhone SE, mini): pulsanti in alto su due righe */
+@media (max-height: 520px) and (max-width: 839px) {
+  body.touch { --tb: 76px; }
+  #tbar { display: grid; grid-template-columns: repeat(4, 1fr); }
+}
+/* schermo bassissimo: sotto la rosa non c'e' posto per i filetti */
+@media (max-height: 322px) {
+  body.touch #tell { top: calc(var(--st) + var(--tb) + 6px); right: calc(var(--sr) + var(--right) + 3px); }
+  body.touch :is(#message, #status, #alarm) { right: calc(var(--sr) + var(--right) + 120px); }
+  body.touch { --row: 30px; --rowpad: 7px; }
+}
+/* telefono: menu, lezioni e aiuto stanno tra la tacca e la barra di sistema, con righe grandi da toccare */
+@media (max-height: 520px) {
+  body.touch .overlay { padding: 6px var(--sr) var(--sb) var(--sl); }
+  body.touch .overlay > .card { max-width: 100%; max-height: 100%; }
+  body.touch #menuRows { width: 100%; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 4px 8px; padding: 6px; }
+  body.touch #menuRows .row { align-items: center; min-height: var(--row, 34px); padding: 0 2px 0 8px; font-size: 11px; background: rgba(255, 255, 255, .06); border-radius: 7px; }
+  body.touch #menuRows .row span:last-child { display: flex; align-items: center; text-align: right; }
+  body.touch #menuRows b { padding: var(--rowpad, 9px) 10px; min-width: 34px; text-align: center; }
+  body.touch .starts button, body.touch :is(#lessonsBack, #closeHelp) { min-height: 38px; margin-top: 6px; padding: 0 18px; font-size: 15px; border-radius: 9px;
+    background: rgba(255, 217, 77, .12); border: 1px solid rgba(255, 217, 77, .45); }
+  body.touch .hint { margin: 0; }
+  body.touch .hint a { display: inline-block; padding: 10px 12px; }
+  /* menu: titolo e luogo sulla stessa riga, e in fondo i tre pulsanti affiancati, cosi' sta tutto senza scorrere */
+  body.touch #menu .card { width: min(860px, 100%); display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: center; column-gap: 14px; }
+  body.touch #menu h1 { justify-self: end; font-size: 22px; white-space: nowrap; }
+  body.touch #menu .sub { margin: 2px 0 4px; font-size: 11px; text-align: left; }
+  body.touch #menuRows { grid-column: 1 / 3; }
+  body.touch #menu .starts { flex-wrap: nowrap; gap: 10px; justify-self: end; }
+  body.touch #menu .starts button { white-space: nowrap; }
+  body.touch #menu .hint { justify-self: start; white-space: nowrap; }
+  body.touch #credits { font-size: 7px; bottom: 1px; }
+  /* TORNA e CHIUDI fermi nell'angolo in alto a destra: sempre in vista mentre l'elenco scorre, senza coprirlo */
+  body.touch :is(#lessonsBack, #closeHelp) { position: absolute; z-index: 2; top: 10px; right: calc(var(--sr) + 10px); margin: 0; min-height: 36px; padding: 0 12px; font-size: 12px; background: #2b2f27; }
+  body.touch :is(.lessonsCard, .help) { scrollbar-width: none; }
+  body.touch .lessonsCard > .sub { margin-right: 110px; margin-left: 110px; }
+  body.touch .help #helpNav { justify-content: flex-start; padding-right: 84px; }
+  body.touch .help #helpNav button { min-height: 32px; }
 }
 
 /* in verticale si chiede di girare il dispositivo */

@@ -132,6 +132,9 @@ async function main() {
     world.camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  // Safari su iPhone aggiorna le misure un attimo dopo la rotazione o quando la sua barra sparisce
+  window.addEventListener('orientationchange', () => setTimeout(resize, 400));
+  window.visualViewport?.addEventListener('resize', resize);
   resize();
 
   // --- comandi ------------------------------------------------------------------------------

@@ -30,7 +30,7 @@ export class HUD {
     this.textTime = -1;
     this.phone = matchMedia('(max-height: 520px)');       // telefono in orizzontale: strumenti ridotti
     this.ptr = { el: $('markPtr'), tag: $('markTag'), v: new Vector3(), shown: false, size: 0, text: null, b: null, t: 0, side: 1, mob: false };
-    addEventListener('resize', () => { this.ptr.size = 0; this.ptr.text = null; });
+    addEventListener('resize', () => { this.ptr.size = 0; this.ptr.text = null; this.panels = null; });
     this.falseTack = false;
   }
 
@@ -165,18 +165,21 @@ export class HUD {
       P.text = P.lw ? text : null;                         // nascosto non si misura: si riprova
     }
     const W = innerWidth, H = innerHeight, A = P.size || 50;
+    // sul telefono la parte libera dello schermo sta tra i pulsanti in alto e quelli in basso
+    const small = this.touch && this.phone.matches, top = small ? A * 1.3 + (W < 840 ? 86 : 46) : A * 2.2, low = small ? H * 0.6 : H * 0.95;
     // la cima della boa sullo schermo; se e' dietro la telecamera la proiezione si capovolge
     const v = P.v.set(m.x, mob ? 0.8 : gav ? 0.6 : 2.4, -m.y).project(world.camera), behind = v.z > 1;
     const sx = (1 + (behind ? -v.x : v.x)) / 2 * W, sy = (1 - (behind ? -v.y : v.y)) / 2 * H;
-    const inside = !behind && sx > W * 0.05 && sx < W * 0.95 && sy > A * 2.2 && sy < H * 0.95;
+    const inside = !behind && sx > W * 0.05 && sx < W * 0.95 && sy > top && sy < low;
     // sopra la boa (b = 0) o sul bordo (b = 1): si passa dall'uno all'altro in un quarto di secondo
     P.b = P.b === null ? +!inside : clamp(P.b + (inside ? -dt : dt) * 4, 0, 1);
-    let dx = sx - W / 2, dy = sy - H / 2;
+    const cy = small ? H * 0.42 : H / 2;
+    let dx = sx - W / 2, dy = sy - cy;
     const L = Math.hypot(dx, dy);
     if (L < 1) { dx = 0; dy = 1; } else { dx /= L; dy /= L; }
     let r = 1 / Math.hypot(dx / (W * 0.4), dy / (H * (this.touch ? 0.32 : 0.36)));     // sui telefoni sopra c'e' la fila di pulsanti
-    r = Math.max(Math.min(W, H) * 0.18, this.clearOfPanels(W / 2, H / 2, dx, dy, r, A * 0.55));
-    const ex = W / 2 + dx * r, ey = H / 2 + dy * r, ea = Math.atan2(dy, dx) * 180 / Math.PI;
+    r = Math.max(Math.min(W, H) * (small ? 0.05 : 0.18), this.clearOfPanels(W / 2, cy, dx, dy, r, A * (small ? 0.72 : 0.55)));
+    const ex = W / 2 + dx * r, ey = cy + dy * r, ea = Math.atan2(dy, dx) * 180 / Math.PI;
     const bx = clamp(sx, 0, W), by = clamp(sy, 0, H) - A * 0.61 - 4;
     const b = P.b * P.b * (3 - 2 * P.b);
     const x = bx + (ex - bx) * b, y = by + (ey - by) * b, a = 90 + norm180(ea - 90) * b;
@@ -187,7 +190,7 @@ export class HUD {
     if (sx > W * 0.75) P.side = -1; else if (sx < W * 0.65) P.side = 1;
     const lw = P.lw || 120, lh = P.lh || 40, back = A * 0.45 + Math.abs(c) * lw / 2 + Math.abs(sn) * lh / 2 + 4;
     const nx = x + P.side * (A * 0.42 + lw / 2 + 8), tx = x - c * back, ty = y - sn * back;
-    const lx = clamp(nx + (tx - nx) * b, lw / 2 + 4, W - lw / 2 - 4), ly = clamp(y + (ty - y) * b, lh / 2 + 4, H - lh / 2 - 4);
+    const lx = clamp(nx + (tx - nx) * b, lw / 2 + 4, W - lw / 2 - 4), ly = clamp(y + (ty - y) * b, lh / 2 + (small ? (W < 840 ? 88 : 48) : 4), H - lh / 2 - 4);
     P.tag.style.transform = `translate(${(lx - lw / 2).toFixed(1)}px, ${(ly - lh / 2).toFixed(1)}px)`;
     const op = k.toFixed(2);
     if (P.el.style.opacity !== op) P.el.style.opacity = P.tag.style.opacity = op;
@@ -199,7 +202,7 @@ export class HUD {
     const now = performance.now();
     if (!this.panels || now - this.panelsT > 1000) {
       this.panelsT = now;
-      this.panels = ['instruments', 'dial', 'map', 'tips', 'tell', 'controls', 'tiller', 'sheets']
+      this.panels = ['instruments', 'dial', 'map', 'tips', 'tell', 'controls', 'tiller', 'sheets', 'tbar']
         .map((id) => $(id)).filter((el) => el.offsetParent !== null).map((el) => el.getBoundingClientRect());
     }
     // lungo il raggio dal centro: [entrata, uscita] nella fascia di ogni asse
@@ -305,12 +308,14 @@ export class HUD {
       g.save(); g.rotate(rad(a));
       g.strokeStyle = color; g.lineWidth = 4; g.lineCap = 'round';
       g.beginPath(); g.moveTo(0, -R - 18); g.lineTo(0, -R + 46); g.moveTo(-9, -R + 32); g.lineTo(0, -R + 48); g.lineTo(9, -R + 32); g.stroke();
-      g.fillStyle = color; g.font = 'bold 11px "Avenir Next", sans-serif'; g.textAlign = 'center';
-      g.fillText(label, 0, -R - 24);
+      g.fillStyle = color; g.textAlign = 'center';
+      // sul telefono la rosa e' meno di meta': al posto del nome basta l'iniziale accanto alla freccia
+      if (this.phone.matches && this.touch) { g.font = 'bold 26px "Avenir Next", sans-serif'; g.fillText(label[0], 20, -R + 14); }
+      else { g.font = 'bold 11px "Avenir Next", sans-serif'; g.fillText(label, 0, -R - 24); }
       g.restore();
     }
     g.restore();
-    g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '600 13px "Avenir Next", sans-serif'; g.textAlign = 'center';
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = `600 ${this.phone.matches && this.touch ? 21 : 13}px "Avenir Next", sans-serif`; g.textAlign = 'center';
     g.fillText(`VENTO ${s.tws.toFixed(0)} NODI DA ${String(s.twd.toFixed(0)).padStart(3, '0')}°`, cx, 282);
   }
 
@@ -375,7 +380,7 @@ export class HUD {
     g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
     g.fillStyle = '#fff'; g.font = 'bold 12px "Avenir Next", sans-serif'; g.textAlign = 'center';
     g.fillText('N', cx, cy - R + 16);
-    g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '11px "Avenir Next", sans-serif';
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `${this.phone.matches && this.touch ? 17 : 11}px "Avenir Next", sans-serif`;
     g.fillText(`${this.lake.place?.lake ?? "LAGO D'ISEO"} · 3 km`, cx, 214);
   }
 
@@ -416,7 +421,7 @@ export class HUD {
   drawTelltales(s, time) {
     const g = this.tell;
     g.clearRect(0, 0, 226, 96);
-    g.font = '9px "Avenir Next", sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.font = `${this.phone.matches && this.touch ? 15 : 9}px "Avenir Next", sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.7)';
     g.fillText('SOPRAVENTO', 58, 10); g.fillText('SOTTOVENTO', 168, 10);
     for (let i = 0; i < 6; i++) {
       const windward = i < 3, k = i % 3;
