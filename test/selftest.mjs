@@ -891,6 +891,17 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   // Lago di Como, centro Marvelia di Dongo: si parte in acqua verso il largo, le boe e il gavitello sono in acqua
   // libera, il corridoio d'uscita e' libero, i venti sono la Breva e il Tivano; le lezioni che partono da posti propri
   // (gavitello, boe) e l'uomo a mare si fanno con tre stelle con tutti e due i venti
+  // la sorpresa di Piona: una volta sola, e ci si arriva senza toccare il fondo
+  {
+    const sp = new Simulation(lakeD), c = lakeD.shrine, o = dirVec(c.out), at = (d) => add(c, mul(o, d));
+    let n = 0;
+    const go = (d) => { sp.boat.pos = at(d); sp.update(1 / 60, {}); n += sp.events.filter((e) => e.type === 'shrine').length; };
+    go(200); const far = n; go(80); const msg = sp.message; go(70); go(200); go(80);
+    go(9);
+    const solid = len(sub(sp.boat.pos, c)) > 14 && /SCOGLI|SECCA/.test(sp.message);
+    check(far === 0 && n === 1 && /PIONA/.test(msg) && lakeD.depth(at(60)) > 4 && solid && !lake.shrine,
+      `tempietto di Piona: si trova sotto i 90 m, una volta sola; gli scogli fermano la barca; con ${f1(lakeD.depth(at(60)))} m di fondo a 60 m; a Iseo non c'e'`);
+  }
   const dg = new Simulation(lakeD), st0 = lakeD.startPoint(), out = dirVec(lakeD.shoreOut);
   const corridor = lakeD.base.moorings.every((m) => { const r = sub(m, st0), a = r.x * out.x + r.y * out.y; return a < -60 || a > 260 || Math.abs(r.x * out.y - r.y * out.x) >= 24; });
   const names = [0, 1].map((k) => { dg.settings.windFrom = k; dg.reset(); return dg.message.split(' ')[0]; });

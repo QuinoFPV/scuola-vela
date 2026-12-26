@@ -19,6 +19,9 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
 - **Montagne lontane** (`js/horizon.js`, `horizon.bin` nei dati di ogni lago): oltre il terreno di ±10 km l'orizzonte continua fino a 60 km con le quote reali (Terrarium), quindi in fondo al lago si vedono i monti veri nella loro direzione.
   - Una raggiera di 1080 direzioni × 72 distanze (la metà delle direzioni sui telefoni), curvatura della Terra compresa; colori per quota (bosco, pascoli, roccia, neve oltre i 3000 m) e foschia che cresce con la distanza.
   - Si rifà con `python3 tools/prepara_sfondo.py data/dongo CARTELLA_CACHE` (`data` per Iseo).
+- **Sorpresa sul Lago di Como** (`js/shrine.js`, pianta in `sites.js`): il tempietto col crocifisso sugli scogli della riva ovest di Piona (46.11886 N, 9.31270 E), circa 2,4 km a sud-est della base di Dongo.
+  - Il gioco non lo annuncia. La prima volta che si passa a meno di 90 m compaiono un saluto e tre rintocchi di campana (`checkShrine` in sim.js, `bell` in audio.js); ricominciando con N si può ritrovare.
+  - Gli scogli sono solidi. Lì davanti il fondo è abbassato (`sinkShelf` in lake.js), perché il modello del terreno aveva un gradino a pelo d'acqua.
 - **Freccia giù** (o su): la barra torna esattamente al centro, a 0°, anche premendo il tasto una volta sola. Le frecce destra e sinistra, il mouse o il dito la riprendono subito.
 - **Il gioco parte sempre con le vele regolate in automatico**; col tasto T si passa al manuale.
 - **Timoniere con la prolunga:** siede sopravento a poppa, girato in avanti verso il centro, e tiene con la mano sottovento la prolunga della barra (1,2 m, snodata in punta alla barra); l'altra mano sta sul ginocchio.

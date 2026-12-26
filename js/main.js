@@ -496,6 +496,7 @@ async function main() {
       lesson.update(sim);
       if (lesson.done && sim.time - lesson.last > 2) showLessonEnd();
     }
+    if (sim.events.some((e) => e.type === 'shrine')) audio.bell();
     for (const e of sim.events) if (e.type === 'gybe' || e.type === 'tack') audio.boom(e.type === 'gybe' && e.violent);
     const s = sim.shown, quiet = sim.paused || sim.replay !== null;
     audio.set({ aws: quiet ? 0 : s.aws, speed: quiet ? 0 : speedKn(s), luff: quiet ? 0 : Math.max(s.mainLuff, s.jibLuff * (1 - s.jibFurl), s.spiLuff * s.spiUp), winching: (c.main || 0) > 0 || (c.jib || 0) > 0 }, dt);

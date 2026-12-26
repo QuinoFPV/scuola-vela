@@ -126,6 +126,8 @@ export class Lake {
     });
     this.shore = shore;
     this.site = SITES[this.place.base];
+    this.shrine = this.site.shrine ?? null;
+    if (this.shrine) this.sinkShelf(this.shrine);
     if (this.place.base === 'dongo') {
       // a Dongo il modello del terreno vede la riva 10 m sopra il lago; tutto il delta del centro e' invece piano e basso
       this.roadIn = () => 85;                                         // fin dove arriva il piano
@@ -228,8 +230,25 @@ export class Lake {
     return h;
   }
 
+  /** Davanti agli scogli del tempietto il modello del terreno ha un gradino piatto a pelo d'acqua che dal vero non c'e':
+   *  si abbassa sotto il lago, cosi' la roccia scende in acqua. Sfuma ai lati. */
+  sinkShelf(c) {
+    const g = this.inner, step = 2 * g.half / (g.n - 1), o = dirVec(c.out);
+    for (let j = 0; j < g.n; j++) for (let i = 0; i < g.n; i++) {
+      const x = i * step - g.half - c.x, y = j * step - g.half - c.y;
+      if (Math.hypot(x, y) > 70) continue;
+      const d = x * o.x + y * o.y, side = Math.max(0, Math.abs(x * o.y - y * o.x) - 45) / 25;
+      if (d > -14 && side < 1) g.h[j * g.n + i] = Math.min(g.h[j * g.n + i], (-1.2 - Math.max(0, d - 14) * 0.12) * 10 * (1 - side) + 12 * side);
+    }
+  }
+
   /** Vero dove la pianta della base non vuole gli alberi della foto: cava, piazzali, strada, spiaggia. */
   noTrees(x, y) {
+    const c = this.shrine;
+    if (c && Math.hypot(x - c.x, y - c.y) < 30) {                     // il tempietto si vede dal lago: dietro, il bosco resta
+      const o = dirVec(c.out), d = (x - c.x) * o.x + (y - c.y) * o.y, s = Math.abs((x - c.x) * o.y - (y - c.y) * o.x);
+      if (d > -7 && s < 19) return true;
+    }
     if (Math.hypot(x, y) > 800) return false;
     if (this.site.clear.some((ring) => inside(ring, x, y))) return true;
     if (this.place.base === 'castro') return this.inBaseStrip(x, y);

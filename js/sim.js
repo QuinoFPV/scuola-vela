@@ -81,6 +81,8 @@ export function gavPlan(tws) {
  *  passa di colpo). */
 export const CALL = { answer: 1.2, wait: 20, turn: 5, slow: 1, haul: 0.15, after: 2.5, stuck: 0.5 };
 
+const SHRINE_NEAR = 90;                          // m: da qui il tempietto si vede bene e c'e' ancora fondo
+
 export class Simulation {
   constructor(lake) {
     this.lake = lake;
@@ -126,7 +128,7 @@ export class Simulation {
     this.sweep = 0; this.sweepAngle = null; this.wrongWay = false; this.approachSaid = false;
     this.replay = null;
     this.time = 0;
-    this.aground = false;
+    this.aground = false; this.shrineFound = false;
     this.ironsTimer = 0;
     this.waves.amp = Waves.amplitude(this.windKn) * 0.55;
     this.waves.dirRad = rad(this.wind.baseDir + 180);
@@ -459,6 +461,7 @@ export class Simulation {
     }
     this.waves.time = this.time;
     this.checkGround();
+    this.checkShrine();
     for (const e of this.events) {
       if (e.type === 'cappaEnd') this.say('LA BARCA HA VIRATO: IL FIOCCO NON È PIÙ IN CAPPA', 'info');
       if (e.type === 'spiGybe') this.say("STRAMBATA CON LO SPI: SI PASSA IL TANGONE DALL'ALTRA PARTE", 'info');
@@ -668,6 +671,18 @@ export class Simulation {
   }
 
   /** Chiglia (1,9 m) sul fondo o prua sulla riva: la barca si ferma. */
+  /** La sorpresa di Piona: la prima volta che ci si avvicina, un saluto e la campana (main.js). */
+  checkShrine() {
+    const s = this.lake.shrine;
+    if (!s) return;
+    const o = dirVec(s.out), end = (k) => ({ x: s.x - o.y * k, y: s.y + o.x * k });
+    this.bump(end(-11), end(11), 14.5, 'HAI URTATO GLI SCOGLI! STAI PIÙ AL LARGO');
+    if (this.shrineFound || this.mob || this.gav || len(sub(this.boat.pos, s)) > SHRINE_NEAR) return;
+    this.shrineFound = true;
+    this.say('HAI TROVATO IL TEMPIETTO DI PIONA! BUON VENTO', 'good');
+    this.events.push({ type: 'shrine' });
+  }
+
   checkGround() {
     const b = this.boat, lake = this.lake, fwd = dirVec(b.heading);
     const keel = lake.depth(b.pos), bow = lake.depth(add(b.pos, mul(fwd, 3.6))), stern = lake.depth(sub(b.pos, mul(fwd, 3.6)));

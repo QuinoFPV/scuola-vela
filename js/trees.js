@@ -1,7 +1,7 @@
 // Il bosco: ogni albero e' un cartoncino che guarda la telecamera, con sopra una chioma disegnata a ciuffi. L'immagine
 // non contiene un colore ma la direzione di ogni ciuffo, cosi' la luce del sole la illumina come una chioma vera.
 import * as THREE from './vendor/three.module.min.js';
-import { Rng, clamp } from './physics.js';
+import { Rng, clamp, dirVec } from './physics.js';
 
 const N = 128, COLS = 4, ROWS = 2;               // sei latifoglie e due conifere
 
@@ -142,6 +142,20 @@ export function buildForest(lake, u, light) {
     const h = Math.max(0.6, lake.standing(t.x, t.y)), v = rng.unit();
     if (!t.poplar) { put(t.x, t.y, h, t.size, false, v); continue; }
     for (const [up, k] of [[0, 0.42], [0.2, 0.40], [0.4, 0.36], [0.6, 0.30], [0.76, 0.24]]) put(t.x, t.y, h + up * t.size, t.size * k, false, v);
+  }
+  // cespugli e alberi intorno al tempietto di Piona: x lungo la riva, z verso l'acqua, quota dei piedi, altezza
+  if (lake.shrine) {
+    const o = dirVec(lake.shrine.out);
+    for (const [x, z, h, size] of lake.shrine.trees) {
+      const px = lake.shrine.x + o.x * z - o.y * x, py = lake.shrine.y + o.y * z + o.x * x;
+      put(px, py, Math.max(size < 3 ? h - size * 0.3 : h, lake.height(px, py)), size, false, rng.unit());
+    }
+    // il bosco del promontorio scende fitto fin dietro gli scogli
+    for (let i = 0; i < 420; i++) {
+      const x = rng.range(-75, 75), z = -rng.range(9, 80), px = lake.shrine.x + o.x * z - o.y * x, py = lake.shrine.y + o.y * z + o.x * x, h = lake.height(px, py);
+      if (taken.has(cell(px, py)) || h < 0.5) continue;
+      put(px, py, h, rng.range(4, 9), rng.unit() < 0.06, rng.unit());
+    }
   }
   const inst = new THREE.InstancedInterleavedBuffer(new Float32Array(out), 10);
   const g = new THREE.InstancedBufferGeometry();

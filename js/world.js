@@ -5,6 +5,7 @@ import { BoatModel, rod } from './boat.js';
 import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
 import { buildHorizon } from './horizon.js';
+import { buildShrine } from './shrine.js';
 import { paintGround } from './land.js';
 import { waterMaterial, waterGeometry } from './water.js';
 import { buildForest } from './trees.js';
@@ -52,7 +53,7 @@ export class World {
     this.horizon = buildHorizon(this.lake, this.waterMat.uniforms.noiseMap, light);
     this.scene.add(this.horizon, this.terrain, this.trees, this.houses);
     this.base = buildBase(this.lake, this.ground, light);
-    this.scene.add(this.base.root);
+    this.scene.add(this.base.root, buildShrine(this.lake));
 
     this.boat = new BoatModel();
     this.scene.add(this.boat.root, this.boat.sprayPoints);

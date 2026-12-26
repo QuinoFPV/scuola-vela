@@ -62,6 +62,18 @@ export class Audio {
     src.start(); src.stop(ctx.currentTime + dur + 0.05);
   }
 
+  /** Tre rintocchi di una campana piccola e lontana: le parziali di una campana vera, che si spengono una dopo l'altra. */
+  bell() {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx;
+    for (let i = 0; i < 3; i++) for (const [ratio, gain, dur] of [[0.5, 0.10, 4], [1, 0.16, 3], [1.2, 0.10, 2.2], [1.5, 0.05, 1.8], [2, 0.08, 1.4], [2.66, 0.04, 0.8]]) {
+      const t = ctx.currentTime + 0.05 + i * 1.7, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 620 * ratio;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+    }
+  }
+
   /** Colpo sordo del boma (strambata) o fruscio della virata. */
   boom(violent) {
     if (!this.ctx || this.muted) return;
