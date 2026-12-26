@@ -3,6 +3,7 @@ import {
   Wind, newBoat, copyBoat, step, idealSheets, Spec, norm180, norm360, rad, deg, clamp, dirVec, len, sub, add, mul,
   speedKn, twaOf, stormJib, byLee, bearing, KNOT,
 } from './physics.js';
+import { pierCommand, pierHold, pierTip, touchDocks, checkPier } from './pier.js';
 
 /** Le onde del lago (le stesse dello shader dell'acqua, per far galleggiare barca e boe). */
 export class Waves {
@@ -120,11 +121,12 @@ export class Simulation {
     this.track = []; this.trackTimer = 0;
     this.courseStep = 0; this.lapStart = null; this.lastLap = null; this.buoyTouch = -100;
     this.mob = null; this.lastMob = null;
+    this.pier = null; this.lastPier = null; this.pierLeft = false;
     this.gav = null; this.lastGav = null; this.gavPos = { ...lake.base.gav };
     this.call = null; this.lastTurn = -100; this.lines.length = 0; this.sheetGoal = {}; this.haulUntil = -100;
     // quante manovre e quanti errori dall'uscita: li usano il voto delle lezioni e la pagella
     this.stats = { tacks: 0, gybes: 0, unannounced: 0, early: 0, wrongCall: 0, involuntary: 0, aground: 0, buoyHits: 0,
-                   boatHits: 0, mobHits: 0, gavHits: 0, irons: 0 };
+                   boatHits: 0, mobHits: 0, gavHits: 0, dockHits: 0, irons: 0 };
     this.sweep = 0; this.sweepAngle = null; this.wrongWay = false; this.approachSaid = false;
     this.replay = null;
     this.time = 0;
@@ -306,8 +308,9 @@ export class Simulation {
    *  l'allievo deve tornare a prenderlo. Di nuovo per annullare l'esercizio. */
   manOverboard(spoken = false) {
     if (this.replay !== null) return;
+    if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.mob) { this.mob = null; this.say('ESERCIZIO ANNULLATO, IL GOMMONE RIPRENDE IL SALVAGENTE', 'info'); return; }
-    this.gav = null;                                       // un esercizio alla volta
+    this.gav = null; this.pier = null;                     // un esercizio alla volta
     const b = this.boat, fwd = dirVec(b.heading), side = dirVec(b.heading + 90), k = Math.random() < 0.5 ? -1 : 1;
     const from = sub(b.pos, mul(fwd, 3.4));
     this.mob = { from, pos: add(from, add(mul(fwd, -3), mul(side, 2 * k))), t0: this.time, fly: MOB.fly, hit: -100, miss: -100, away: false, far: false };
@@ -323,19 +326,26 @@ export class Simulation {
    *  prua al vento quasi fermi; preso, la barca resta ormeggiata. Di nuovo per annullare o, da ormeggiati, per mollarlo. */
   mooring() {
     if (this.replay !== null) return;
+    if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.gav) {
       const moored = this.gav.moored;
       this.gav = null;
       this.say(moored ? 'GAVITELLO MOLLATO: RIPRENDI LE SCOTTE (SPAZIO) E RIPARTI' : 'ESERCIZIO DEL GAVITELLO ANNULLATO', 'info');
       return;
     }
-    this.mob = null;
+    this.mob = null; this.pier = null;
     this.gav = { pos: this.gavPos, t0: this.time, hit: -100, miss: -100, aft: -100, moored: false };
     this.say('RIENTRO: PRENDI IL GAVITELLO DELLA SCUOLA ARRIVANDO PRUA AL VENTO', 'info', true);
   }
   /** Dove si vede il gavitello (anche in moviola) e se la barca e' ormeggiata. */
   get gavShown() { return this.replay !== null ? this.shown.gavPos ?? this.gavPos : this.gavPos; }
   get mooredShown() { return this.replay !== null ? !!this.shown.moored : !!this.gav?.moored; }
+
+  /** Pontile: attracco e partenza a vela (pier.js). Comincia, annulla o, da ormeggiati, molla le cime. */
+  docking() { pierCommand(this); }
+  get dockedShown() { return this.replay !== null ? !!this.shown.docked : this.pier?.phase === 'moored'; }
+  /** Vicino al pontile durante l'esercizio: si va piano e prua al vento apposta. */
+  get atPier() { return !!this.pier && len(sub(this.pier.plan.spot, this.boat.pos)) < 40; }
 
   /** "Pronti a virare?" o "pronti a strambare?": dal pulsante, dal tasto o detto al microfono (senza dire quale: di bolina
    *  e al traverso si vira, dal lasco in giu' si stramba). Il timoniere avvisa, l'equipaggio risponde "pronti!" e poi si manovra. Chi vira o
@@ -345,6 +355,7 @@ export class Simulation {
     // Senza, con le vele automatiche ogni strambata passerebbe col boma di colpo
     const quiet = !this.talking;
     if (this.replay !== null || (quiet && kind !== 'gybe')) return;
+    if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.gav?.moored) { this.say('ORMEGGIATI: PRIMA SI MOLLA IL GAVITELLO (0)', 'warn'); return; }
     kind ??= Math.abs(twaOf(this.boat)) < 90 ? 'tack' : 'gybe';
     if (this.call?.kind === kind) return;                // gia' chiamata: si aspetta la risposta o la manovra
@@ -406,7 +417,7 @@ export class Simulation {
       if (call?.kind === e.type) this.call = null;
       // quasi fermi, in bando, arrivando sul gavitello o in cappa le vele passano dall'altra parte da sole: non e' una
       // manovra (lastTurn: l'ultima vera, per far tacere l'istruttore qualche secondo)
-      if (Math.abs(speedKn(b)) < CALL.slow || b.bando || (this.gav && len(sub(this.gavPos, b.pos)) < 30)
+      if (Math.abs(speedKn(b)) < CALL.slow || b.bando || this.atPier || (this.gav && len(sub(this.gavPos, b.pos)) < 30)
         || this.events.some((x) => x.type === 'cappaEnd')) continue;
       this.call = null; this.lastTurn = this.time;
       this.stats[e.type === 'tack' ? 'tacks' : 'gybes']++;
@@ -457,6 +468,7 @@ export class Simulation {
       this.wind.update(h, this.boat.pos);
       this.events.push(...step(this.boat, this.wind, h));
       if (this.gav?.moored) this.holdMooring(h);
+      if (this.pier) pierHold(this, h);
       this.time += h;
     }
     this.waves.time = this.time;
@@ -469,22 +481,23 @@ export class Simulation {
       if (e.type === 'wingEnd') this.say("TROPPO ALL'ORZA PER LA FARFALLA: IL FIOCCO SI CHIUDE E TORNA SOTTOVENTO", 'warn', true);
       if (e.type === 'gybe' && e.violent) this.stats.involuntary++;
       if (e.type === 'gybe') this.say(e.violent ? 'STRAMBATA INVOLONTARIA! IL BOMA HA ATTRAVERSATO DI COLPO' : 'STRAMBATA', e.violent ? 'bad' : 'good', e.violent);
-      if (e.type === 'tack') this.say(twaOf(this.boat) > 0 ? 'VIRATA: ORA MURE A DRITTA' : 'VIRATA: ORA MURE A SINISTRA', 'good');
+      if (e.type === 'tack' && !(this.pier?.phase === 'in' && this.atPier)) this.say(twaOf(this.boat) > 0 ? 'VIRATA: ORA MURE A DRITTA' : 'VIRATA: ORA MURE A SINISTRA', 'good');
     }
     this.checkCall();
     this.checkCourse(dt);
     this.checkMob(dt);
     this.checkGav(dt);
+    checkPier(this);
     this.historyTimer -= dt;
     if (this.historyTimer <= 0) {
       const snap = copyBoat(this.boat);
       snap.mobPos = this.mob ? { ...this.mob.pos } : null;
-      snap.gavPos = { ...this.gavPos }; snap.moored = !!this.gav?.moored;
+      snap.gavPos = { ...this.gavPos }; snap.moored = !!this.gav?.moored; snap.docked = this.pier?.phase === 'moored';
       this.history.push(snap);
       this.historyTimer = 1 / 30;
       while (this.history.length && this.time - this.history[0].time > 40) this.history.shift();
     }
-    if (Math.abs(twaOf(this.boat)) < 30 && Math.abs(speedKn(this.boat)) < 0.4 && !this.gav?.moored) {
+    if (Math.abs(twaOf(this.boat)) < 30 && Math.abs(speedKn(this.boat)) < 0.4 && !this.gav?.moored && !this.atPier) {
       this.ironsTimer += dt;
       if (this.ironsTimer > 4 && this.time - this.messageTime > 6) {
         // sullo schermo torna ogni 6 s, a voce l'istruttore lo dice una volta
@@ -526,10 +539,8 @@ export class Simulation {
     }
     // porto e pontili non si attraversano: la barca ci si ferma contro
     for (const m of this.lake.base.berths) this.bump(m, m, m.len * 0.4 + 1.2, "HAI URTATO UNA BARCA IN PORTO!");
-    for (const d of this.lake.base.docks) for (let i = 1; i < d.pts.length; i++) {
-      this.bump({ x: d.pts[i - 1][0], y: d.pts[i - 1][1] }, { x: d.pts[i][0], y: d.pts[i][1] }, d.w / 2 + 1.4, 'HAI URTATO IL PONTILE! ARRIVA PIANO');
-    }
-    if (this.mob || this.gav) return;                     // durante l'uomo a mare e il gavitello le boe aspettano
+    touchDocks(this);
+    if (this.mob || this.gav || this.pier) return;                     // durante l'uomo a mare e il gavitello le boe aspettano
     // la boa si gira in senso antiorario, lasciandola a sinistra: si somma l'angolo percorso intorno a lei
     const rel = sub(b.pos, this.marks[this.nextMark]), dist = len(rel);
     if (dist < MARK_FAR && !this.approachSaid) {
@@ -670,19 +681,19 @@ export class Simulation {
     b.r += (clamp(turn * 1.5, -25, 25) - b.r) * Math.min(1, dt * 2);
   }
 
-  /** Chiglia (1,9 m) sul fondo o prua sulla riva: la barca si ferma. */
   /** La sorpresa di Piona: la prima volta che ci si avvicina, un saluto e la campana (main.js). */
   checkShrine() {
     const s = this.lake.shrine;
     if (!s) return;
     const o = dirVec(s.out), end = (k) => ({ x: s.x - o.y * k, y: s.y + o.x * k });
     this.bump(end(-11), end(11), 14.5, 'HAI URTATO GLI SCOGLI! STAI PIÙ AL LARGO');
-    if (this.shrineFound || this.mob || this.gav || len(sub(this.boat.pos, s)) > SHRINE_NEAR) return;
+    if (this.shrineFound || this.mob || this.gav || this.pier || len(sub(this.boat.pos, s)) > SHRINE_NEAR) return;
     this.shrineFound = true;
-    this.say('HAI TROVATO IL TEMPIETTO DI PIONA! BUON VENTO', 'good');
+    this.say('HAI TROVATO LA MADONNINA DELLE STRAMBE DI PIONA!', 'good');
     this.events.push({ type: 'shrine' });
   }
 
+  /** Chiglia (1,9 m) sul fondo o prua sulla riva: la barca si ferma. */
   checkGround() {
     const b = this.boat, lake = this.lake, fwd = dirVec(b.heading);
     const keel = lake.depth(b.pos), bow = lake.depth(add(b.pos, mul(fwd, 3.6))), stern = lake.depth(sub(b.pos, mul(fwd, 3.6)));
@@ -718,7 +729,7 @@ export class Simulation {
       // banderuola e terrebbe la prua nel vento, e il timone non basterebbe a farla cadere
       // Non con la randa scontrata (la manovra la fa l'allievo) ne' arrivando sul gavitello (li' si arriva apposta prua al
       // vento, quasi fermi, e la prua la tiene il timoniere sul gavitello)
-      const nearGav = this.gav && len(sub(this.gavPos, b.pos)) < 40;
+      const nearGav = (this.gav && len(sub(this.gavPos, b.pos)) < 40) || (this.pier?.phase === 'in' && this.atPier);
       const stuck = b.freed = b.u < CALL.stuck && Math.abs(twaOf(b)) < 35 && !b.backMain && !nearGav;
       // e se il timoniere mette la barra, chi sta al fiocco lo tiene a collo dalla parte opposta a dove deve andare la prua
       // (il vento lo prende di fuori e la spinge). Andando indietro il timone lavora al contrario: con la pala a dritta la
@@ -753,7 +764,9 @@ export const Coach = {
     return 'POPPA';
   },
   tack(twa) { return Math.abs(twa) > 177 ? '' : (twa > 0 ? 'MURE A DRITTA' : 'MURE A SINISTRA'); },
-  telltales(s, gav = null) {
+  telltales(s, gav = null, pier = null) {
+    if (pier?.phase === 'moored') return ['Ormeggiati: le vele sbattono, le scotte sono libere', 'info'];
+    if (pier?.phase === 'in' && Math.abs(twaOf(s)) < 35 && len(sub(pier.plan.spot, s.pos)) < 40) return ['Prua al vento verso il pontile: le vele sbattono apposta', 'info'];
     if (gav?.moored) return ['Ormeggiati: le vele sbattono, le scotte sono libere', 'info'];
     if (gav && Math.abs(twaOf(s)) < 35 && len(sub(gav.pos, s.pos)) < 60) return ['Prua al vento verso il gavitello: le vele sbattono apposta', 'info'];
     if (s.cappa) return ['Fiocco in cappa: preso dal vento dalla parte di fuori', 'info'];
@@ -837,12 +850,15 @@ export const Coach = {
     if (lat < 6 && above <= plan.luff + 3) return ['Ora orza prua al vento: arrivi per abbrivio sul gavitello', 'warn'];
     return [`Risali di bolina stretta: quando il gavitello è dritto sopravento a te, a circa ${plan.luff} m, orza prua al vento`, 'good'];
   },
-  tips(s, lake, mob = null, gav = null) {
+  tips(s, lake, mob = null, gav = null, pier = null) {
+    if (pier?.phase === 'moored') return [pierTip(s, pier)];
     if (gav?.moored) return [['Ormeggiati al gavitello: la barca sta prua al vento. Per ripartire molla il gavitello (0)', 'good']];
     const out = [];
     const twa = Math.abs(twaOf(s)), ideal = idealSheets(s), kn = speedKn(s);
     // arrivando al gavitello si va prua al vento apposta: niente consigli sull'angolo morto
-    const luffing = gav && len(sub(gav.pos, s.pos)) < 80;
+    const atPier = !!pier && len(sub(pier.plan.spot, s.pos)) < 45;
+    const glide = atPier && pier.phase === 'in' && Math.abs(twaOf(s)) < 35;     // per abbrivio verso il pontile: le vele sbattono apposta
+    const luffing = (gav && len(sub(gav.pos, s.pos)) < 80) || atPier;
     if (s.backMain) {
       // esercizio della randa scontrata: retromarcia e prua che cade dal lato del boma
       const side = s.backMain > 0 ? 'dritta' : 'sinistra';
@@ -865,7 +881,7 @@ export const Coach = {
     }
     if (s.bando) out.push(['Vele in bando: senza scotte la barca rallenta (in poppa poco). Per ripartire riprendi le scotte (SPAZIO)', 'info']);
     else if (s.backMain || s.cappa) { /* il boma lo tiene l'equipaggio: niente consigli sulla scotta della randa */ }
-    else if (s.freed) { /* fermi prua al vento l'equipaggio ha mollato le scotte apposta */ }
+    else if (s.freed || glide) { /* fermi prua al vento l'equipaggio ha mollato le scotte apposta */ }
     else if (s.haul) out.push([s.mainSheet > 0.45 ? 'Strambata chiamata: cazza la randa al centro, poi poggia e stramba'
       : 'Randa al centro: ora poggia e stramba, il boma passerà piano', s.mainSheet > 0.45 ? 'warn' : 'good']);
     else if (s.reefTimer > 0) { /* durante i terzaroli la randa sbatte apposta */ }
@@ -873,7 +889,7 @@ export const Coach = {
     else if (s.mainLuff > 0.35 && twa >= 33) out.push(['La randa fileggia (sbatte): cazzala', 'bad']);
     else if (s.mainSheet - ideal.main > 0.09 && twa < 160) out.push(["Randa troppo lascata: cazzala finché smette di fileggiare", 'warn']);
     else if (ideal.main - s.mainSheet > 0.09 && twa > 45) out.push(["Randa troppo cazzata: lasca finché non fileggia, poi riprendi un po'", 'warn']);
-    if (s.jibTimer > 0 || s.bando || s.backMain || s.jibFurl > 0.5 || s.cappa || s.freed) { /* il fiocco sbatte, e' avvolto, in cappa o a collo apposta */ }
+    if (s.jibTimer > 0 || s.bando || s.backMain || s.jibFurl > 0.5 || s.cappa || s.freed || glide) { /* il fiocco sbatte, e' avvolto, in cappa o a collo apposta */ }
     else if (s.farfalla) out.push([twa < 155 ? "A farfalla stai orzando troppo: poggia, sotto i 140° il fiocco si chiude" : 'A farfalla: tieni la poppa piena, randa e fiocco prendono tutti e due vento pulito', twa < 155 ? 'warn' : 'good']);
     else if (s.jibBlanket > 0.5) out.push(['In poppa il fiocco è coperto dalla randa e sbatte: prova la farfalla (Y)', 'info']);
     else if (s.jibLuff > 0.35 && twa >= 33) out.push(['Il fiocco sbatte: cazza la scotta del fiocco', 'bad']);
@@ -889,15 +905,16 @@ export const Coach = {
     // spinnaker: quando issarlo, quando si chiude, quando e' troppo
     if (s.spi && s.spiUp > 0.8 && s.spiLuff > 0.5 && !s.bando) out.unshift(["Lo spi si chiude: sei troppo all'orza, poggia o ammainalo (E)", 'bad']);
     else if (s.spi && s.tws > 21 && twa < 125) out.push(['Vento forte al lasco con lo spi: rischio di straorzata, poggia o ammaina (E)', 'warn']);
-    else if (!s.spi && twa > 105 && s.tws < 21 && !s.bando && !s.backMain && !mob && !gav) out.push(['Andatura portante: issa lo spi (E)', 'info']);
+    else if (!s.spi && twa > 105 && s.tws < 21 && !s.bando && !s.backMain && !mob && !gav && !pier) out.push(['Andatura portante: issa lo spi (E)', 'info']);
     if (s.bando) { /* niente consigli sulle scotte: sono libere apposta */ }
     else if (Math.abs(s.heel) > 26) out.push(['Troppo sbandata: lasca la randa per scaricare', 'bad']);
     else if (Math.abs(s.rudder) > 9 && Math.abs(s.r) < 2 && Math.abs(s.heel) > 15) out.push(["Barca ardente (tira all'orza): lasca un po' di randa", 'warn']);
     if (mob) out.unshift(Coach.mobTip(s, mob));
     if (gav) out.unshift(Coach.gavTip(s, gav));
+    if (pier) out.unshift(pierTip(s, pier));
     if (byLee(s) > 1) out.unshift(['False mure: la randa è dalla parte del vento, rischio di strambata involontaria. Orza un poco o stramba', 'bad']);
     if (Math.abs(s.rudder) > 22 && Math.abs(kn) > 1) out.push(['Tanto timone frena la barca: correzioni più dolci', 'info']);
-    if (lake.depth(add(s.pos, mul(dirVec(s.heading), 25))) < 2.5 && s.u > 0.5) out.unshift(['Attenzione, bassofondale davanti: vira o poggia subito', 'bad']);
+    if (lake.depth(add(s.pos, mul(dirVec(s.heading), atPier ? 9 : 25))) < 2.5 && s.u > 0.5) out.unshift(['Attenzione, bassofondale davanti: vira o poggia subito', 'bad']);
     else if (lake.depth(s.pos) < 2.2) out.unshift(["In secca: barra al centro, lasca le vele e fatti scadere all'indietro", 'bad']);
     if (!out.length) out.push(['Barca regolata bene: mantieni la rotta', 'good']);
     return out.slice(0, 3);

@@ -21,6 +21,8 @@ const PHRASES = [
   ['cappaOff', / (?:libera|togli|leva) (?:il )?fiocco(?: dalla cappa)?| (?:via la|esci dalla|togli la) cappa/g],
   ['cappaOn', / (?:(?:fiocco|mettiti|vai|andiamo) )?in cappa/g],
   ['mob', / uomo (?:a|in) mare/g],
+  ['pierOff', / molla(?:te)? (?:gli |le )?(?:ormeggi|cime|cima)(?= )/g],
+  ['pier', / (?:attracc\S*|accost\S*)(?: (?:al|di fianco al) pontile)?| (?:al |vai al )?pontile/g],
   ['gavOff', / molla (?:il )?gavitello/g],
   ['gav', / (?:prendi (?:il )?)?gavitello| rientr(?:iamo|o)(?: alla base| in porto)?(?= )/g],
   ['reefOut', / (?:sciogli\S*|togli|leva|molla) (?:i |una |la |le )?(?:terzarol\S*|mano|mani)(?= )| (?:aumenta (?:la )?|più )tela/g],
@@ -37,6 +39,7 @@ const SHEET = / (cazz\S*|caccia|lasc\S*|molla)(?: (un po|un poco|poco|pochino|le
 const VOCAB = new Set(('pronti virare strambare viro vira strambo stramba vele scotte bando molla tutto lascia libera andare riprendi '
   + 'ammaina issa alza spi spinnaker farfalla togli leva scontra randa boma collo scontrata fiocco cappa mettiti uomo mare '
   + 'gavitello prendi rientro rientriamo base terzaroli mano mani sciogli aumenta tela riduci meno più fai facciamo manuali '
+  + 'attracco attracchiamo accosta pontile ormeggi cime cima '
   + 'automatiche cazza lasca caccia poco pochino bene ferro genoa vai andiamo').split(' '));
 
 const words = (text) => text.toLowerCase().replace(/[^a-zàèéìòù]+/g, ' ').trim().split(' ').filter(Boolean);

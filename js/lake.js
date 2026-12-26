@@ -3,6 +3,7 @@
 import { clamp, dirVec, norm360, add, mul, Rng } from './physics.js';
 import { PLACES } from './places.js';
 import { SITES } from './sites.js';
+import { pierLanes } from './pier.js';
 
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -76,6 +77,12 @@ export class Lake {
     lake.treesData = new DataView(await fetchBuffer('trees.bin'));
     lake.housesData = new DataView(await fetchBuffer('houses.bin'));
     lake.prepareBase();
+    // libere le rotte dell'esercizio del pontile: chi ci sta sopra non viene messo all'ormeggio
+    const lanes = pierLanes(lake), near = (m, p, q) => {
+      const dx = q.x - p.x, dy = q.y - p.y, k = clamp(((m.x - p.x) * dx + (m.y - p.y) * dy) / (dx * dx + dy * dy), 0, 1);
+      return Math.hypot(m.x - p.x - dx * k, m.y - p.y - dy * k) < 21;
+    };
+    lake.base.moorings = lake.base.moorings.filter((m) => !lanes.some((l) => l.some((q, i) => i && near(m, l[i - 1], q))));
     return lake;
   }
 
@@ -267,7 +274,7 @@ export class Lake {
   fromSite(B, rng) {
     const S = this.site;
     // i pontili fermano la barca (sim.js), quindi stanno qui e non solo nel disegno
-    B.docks = S.docks;
+    B.docks = [...S.docks, ...(S.solid ?? [])];
     B.berths = (S.berths ?? []).map(([x, y, heading, len, motor]) => ({ x, y, heading, len, motor: !!motor }));
     B.umbrellas = S.umbrellas.flatMap(([a, b, n]) => Array.from({ length: n }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / (n - 1), y: a[1] + (b[1] - a[1]) * i / (n - 1) })));
     B.dinghies = S.dinghyRows.flatMap(([a, b, n, ang, len]) => Array.from({ length: n }, (_, i) => ({

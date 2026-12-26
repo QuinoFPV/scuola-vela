@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee } from '../js/physics.js';
+import { pierFix, pierLuff, hullTouch } from '../js/pier.js';
 import { Lake } from '../js/lake.js';
 import { Simulation, Coach, COURSE, WINDS, MOB, mobPlan, GAV, gavPlan, CALL } from '../js/sim.js';
 import { speechText, Voice } from '../js/voice.js';
@@ -207,7 +208,7 @@ check(simM.boat.u < 1 && simM.message.includes('ORMEGGIO'), "urtando una barca a
   const sp = new Simulation(lake), [p0, p1] = lake.base.docks[0].pts, mid = { x: (p0[0] + p1[0]) / 2 + 5, y: p0[1] + 6 };
   sp.boat.pos = { ...mid }; let south = 1e9;
   for (let i = 0; i < 20 * 30; i++) { sp.boat.heading = 180; sp.boat.u = Math.max(sp.boat.u, 1); sp.update(1 / 30, {}); south = Math.min(south, sp.boat.pos.y - p0[1]); if (sp.boat.pos.x < p0[0] || sp.boat.pos.x > p1[0]) break; }
-  check(south > 1.5 && sp.stats.boatHits > 0, `il pontile ferma la barca (minimo ${f1(south)} m dall'asse)`);
+  check(south > 1.5 && sp.stats.dockHits > 0, `il pontile ferma la barca (minimo ${f1(south)} m dall'asse)`);
   const off = Math.max(...lake.site.road.slice(1, -1).map(([x, y]) => { const q = lake.shorePos(x, y); return Math.abs(q.inland - lake.roadIn(q.s)); }));
   check(off < 1 && lake.base.trees.length > 60 && lake.base.trees.every((t) => lake.standing(t.x, t.y) > 0.4), `statale sul tracciato vero (scarto ${f1(off)} m), ${lake.base.trees.length} alberi della base, tutti all'asciutto`);
 }
@@ -850,6 +851,27 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       if (tip.includes('lascia andare le scotte') && !b.bando) sm.toggleBando();
       return { tillerTarget: clamp(norm180(b.twd + clamp(norm180(bearing(rel) - b.twd), -15, 15) - b.heading) * 1.2 - b.r * 0.8, -25, 25) };
     },
+    // il pontile: verso il punto dove si orza, orza e libera le scotte quando lo dice l'istruttore; poi molla le cime e
+    // fa cadere la prua verso il largo, col timone al contrario finche' la barca va indietro
+    pontile: (sm, run, m) => {
+      const b = sm.boat, P = sm.pier;
+      if (!P) return {};
+      const p = P.plan, leave = p.leave, to = (hd) => ({ tillerTarget: clamp(norm180(hd - b.heading) * 1.2 - b.r * 0.8, -25, 25) });
+      if (P.phase === 'moored') { m.moored ??= sm.time; if (sm.time - m.moored > 3) sm.docking(); return {}; }
+      if (P.phase === 'out') {
+        if (P.push > 0) return { tillerTarget: 0 };
+        if (Math.abs(twaOf(b)) < 40 || twaOf(b) * leave < 0) return { tillerTarget: (b.u < 0 ? 30 : -30) * leave };
+        return to(b.twd - leave * 85);
+      }
+      const q = pierFix(b, p), tip = Coach.tips(b, sm.lake, null, null, P)[0][0];
+      if (tip.startsWith('Ora orza')) m.luff = true;
+      if (!m.luff) {
+        const want = norm180(b.twd - bearing(sub(sub(p.aim, mul(dirVec(p.heading), pierLuff(sm.windKn))), b.pos)));
+        return to(b.twd - (Math.abs(want) < 44 ? 44 * p.from : want));
+      }
+      if (tip.includes('lascia andare le scotte') && !b.bando) sm.toggleBando();
+      return to(p.side ? p.heading + clamp(q.lat * 7, -25, 25) : b.twd + clamp(norm180(bearing(sub(p.aim, b.pos)) - b.twd), -20, 20));
+    },
     // le boe: punta 10 m a destra della prossima boa, cosi' la lascia a sinistra e le gira intorno
     boe: (sm, run) => {
       const b = sm.boat, M = sm.marks[sm.nextMark];
@@ -857,10 +879,11 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       return toward(sm, add(M, mul(dirVec(bearing(sub(M, b.pos)) + 90), 10)));
     },
   };
-  const lesson2 = (id, windFrom = 0, meddle = null, lk = lake) => {
+  const lesson2 = (id, windFrom = 0, meddle = null, lk = lake, kn = 0) => {
     const def = LESSONS.find((l) => l.id === id), sm = new Simulation(lk);
-    Object.assign(sm.settings, { windIndex: lessonWindIndex(def), gusts: false, aids: true, voices: 0, windFrom });
+    Object.assign(sm.settings, { windIndex: kn ? WINDS.findIndex((x) => x[1] === kn) : lessonWindIndex(def), gusts: false, aids: true, voices: 0, windFrom });
     sm.reset(); sm.wind.shifts = false; sm.autoTrim = true; sm.forceCalls = true;
+    if (kn >= 15) sm.boat.reef = 1;
     placeForLesson(sm, def);
     const run = new LessonRun(sm, def), memo = {};
     let t = 0;
@@ -899,8 +922,8 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     go(200); const far = n; go(80); const msg = sp.message; go(70); go(200); go(80);
     go(9);
     const solid = len(sub(sp.boat.pos, c)) > 14 && /SCOGLI|SECCA/.test(sp.message);
-    check(far === 0 && n === 1 && /PIONA/.test(msg) && lakeD.depth(at(60)) > 4 && solid && !lake.shrine,
-      `tempietto di Piona: si trova sotto i 90 m, una volta sola; gli scogli fermano la barca; con ${f1(lakeD.depth(at(60)))} m di fondo a 60 m; a Iseo non c'e'`);
+    check(far === 0 && n === 1 && /MADONNINA DELLE STRAMBE DI PIONA/.test(msg) && lakeD.depth(at(60)) > 4 && solid && !lake.shrine,
+      `Madonnina delle strambe di Piona: si trova sotto i 90 m, una volta sola; gli scogli fermano la barca; con ${f1(lakeD.depth(at(60)))} m di fondo a 60 m; a Iseo non c'e'`);
   }
   const dg = new Simulation(lakeD), st0 = lakeD.startPoint(), out = dirVec(lakeD.shoreOut);
   const corridor = lakeD.base.moorings.every((m) => { const r = sub(m, st0), a = r.x * out.x + r.y * out.y; return a < -60 || a > 260 || Math.abs(r.x * out.y - r.y * out.x) >= 24; });
@@ -912,6 +935,34 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     const { run, sm, t } = lesson2(id, windFrom, null, lakeD);
     check(run.done && run.stars === 3 && t < run.def.par * 0.7 && !sm.stats.aground,
       `Dongo, lezione «${run.def.title}» con ${names[windFrom].toLowerCase()}: ${f0(t)} s, ${run.stars ?? 0} stelle${run.done ? '' : ` (ferma a ${run.step.title})`}${run.errors(sm).map(([l, n]) => `, ${n} ${l}`).join('')}`);
+  }
+
+  // pontile: attracco e partenza sui due laghi, coi due venti e da 6 a 20 nodi (con una mano da 15 in su); lo scafo non
+  // entra mai nel pontile
+  for (const [lk, name] of [[lake, 'Castro'], [lakeD, 'Dongo']]) for (const windFrom of [0, 1]) {
+    let inside = 0, how = '';
+    const res = [6, 10, 15, 20].map((kn) => lesson2('pontile', windFrom, (sm) => {
+      inside = Math.max(inside, hullTouch(sm.boat, lk.base.docks)?.pen ?? 0);
+      if (sm.pier) how = sm.pier.plan.side ? 'di fianco' : 'di prua';
+    }, lk, kn));
+    check(res.every((x) => x.run.done && x.run.stars === 3) && inside < 0.12 && how === (lk === lake ? 'di prua' : 'di fianco'),
+      `${name}, pontile con ${lk.winds[windFrom][0]}: ${how}, attracco e partenza con 6/10/15/20 nodi in ${res.map((x) => f0(x.t)).join('/')} s, stelle ${res.map((x) => x.run.stars ?? x.run.step.title).join('/')}, scafo mai oltre ${f0(inside * 100)} cm nei parabordi`);
+  }
+  {
+    const make = () => { const sm = new Simulation(lakeD); sm.settings.gusts = false; sm.reset(); sm.wind.shifts = false; sm.docking(); return sm; };
+    const put = (sm, u, turn = 0) => { const p = sm.pier.plan; Object.assign(sm.boat, { pos: add(p.spot, mul(p.n, 0.6)), heading: norm360(p.heading + turn), u, v: 0, r: 0 }); sm.update(1 / 60, {}); };
+    const fast = make(); put(fast, 1.6);
+    const wrong = make(); put(wrong, 0.3, 180);
+    const ok = make(); put(ok, 0.3);
+    const held = ok.pier.phase === 'moored' && ok.boat.bando;
+    ok.mooring(); ok.manOverboard(); ok.announce('tack');
+    const locked = ok.pier?.phase === 'moored' && !ok.gav && !ok.mob && !ok.call;
+    for (let i = 0; i < 600; i++) ok.update(1 / 30, {});
+    const still = len(sub(ok.boat.pos, ok.pier.plan.spot)) < 0.05 && !ok.stats.irons;
+    const off = make(); off.docking();
+    check(fast.pier.phase === 'in' && fast.message.includes('TROPPO VELOCE') && wrong.pier.phase === 'in' && held && locked && still && !off.pier
+      && heardCommands('attracco al pontile').join() === 'pier' && heardCommands('molla le cime').join() === 'pierOff' && heardCommands('molla gli ormeggi').join() === 'pierOff',
+      'pontile: a 3 nodi e col vento in poppa la cima non si passa; ormeggiati la barca sta ferma e gli altri esercizi aspettano; si annulla; i comandi a voce');
   }
 }
 

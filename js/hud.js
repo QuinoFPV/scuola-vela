@@ -68,6 +68,8 @@ export class HUD {
     const mob = sim.mobShown, gav = sim.gavShown, where = (p) => `${len(sub(p, s.pos)).toFixed(0)} m a ${String(bearing(sub(p, s.pos)).toFixed(0)).padStart(3, '0')}°`;
     const next = mob ? `<b style="color:#ff9a4d">UOMO A MARE${sim.mob ? ' ' + clock(sim.time - sim.mob.t0) : ''}</b> · ${where(mob)}`
       : sim.mooredShown ? '<b style="color:#4dff66">ORMEGGIATI AL GAVITELLO</b>'
+      : sim.dockedShown ? '<b style="color:#4dff66">ORMEGGIATI AL PONTILE</b>'
+      : sim.pier ? `<b style="color:#ffd23f">PONTILE${sim.pier.phase === 'in' ? ' ' + clock(sim.time - sim.pier.t0) : ' · PARTENZA'}</b> · ${where(sim.pier.plan.spot)}`
       : sim.gav ? `<b style="color:#ffd23f">GAVITELLO ${clock(sim.time - sim.gav.t0)}</b> · ${where(gav)}`
       : `Prossima: ${MARK_NAMES[sim.nextMark].toLowerCase()}  ${where(m)}`;
     if (text) $('lines').innerHTML = [
@@ -80,6 +82,7 @@ export class HUD {
       lap,
       ...(sim.lastMob !== null ? [`Uomo a mare: recuperato in ${clock(sim.lastMob)}`] : []),
       ...(sim.lastGav !== null ? [`Gavitello: preso in ${clock(sim.lastGav)}`] : []),
+      ...(sim.lastPier !== null ? [`Pontile: attraccati in ${clock(sim.lastPier)}`] : []),
     ].map((l) => `<div>${l}</div>`).join('');
 
     this.drawDial(s, aids);
@@ -102,7 +105,7 @@ export class HUD {
     $('tell').style.display = aids ? 'block' : 'none';
     if (aids && text) {
       // sui telefoni i tasti Z e X sono i pulsanti RIDUCI e AUMENTA
-      let tips = Coach.tips(s, this.lake, sim.mob, sim.gav).map(([t, tone]) => `<li style="color:${COLORS[tone]}">${this.keyless(t)}</li>`);
+      let tips = Coach.tips(s, this.lake, sim.mob, sim.gav, sim.pier).map(([t, tone]) => `<li style="color:${COLORS[tone]}">${this.keyless(t)}</li>`);
       // in lezione la tappa da fare viene prima di tutto, con la barretta che si riempie mentre la si tiene
       const L = this.lesson;
       if (L && !L.done) {
@@ -114,7 +117,7 @@ export class HUD {
       HUD.put('tipsTitle', L && !L.done ? `LEZIONE ${L.n} · ${L.def.title.toUpperCase()}` : "L'ISTRUTTORE DICE");
     }
     if (aids) {
-      const [t, tone] = Coach.telltales(s, sim.gav);
+      const [t, tone] = Coach.telltales(s, sim.gav, sim.pier);
       const verdict = $('tellVerdict');
       verdict.textContent = t; verdict.style.color = COLORS[tone];
       this.drawTelltales(s, time);
@@ -130,7 +133,7 @@ export class HUD {
     else if (this.heard && time - this.heard.at < 3 && !sim.paused) st.textContent = `🎤 «${this.heard.text.slice(-48)}»`;
     else if (sim.paused) st.textContent = this.touch ? 'PAUSA  ·  trascina col dito per girare intorno alla barca' : 'PAUSA  ·  trascina col tasto destro per girare intorno alla barca  ·  P per ripartire';
     else st.textContent = '';
-    if (!this.touch) $('footer').textContent = `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 pronti a strambare   ·   ' : sim.autoTrim ? '8 randa al centro per strambare   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   H comandi   ·   ESC menu`;
+    if (!this.touch) $('footer').textContent = `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 pronti a strambare   ·   ' : sim.autoTrim ? '8 randa al centro per strambare   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   . pontile   ·   H comandi   ·   ESC menu`;
   }
 
   /** Freccione giallo verso la prossima boa (con gli aiuti). Da lontano sta sopra la boa e la indica; se la boa e'
@@ -138,11 +141,12 @@ export class HUD {
    *  il posto alla freccia antioraria sull'acqua. Con l'uomo a mare diventa arancione e indica il salvagente anche
    *  senza aiuti: e' il braccio di chi a prua non lo perde di vista. Nell'esercizio del gavitello indica il gavitello. */
   drawPointer(sim, s, world, time) {
-    const P = this.ptr, mob = sim.mobShown, gav = sim.gav && !sim.mooredShown ? sim.gavShown : null;
+    const P = this.ptr, mob = sim.mobShown, dock = sim.pier?.phase === 'in' ? sim.pier.plan.spot : null;
+    const gav = dock ?? (sim.gav && !sim.mooredShown ? sim.gavShown : null);
     const m = mob ?? gav ?? sim.marks[sim.nextMark], dist = len(sub(m, s.pos));
     const [near, far] = mob || gav ? [12, 20] : [MARK_NEAR, MARK_FAR];
     // ormeggiati al gavitello non c'e' niente da indicare
-    const k = sim.mooredShown && !mob ? 0 : mob || gav || sim.settings.aids ? clamp((dist - near) / (far - near), 0, 1) : 0;
+    const k = (sim.mooredShown || (sim.pier && !dock)) && !mob ? 0 : mob || gav || sim.settings.aids ? clamp((dist - near) / (far - near), 0, 1) : 0;
     if (!!mob !== P.mob) {
       P.mob = !!mob;
       P.el.classList.toggle('mob', P.mob); P.tag.classList.toggle('mob', P.mob);
@@ -156,7 +160,7 @@ export class HUD {
     const dt = clamp(time - P.t, 0, 0.1);
     P.t = time;
     if (!P.size) P.size = P.el.offsetWidth;
-    const text = `${mob ? 'SALVAGENTE' : gav ? 'GAVITELLO' : MARK_NAMES[sim.nextMark]}|${dist < 1000 ? `${Math.round(dist / 5) * 5} m` : `${(dist / 1000).toFixed(1)} km`}`;
+    const text = `${mob ? 'SALVAGENTE' : dock ? 'PONTILE' : gav ? 'GAVITELLO' : MARK_NAMES[sim.nextMark]}|${dist < 1000 ? `${Math.round(dist / 5) * 5} m` : `${(dist / 1000).toFixed(1)} km`}`;
     if (text !== P.text) {
       const [name, d] = text.split('|');
       $('markName').textContent = name;
@@ -221,7 +225,7 @@ export class HUD {
   /** Sui telefoni i tasti diventano i nomi dei pulsanti. */
   keyless(t) {
     if (!this.touch) return t;
-    return t.replace(/ \(Z\)/i, ' (RIDUCI)').replace(/ \(X\)/i, ' (AUMENTA)').replace(/ \(SPAZIO\)/i, '').replace(/ \(K\)/i, '').replace(/ \(Y\)/i, '').replace(/ \(E\)/i, '').replace(/ \(U\)/i, '').replace(/ \(0\)/, '').replace(/ \([89]\)/, '').replace(/ \([QAWS]\)/g, '').replace(/ \(T\)/, ' (VELE AUTO)');
+    return t.replace(/ \(Z\)/i, ' (RIDUCI)').replace(/ \(X\)/i, ' (AUMENTA)').replace(/ \(SPAZIO\)/i, '').replace(/ \(K\)/i, '').replace(/ \(Y\)/i, '').replace(/ \(E\)/i, '').replace(/ \(U\)/i, '').replace(/ \([0.]\)/, '').replace(/ \([89]\)/, '').replace(/ \([QAWS]\)/g, '').replace(/ \(T\)/, ' (VELE AUTO)');
   }
 
   /** Comandi a dito: posizione della barra, scotte, pulsanti che cambiano scritta, dati essenziali. */
@@ -264,17 +268,20 @@ export class HUD {
       const mine = sim.call?.kind === kind;
       const b = HUD.put(id, !mine ? ask : sim.call.ready ? go : `«${ask}»`);
       b.classList.toggle('on', mine);
-      b.style.display = sim.gav?.moored || sim.replay !== null || (quiet && (kind === 'tack' || !sim.autoTrim)) ? 'none' : '';
+      b.style.display = sim.gav?.moored || sim.pier?.phase === 'moored' || sim.replay !== null || (quiet && (kind === 'tack' || !sim.autoTrim)) ? 'none' : '';
     }
     $('tMob').classList.toggle('on', !!sim.mob);
     const gavB = HUD.put('tGav', sim.gav?.moored ? 'MOLLA GAVITELLO' : 'GAVITELLO');
     gavB.classList.toggle('on', !!sim.gav);
     gavB.style.display = sim.mob ? 'none' : '';
+    const pierB = HUD.put('tPier', sim.pier?.phase === 'moored' ? 'MOLLA LE CIME' : 'PONTILE');
+    pierB.classList.toggle('on', !!sim.pier);
+    pierB.style.display = sim.mob ? 'none' : '';
     HUD.put('tReplay', sim.replay !== null ? 'DIRETTA' : 'MOVIOLA').classList.toggle('on', sim.replay !== null);
     const lap = sim.lapStart !== null ? `  ·  giro ${((sim.time - sim.lapStart) / 60) | 0}:${String(((sim.time - sim.lapStart) | 0) % 60).padStart(2, '0')}` : '';
-    const mob = sim.mobShown, gav = sim.gav ? sim.gavShown : null, m = mob ?? gav ?? sim.marks[sim.nextMark];
+    const mob = sim.mobShown, gav = sim.pier ? sim.pier.plan.spot : sim.gav ? sim.gavShown : null, m = mob ?? gav ?? sim.marks[sim.nextMark];
     const heel = `${Math.abs(s.heel).toFixed(0)}°`;
-    HUD.put('mini', this.phone.matches ? `Vento ${s.tws.toFixed(0)} nodi · sband. ${heel}\n${mob ? 'Salvagente' : gav ? 'Gavitello' : 'Boa'} a ${len(sub(m, s.pos)).toFixed(0)} m${lap}` : `Sbandamento ${heel}`);
+    HUD.put('mini', this.phone.matches ? `Vento ${s.tws.toFixed(0)} nodi · sband. ${heel}\n${!mob && sim.dockedShown ? 'Ormeggiati al pontile' : `${mob ? 'Salvagente' : sim.pier ? 'Pontile' : gav ? 'Gavitello' : 'Boa'} a ${len(sub(m, s.pos)).toFixed(0)} m${lap}`}` : `Sbandamento ${heel}`);
     $('mini').style.color = Math.abs(s.heel) > 25 ? COLORS.bad : '';
   }
 
@@ -362,6 +369,11 @@ export class HUD {
       g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); g.stroke();
       g.fillStyle = '#ff7a1f'; g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill();
       if (sim.gav && !sim.gav.moored) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7 * (1 + 0.15 * Math.sin(time * 4)), 0, 7); g.stroke(); }
+    }
+    if (sim.pier && sim.pier.phase !== 'moored') {
+      // il posto al pontile: un quadratino verde che pulsa
+      const [x, y] = P(sim.pier.plan.spot);
+      g.strokeStyle = '#4dff66'; g.lineWidth = 2; const q = 5 * (1 + 0.15 * Math.sin(time * 4)); g.strokeRect(x - q, y - q, 2 * q, 2 * q);
     }
     const mob = sim.mobShown;
     if (mob) {

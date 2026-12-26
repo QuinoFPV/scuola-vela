@@ -6,6 +6,7 @@ import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
 import { buildHorizon } from './horizon.js';
 import { buildShrine } from './shrine.js';
+import { pierPlan } from './pier.js';
 import { paintGround } from './land.js';
 import { waterMaterial, waterGeometry } from './water.js';
 import { buildForest } from './trees.js';
@@ -71,6 +72,7 @@ export class World {
     this.gavLine = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6), std(0xe8e0c8, 0.8));
     this.gavLine.visible = false;
     this.scene.add(this.gav, this.gavLine);
+    this.buildPier();
     this.rib = this.buildRib();
     this.ribWake = new Wake(this.waterMat, { half: 0.7, bow: 0 });
     this.scene.add(this.rib, this.ribWake.mesh);
@@ -342,6 +344,40 @@ export class World {
     return root;
   }
 
+  /** L'esercizio del pontile: le bitte (per tutti e due i venti), le due cime e i parabordi della barca. */
+  buildPier() {
+    const dark = std(0x23272b, 0.45, 0.6), white = std(0xf2f2ee, 0.5), blue = std(0x1d4f9e, 0.5);
+    for (const [, , a] of this.lake.winds) for (const c of pierPlan(this.lake, this.lake.axis + a).cleats) {
+      const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.28, 14), dark), bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 10), dark);
+      post.position.y = 0.14; bar.position.y = 0.24; bar.rotation.z = Math.PI / 2; g.add(post, bar);
+      g.position.set(c.x, 0.55, -c.y); this.scene.add(g);
+    }
+    this.pierLines = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6), std(0xe8e0c8, 0.8)); m.visible = false; this.scene.add(m); return m; });
+    this.fenders = [0, 1, 2].map(() => {
+      const g = new THREE.Group(), b = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.42, 6, 14), white), cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.1, 12), blue);
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.45, 5), white);
+      cap.position.y = 0.33; rope.position.y = 0.55; g.add(b, cap, rope); g.visible = false; this.boat.tilt.add(g); return g;
+    });
+  }
+  updatePier(sim, s) {
+    const P = sim.pier, docked = sim.dockedShown, show = !!P && len(sub(P.plan.spot, s.pos)) < 90;
+    if (P) this.pierPlan = P.plan;
+    const p = this.pierPlan;
+    // parabordi dalla parte del pontile, o alle due guance di prua quando ci si arriva di punta
+    const stb = dirVec((p?.heading ?? 0) + 90), k = p && stb.x * p.n.x + stb.y * p.n.y > 0 ? -1 : 1;
+    this.fenders.forEach((f, i) => {
+      f.visible = show && (p.side || i < 2);
+      if (!f.visible) return;
+      if (p.side) f.position.set(k * [1.17, 1.33, 1.24][i], 0.38, [-1.5, 0.4, 2.3][i]); else f.position.set(i ? 0.42 : -0.42, 0.5, -3.1);
+    });
+    this.pierLines.forEach((m, i) => {
+      m.visible = docked && !!p;
+      if (!m.visible) return;
+      const c = p.cleats[i], end = new THREE.Vector3(c.x, 0.78, -c.y);
+      this.boat.setLine(m, p.side && i ? this.boat.tilt.localToWorld(new THREE.Vector3(k * 0.9, 1.0, 3.45)) : this.boat.bowEye(), end);
+    });
+  }
+
   /** Il gommone dell'istruttore. */
   buildRib() {
     const root = new THREE.Group(), tube = std(0x5c6166, 0.55), orange = std(0xf2730f, 0.6);
@@ -375,7 +411,12 @@ export class World {
     this.gavTop ??= new THREE.Vector3();
     this.gavTop.set(gp.x, gs.h + 0.52, -gp.y);
     this.boat.hook = sim.gav && !moored && len(sub(gp, s.pos)) < 40 ? this.gavTop : null;
+    if (sim.pier?.phase === 'in' && len(sub(sim.pier.plan.spot, s.pos)) < 28) {
+      const c = sim.pier.plan.cleats[0];
+      this.boat.hook = (this.cleatTop ??= new THREE.Vector3()).set(c.x, 0.8, -c.y);
+    }
     this.boat.update(s, waves, s.time, dt);
+    this.updatePier(sim, s);
     this.gavLine.visible = moored;
     if (moored) this.boat.setLine(this.gavLine, this.boat.bowEye(), this.gavTop);
     const x = s.pos.x, z = -s.pos.y;

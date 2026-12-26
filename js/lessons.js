@@ -1,6 +1,7 @@
 // Lezioni guidate: un percorso a tappe come a scuola. Ogni tappa ha il suo controllo automatico; alla fine il voto in
 // stelle, che resta salvato. L'istruttore spiega ogni tappa (a voce, con la modalita' vocale accesa).
 import { twaOf, speedKn, norm180, norm360, dirVec, add, sub, mul, len, bearing, idealSheets } from './physics.js';
+import { pierPlan, pierFix, pierLuff } from './pier.js';
 import { Coach, WINDS, mobPlan, gavPlan } from './sim.js';
 
 const twa = (sim) => Math.abs(twaOf(sim.boat));
@@ -12,7 +13,7 @@ const tack = (sim) => (twaOf(sim.boat) > 0 ? 'mure a dritta' : 'mure a sinistra'
 export const ERRORS = [
   ['unannounced', 'manovre senza avvisare'], ['early', 'manovre prima del «pronti!»'], ['wrongCall', 'manovre diverse da quella chiamata'],
   ['involuntary', 'strambate involontarie'], ['irons', 'fermi prua al vento'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'],
-  ['boatHits', 'barche urtate'], ['mobHits', 'salvagente investito'], ['gavHits', 'gavitello urtato'],
+  ['boatHits', 'barche urtate'], ['mobHits', 'salvagente investito'], ['gavHits', 'gavitello urtato'], ['dockHits', 'pontile urtato'],
 ];
 
 /** Tappa: title (corto, maiuscolo), text (cosa fare; i tasti tra parentesi spariscono sul telefono e a voce), hold
@@ -136,6 +137,25 @@ function mooring(wind) {
   ];
 }
 
+/** Pontile: attracco e partenza. Il posto e il modo (di fianco o di prua) li decide il vento sul pontile di quella base. */
+function docking(sim) {
+  const p = pierPlan(sim.lake, sim.wind.baseDir), luff = pierLuff(sim.windKn), bow = p.leave > 0 ? 'sinistra' : 'dritta', helm = p.leave > 0 ? 'dritta' : 'sinistra';
+  return [
+    { title: 'AVVICINATI', text: `Si arriva dal lato sottovento, col vento in prua. Punta ${luff} m sotto al pontile, finché il posto è dritto davanti al vento.`,
+      start: (s) => { if (!s.pier) { s.docking(); s.lines.pop(); } },
+      check: (s) => {
+        if (!s.pier || s.pier.phase !== 'in') return s.pier?.phase === 'moored';
+        const q = pierFix(s.boat, s.pier.plan);
+        return Math.abs(q.lat) < 7 && q.ahead > 0 && q.ahead < luff + 7;
+      } },
+    { title: 'ATTRACCO', text: p.side ? 'Orza parallelo al pontile e arriva per abbrivio, a un metro di distanza e quasi fermo. Se vai forte, vele in bando (SPAZIO).'
+      : 'Orza prua al vento verso le due bitte e arriva per abbrivio, quasi fermo. Se vai forte, vele in bando (SPAZIO).', check: (s) => s.pier?.phase === 'moored' },
+    { title: 'MOLLA LE CIME', text: `Ormeggiati. Prima di partire si guarda dove cadrà la prua: a ${bow}, verso il largo. Quando sei pronto molla le cime (.).`, check: (s) => s.pier?.phase === 'out' },
+    { title: 'PARTENZA', text: `L'equipaggio spinge. Andando indietro il timone lavora al contrario: timone a ${helm}, la prua cade a ${bow}. Poi prendi velocità e allontanati.`,
+      check: (s) => s.pierLeft },
+  ];
+}
+
 /** Giro delle boe: dalla bolina si gira la boa di bolina, poi quella di traverso (si stramba) e quella di poppa, sempre
  *  lasciandole a sinistra; finito quando si riparte di bolina. sim.courseStep: la prossima boa del giro. */
 const course = () => [
@@ -169,6 +189,8 @@ export const LESSONS = [
     wind: 10, twa: 45, par: 150, steps: () => mooring(10), place: placeForMooring, ignore: ['irons'], lost: (s) => !s.gav, restart: 0 },
   { id: 'boe', title: 'Il giro delle boe', goal: 'Boa di bolina, di traverso e di poppa, lasciandole a sinistra, con la strambata chiamata.',
     wind: 10, twa: 45, par: 480, steps: course, place: placeForCourse },
+  { id: 'pontile', title: 'Il pontile: attracco e partenza', goal: 'Senza motore: arrivare sottovento, prua al vento, passare la cima quasi fermi e ripartire.',
+    wind: 10, twa: 60, par: 180, steps: docking, place: placeForPier, ignore: ['irons'], lost: (s) => !s.pier && !s.pierLeft, restart: 0 },
 ];
 
 /** I voti salvati: { id: { stars, time } }. */
@@ -205,6 +227,11 @@ function placeForMooring(sim) {
   const at = (side) => [add(sub(g, mul(dirVec(W), down)), mul(dirVec(W + 90), side * 50)), side * 45];
   putBoat(sim, ...deepest(sim, [at(1), at(-1)]));
 }
+/** Pontile: 60 m al largo del punto dove si orza, all'andatura che ci porta. */
+function placeForPier(sim) {
+  const W = sim.wind.baseDir, p = pierPlan(sim.lake, W), low = sub(p.aim, mul(dirVec(p.heading), pierLuff(sim.windKn)));
+  putBoat(sim, sub(low, mul(dirVec(W - p.from * 52), 60)), p.from * 52);
+}
 /** Giro delle boe: di bolina mure a dritta 80 m sotto la boa di bolina e 100 m alla sua destra (guardando il vento):
  *  sulle mure giuste per lasciarla a sinistra. */
 function placeForCourse(sim) {
@@ -217,7 +244,7 @@ export const lessonWindIndex = (def) => Math.max(0, WINDS.findIndex((w) => w[1] 
 export class LessonRun {
   constructor(sim, def) {
     this.def = def; this.n = LESSONS.indexOf(def) + 1;
-    this.steps = def.steps(); this.i = 0; this.hold = 0; this.done = false;
+    this.steps = def.steps(sim); this.i = 0; this.hold = 0; this.done = false;
     this.t0 = sim.time; this.last = sim.time; this.stats0 = { ...sim.stats };
     this.enter(sim, true);
   }

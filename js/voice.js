@@ -18,7 +18,7 @@ export const VOICE_MODES = ['SÌ', "SÌ, MA SENZA L'ISTRUTTORE A VOCE", 'NO'];
  *  tasti, minuti e metri per esteso. */
 export function speechText(t) {
   const caps = t === t.toUpperCase();
-  let s = t.replace(/\s*\((?:[A-Z0-9]|SPAZIO|INVIO)\)/g, '')
+  let s = t.replace(/\s*\((?:[A-Z0-9.]|SPAZIO|INVIO)\)/g, '')
     .replace(/[«»]/g, '').replace(/\s*·\s*/g, ', ')
     .replace(/\s*\(([^)]*)\)/g, ', $1')
     .replace(/(\d+):(\d\d)/g, (_, m, ss) => (+m ? `${m} ${+m === 1 ? 'minuto' : 'minuti'} e ` : '') + `${+ss} secondi`)
@@ -108,8 +108,8 @@ export class Voice {
    *  manovra a qualche secondo dopo: vicino al gavitello una virata somiglia a un'orzata. */
   coach(sim, now) {
     if (now < this.tipCheck) return;
-    const [text, tone] = Coach.tips(sim.boat, sim.lake, sim.mob, sim.gav)[0];
-    const exercise = sim.mob || (sim.gav && !sim.gav.moored);
+    const [text, tone] = Coach.tips(sim.boat, sim.lake, sim.mob, sim.gav, sim.pier)[0];
+    const exercise = sim.mob || (sim.gav && !sim.gav.moored) || (sim.pier && sim.pier.phase !== 'moored');
     this.tipCheck = now + (exercise ? 0.1 : 0.25);
     // "ora orza", "lascia andare le scotte": i comandi degli esercizi si dicono subito e passano davanti al resto
     const urgent = !!exercise && (tone === 'warn' || tone === 'bad');

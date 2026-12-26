@@ -102,6 +102,8 @@ async function main() {
       case 'cappaOff': if (b.cappa) sim.toggleCappa(); break;
       case 'mob': if (!sim.mob) sim.manOverboard(true); break;
       case 'gav': if (!sim.gav) sim.mooring(); break;
+      case 'pier': if (!sim.pier) sim.docking(); break;
+      case 'pierOff': if (sim.pier?.phase === 'moored') sim.docking(); break;
       case 'gavOff': if (sim.gav?.moored) sim.mooring(); break;
       case 'reefIn': sim.reef(1); break;
       case 'reefOut': sim.reef(-1); break;
@@ -249,6 +251,7 @@ async function main() {
       case 'KeyU': sim.toggleCappa(); break;           // fiocco in cappa / libero
       case 'Enter': case 'NumpadEnter': sim.manOverboard(); break;   // uomo a mare: salvagente in acqua, di nuovo per annullare
       case 'Digit0': case 'Numpad0': sim.mooring(); break;          // gavitello: rientro e ormeggio, di nuovo per annullare o mollarlo
+      case 'Period': case 'NumpadDecimal': sim.docking(); break;    // pontile: attracco, di nuovo per annullare o mollare le cime
       case 'Digit9': case 'Numpad9': voice.unlock(); sim.announce('tack'); break;   // "pronti a virare?"
       case 'Digit8': case 'Numpad8': voice.unlock(); sim.announce('gybe'); break;   // "pronti a strambare?"
       case 'ArrowDown': case 'ArrowUp': centering = true; break;

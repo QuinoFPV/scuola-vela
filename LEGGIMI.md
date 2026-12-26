@@ -19,7 +19,7 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
 - **Montagne lontane** (`js/horizon.js`, `horizon.bin` nei dati di ogni lago): oltre il terreno di ±10 km l'orizzonte continua fino a 60 km con le quote reali (Terrarium), quindi in fondo al lago si vedono i monti veri nella loro direzione.
   - Una raggiera di 1080 direzioni × 72 distanze (la metà delle direzioni sui telefoni), curvatura della Terra compresa; colori per quota (bosco, pascoli, roccia, neve oltre i 3000 m) e foschia che cresce con la distanza.
   - Si rifà con `python3 tools/prepara_sfondo.py data/dongo CARTELLA_CACHE` (`data` per Iseo).
-- **Sorpresa sul Lago di Como** (`js/shrine.js`, pianta in `sites.js`): il tempietto col crocifisso sugli scogli della riva ovest di Piona (46.11886 N, 9.31270 E), circa 2,4 km a sud-est della base di Dongo.
+- **Sorpresa sul Lago di Como** (`js/shrine.js`, pianta in `sites.js`): la «Madonnina delle strambe di Piona», il tempietto col crocifisso sugli scogli della riva ovest di Piona (46.11886 N, 9.31270 E), circa 2,4 km a sud-est della base di Dongo.
   - Il gioco non lo annuncia. La prima volta che si passa a meno di 90 m compaiono un saluto e tre rintocchi di campana (`checkShrine` in sim.js, `bell` in audio.js); ricominciando con N si può ritrovare.
   - Gli scogli sono solidi. Lì davanti il fondo è abbassato (`sinkShelf` in lake.js), perché il modello del terreno aveva un gradino a pelo d'acqua.
 - **Freccia giù** (o su): la barra torna esattamente al centro, a 0°, anche premendo il tasto una volta sola. Le frecce destra e sinistra, il mouse o il dito la riprendono subito.
@@ -192,13 +192,13 @@ Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. 
 - **Prove:** partenza, boe, gavitello, corridoio libero e nomi dei venti; le lezioni del gavitello, del giro delle boe e dell'uomo a mare fatte dal pilota con tre stelle, con la Breva e col Tivano.
 
 ## Lezioni guidate
-Un percorso a tappe come a scuola, in otto lezioni: le andature, la virata, la strambata, prua al vento e ripartenza, le vele a mano, uomo a mare, il gavitello, il giro delle boe.
-- **Come si apre:** dal menu, LEZIONI GUIDATE (L sul computer); si sceglie la lezione toccandola (o col numero, da 1 a 8). Le schede sono su due colonne, così le otto lezioni stanno anche sul telefono. Ogni lezione mostra il voto migliore e il tempo.
+Un percorso a tappe come a scuola, in nove lezioni: le andature, la virata, la strambata, prua al vento e ripartenza, le vele a mano, uomo a mare, il gavitello, il giro delle boe, il pontile.
+- **Come si apre:** dal menu, LEZIONI GUIDATE (L sul computer); si sceglie la lezione toccandola (o col numero, da 1 a 9). Le schede sono su due colonne, così le nove lezioni stanno anche sul telefono. Ogni lezione mostra il voto migliore e il tempo.
 - **Durante la lezione:**
   - il riquadro dell'istruttore in basso a sinistra mostra la lezione, la tappa ("TAPPA 3 DI 12") e cosa fare. Quando la tappa va tenuta per qualche secondo, una barretta verde si riempie: se si esce dall'andatura torna a zero;
   - l'istruttore legge ogni tappa a voce, con la modalità vocale accesa; finita una tappa compare "BENE · ... FATTO";
   - N (o D) ricomincia la lezione, ESC la lascia.
-- **Condizioni della lezione:** 10 nodi di vento costante (niente raffiche), aiuti dell'istruttore accesi, vele automatiche, barca in acqua libera 80 m sottovento al centro del lago (il gavitello e il giro delle boe partono da posti propri, vedi sotto). Uscendo dalla lezione vento, raffiche e aiuti tornano come erano.
+- **Condizioni della lezione:** 10 nodi di vento costante (niente raffiche), aiuti dell'istruttore accesi, vele automatiche, barca in acqua libera 80 m sottovento al centro del lago (il gavitello, il giro delle boe e il pontile partono da posti propri, vedi sotto). Uscendo dalla lezione vento, raffiche e aiuti tornano come erano.
   - Le chiamate delle manovre (PRONTI A VIRARE? / A STRAMBARE?) ci sono anche con la modalità vocale spenta: fanno parte della lezione.
 - **Le lezioni:**
   1. **Le andature** (6 tappe): traverso, bolina stretta, bolina larga, lasco, gran lasco, poppa. Ogni andatura si tiene 8 secondi; vale il nome scritto negli strumenti. La bolina stretta vale solo sopra 2,5 nodi.
@@ -209,13 +209,14 @@ Un percorso a tappe come a scuola, in otto lezioni: le andature, la virata, la s
   6. **Uomo a mare** (5 tappe): traverso per 5 s; poi l'istruttore butta il salvagente da solo (l'equipaggio grida «uomo a mare!») e si resta al traverso finché ci si è allontanati quanto dice l'istruttore (70 m con 10 nodi); virata chiamata; gran lasco finché il salvagente è sopravento di almeno 10 m e a 45-75° dal vento; bolina larga e recupero. Se lo si prende prima, le tappe che mancano valgono fatte. Annullato l'esercizio (INVIO), l'istruttore ributta il salvagente e si ricomincia dalla seconda tappa. Errore in più: salvagente investito. Tre stelle sotto 4:00.
   7. **Il gavitello** (2 tappe): la barca parte di bolina stretta 114 m sottovento al gavitello della scuola (con 10 nodi: 90 m sotto il punto in cui orzare) e 50 m di lato, dalla parte dove c'è acqua libera, così va bene sia con l'Ora sia col Sover. Prima tappa: risalire finché il gavitello è dritto sopravento (entro 6 m di lato) e a meno di 30 m; seconda: prenderlo. Fermarsi prua al vento non conta come errore; urtare il gavitello sì. Annullato (0), si ricomincia. Tre stelle sotto 2:30.
   8. **Il giro delle boe** (4 tappe): la barca parte di bolina mure a dritta 80 m sotto la boa di bolina e 100 m alla sua destra, sulle mure giuste per lasciarla a sinistra. Boa di bolina, boa di traverso (girandola si stramba: va chiamata), boa di poppa, poi bolina stretta sopra i 3 nodi per 3 s. Le boe sono quelle del giro di sempre e valgono le stesse regole (senso antiorario, boa toccata = errore). Tre stelle sotto 8:00.
-- **Il voto:** tre stelle senza errori e sotto il tempo della lezione, due stelle con uno o due errori (o oltre il tempo), una stella con più errori. Errori: manovre senza avvisare, prima del «pronti!» o diverse da quella chiamata, strambate involontarie, fermi prua al vento, secche, boe o barche urtate, salvagente investito, gavitello urtato. Il voto migliore resta salvato nel browser.
+  9. **Il pontile: attracco e partenza** (4 tappe): la barca parte 60 m al largo del punto in cui orzare. Avvicinarsi finché il posto è dritto davanti al vento, attraccare, mollare le cime, ripartire e allontanarsi di 30 m. Fermarsi prua al vento non conta come errore; urtare il pontile sì. Annullato, si ricomincia. Tre stelle sotto 3:00.
+- **Il voto:** tre stelle senza errori e sotto il tempo della lezione, due stelle con uno o due errori (o oltre il tempo), una stella con più errori. Errori: manovre senza avvisare, prima del «pronti!» o diverse da quella chiamata, strambate involontarie, fermi prua al vento, secche, boe o barche urtate, salvagente investito, gavitello urtato, pontile urtato. Il voto migliore resta salvato nel browser.
 - **La pagina del voto:** stelle, tempo, gli errori uno per uno; RIPROVA (R), PROSSIMA LEZIONE (INVIO), TUTTE LE LEZIONI (L).
 - **Strambata, cambiata anche fuori dalle lezioni:**
   - con le vele automatiche chi sta alla randa la cazza subito alla chiamata e risponde «pronti!» quando è al centro (prima rispondeva dopo 1,2 s anche con la randa ancora fuori, e chi strambava subito prendeva il boma di colpo);
   - dopo la strambata tiene la randa al centro ancora 2,5 s, così se la barca gira ancora e ripassa il vento il boma non torna di colpo.
 - **Contatori:** la simulazione conta virate, strambate ed errori dall'uscita (`sim.stats`); servono al voto e serviranno alla pagella.
-- **Prove:** un pilota che fa quello che dice ogni tappa finisce tutte le lezioni con tre stelle: andature in 59 s, virata in 46 s, strambata in 28 s, prua al vento in 84 s, vele a mano in 24 s, uomo a mare in 92 s, gavitello in 60 s, giro delle boe in 299 s (gavitello e boe provati sia con l'Ora sia col Sover). Chi vira senza chiamare non prende tre stelle. Il tempo delle tre stelle è almeno una volta e mezza quello del pilota.
+- **Prove:** un pilota che fa quello che dice ogni tappa finisce tutte le lezioni con tre stelle: andature in 59 s, virata in 46 s, strambata in 28 s, prua al vento in 84 s, vele a mano in 24 s, uomo a mare in 92 s, gavitello in 60 s, giro delle boe in 299 s, pontile in 54-60 s (gavitello e boe provati sia con l'Ora sia col Sover). Chi vira senza chiamare non prende tre stelle. Il tempo delle tre stelle è almeno una volta e mezza quello del pilota.
 - **Sul telefono** i tasti tra parentesi spariscono dai testi: (T) diventa (VELE AUTO), (A), (W), (S) e (Q) spariscono perché ci sono i pulsanti CAZZA e LASCA.
 - Le lezioni nuove si aggiungono in `LESSONS` di `js/lessons.js`.
 
@@ -274,6 +275,27 @@ L'esercizio di fine lezione: si rientra e si prende il gavitello della scuola a 
   - Di fianco verso poppa non vale: il gavitello si prende a prua, così la barca resta prua al vento.
 - **Ormeggiati:** le scotte vanno libere e la cima di 3 m dalla bitta di prua tiene la barca, che si mette prua al vento (dopo un minuto con 10 nodi è a 10° dal vento). Il tempo della presa resta negli strumenti.
 - **Prove:** un pilota automatico che fa quello che dice l'istruttore (orza quando lo dice, libera le scotte quando lo dice) prende il gavitello partendo dai due lati con 6 e 10 nodi, e con 15 e 20 nodi con una mano di terzaroli. A parte è stato provato che basta orzare entro 2 m dal punto indicato.
+
+## Pontile (attracco e partenza)
+Attracco e partenza a vela, senza motore, al pontile delle due basi (`js/pier.js`, il tratto è `landing` in `sites.js`).
+- **Comandi:** il punto (.) sul computer, PONTILE in basso a destra sul telefono, «attracco al pontile» a voce; di nuovo per annullare. Ormeggiati, lo stesso tasto (MOLLA LE CIME sul telefono, «molla le cime» a voce) fa ripartire.
+- **La regola:** si arriva sempre dal lato sottovento, col vento in prua, così la barca si ferma da sola. Il resto lo decide come il vento prende il pontile:
+  - **Castro, di prua:** l'Ora e il Sover prendono il pontile di traverso. Si arriva con la prua sulle due bitte della piattaforma in testa, dal lato nord con l'Ora e dal lato sud col Sover;
+  - **Dongo, di fianco:** la Breva e il Tivano corrono quasi lungo il braccio esterno del porticciolo (9° di differenza). Si accosta dalla parte del lago, paralleli al pontile.
+- **L'arrivo**, guidato dall'istruttore: si passa sottovento al pontile, si orza quando il posto è dritto davanti al vento, si lasciano andare le scotte quando lo dice.
+
+  | Vento | Orzare a (dal posto d'ormeggio) |
+  |---|---|
+  | 6 nodi | 27 m |
+  | 10 nodi | 20 m |
+  | 15 nodi (con una mano) | 9 m |
+  | 20 nodi (con una mano) | 6 m |
+
+- **La cima** si passa entro 2 m dal pontile e sotto 1,3 nodi. L'equipaggio mette i parabordi, poi le due cime tengono la barca. Finché si è ormeggiati gli altri esercizi e le chiamate aspettano.
+- **La partenza:** di prua l'equipaggio spinge la barca indietro, e andando indietro il timone lavora al contrario; di fianco spinge fuori la prua. La prua deve cadere verso il largo: l'istruttore dice da che parte. È riuscita a 30 m dal pontile, sopra i 2 nodi e a più di 50° dal vento.
+- **Il pontile è solido:** conta tutto lo scafo, non solo il centro. Piano ci si appoggia sui parabordi, sopra 1,2 nodi contro il pontile è un urto. A Castro è solida anche la piattaforma in testa.
+- Le barche all'ormeggio che stavano sulle rotte di arrivo e partenza sono state tolte (3 a Castro, 4 a Dongo), e a Dongo anche quella legata al braccio esterno.
+- **Prove:** un pilota che fa quello che dice l'istruttore attracca e riparte con tre stelle sui due laghi, coi due venti, con 6, 10, 15 e 20 nodi (16 prove, da 39 a 82 s). Reagendo con mezzo secondo di ritardo attracca ancora sempre; con un secondo, a Castro sempre e a Dongo in 5 casi su 8.
 
 ## Voci a bordo e chiamata delle manovre
 Equipaggio e istruttore parlano con la voce italiana del telefono o del computer (sintesi vocale del sistema, nessuna registrazione).
