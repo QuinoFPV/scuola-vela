@@ -7,6 +7,7 @@ import { buildBase } from './base.js';
 import { buildHorizon } from './horizon.js';
 import { buildShrine } from './shrine.js';
 import { pierPlan } from './pier.js';
+import { buildStation, floatStation } from './toline.js';
 import { paintGround } from './land.js';
 import { waterMaterial, waterGeometry } from './water.js';
 import { buildForest } from './trees.js';
@@ -73,6 +74,8 @@ export class World {
     this.gavLine.visible = false;
     this.scene.add(this.gav, this.gavLine);
     this.buildPier();
+    this.station = buildStation(this.lake);
+    if (this.station.length) this.scene.add(...this.station);
     this.rib = this.buildRib();
     this.ribWake = new Wake(this.waterMat, { half: 0.7, bow: 0 });
     this.scene.add(this.rib, this.ribWake.mesh);
@@ -193,6 +196,9 @@ export class World {
             float green = smoothstep(0.0, 0.03, photo.g - photo.r);
             photo *= mix(1.0, 0.62 + 0.42 * g2.x + 0.34 * g3.y, 0.35 + 0.65 * green);
             vec3 under = mix(vec3(0.055, 0.085, 0.030), vec3(0.115, 0.150, 0.055), g2.x) * (0.65 + 0.6 * g3.y);
+            // riva piatta che nella foto e' blu (acqua o ombra del monte): prato e sassi, se no gli alberi sembrano a mollo
+            float wet = smoothstep(-0.004, 0.006, diffuseColor.b - diffuseColor.g) * smoothstep(0.05, 0.3, vW.y) * smoothstep(9.0, 4.0, vW.y);
+            photo = mix(photo, mix(under * 1.7, vec3(0.27, 0.25, 0.21), smoothstep(0.5, 0.75, g3.x) * 0.7), wet);
             // calcare grigio: strati quasi orizzontali, macchie ruggine e colature scure
             float strata = texture2D(noiseMap, vec2((vW.y + 9.0 * g1.x + 0.06 * vW.x) / 46.0, 0.31 + (vW.x + vW.z) / 900.0)).x;
             vec3 rock = mix(vec3(0.17, 0.16, 0.14), vec3(0.36, 0.345, 0.30), 0.30 * g2.y + 0.40 * g3.y + 0.40 * strata);
@@ -417,6 +423,7 @@ export class World {
     }
     this.boat.update(s, waves, s.time, dt);
     this.updatePier(sim, s);
+    floatStation(this.station, sim, dt);
     this.gavLine.visible = moored;
     if (moored) this.boat.setLine(this.gavLine, this.boat.bowEye(), this.gavTop);
     const x = s.pos.x, z = -s.pos.y;

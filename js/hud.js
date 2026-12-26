@@ -133,7 +133,7 @@ export class HUD {
     else if (this.heard && time - this.heard.at < 3 && !sim.paused) st.textContent = `🎤 «${this.heard.text.slice(-48)}»`;
     else if (sim.paused) st.textContent = this.touch ? 'PAUSA  ·  trascina col dito per girare intorno alla barca' : 'PAUSA  ·  trascina col tasto destro per girare intorno alla barca  ·  P per ripartire';
     else st.textContent = '';
-    if (!this.touch) $('footer').textContent = `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 pronti a strambare   ·   ' : sim.autoTrim ? '8 randa al centro per strambare   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   . pontile   ·   H comandi   ·   ESC menu`;
+    if (!this.touch) $('footer').textContent = `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   . pontile   ·   H comandi   ·   ESC menu`;
   }
 
   /** Freccione giallo verso la prossima boa (con gli aiuti). Da lontano sta sopra la boa e la indica; se la boa e'
@@ -260,11 +260,11 @@ export class HUD {
     cappa.classList.toggle('on', !!s.cappa);
     cappa.style.display = s.cappa || (twa < 130 && !s.spi && !s.backMain) ? '' : 'none';
     HUD.put('tPause', sim.paused ? 'RIPARTI' : 'PAUSA').classList.toggle('on', sim.paused);
-    // la chiamata della manovra: un pulsante per la virata e uno per la strambata, sempre tutti e due. Con la modalita'
-    // vocale spenta resta solo quello della strambata, che fa cazzare la randa al centro (con le vele automatiche)
+    // la chiamata della manovra: un pulsante per la virata e uno per l'abbattuta, sempre tutti e due. Con la modalita'
+    // vocale spenta resta solo quello dell'abbattuta, che fa cazzare la randa al centro (con le vele automatiche)
     const quiet = !sim.talking;
     for (const [id, kind, ask, go] of [['tCall', 'tack', 'PRONTI A VIRARE?', 'PRONTI! ORA VIRA'],
-      ['tCallG', 'gybe', quiet ? 'RANDA AL CENTRO' : 'PRONTI A STRAMBARE?', quiet ? 'ORA STRAMBA' : 'PRONTI! ORA STRAMBA']]) {
+      ['tCallG', 'gybe', quiet ? 'RANDA AL CENTRO' : 'PRONTI AD ABBATTERE?', quiet ? 'ORA ABBATTI' : 'PRONTI! ORA ABBATTI']]) {
       const mine = sim.call?.kind === kind;
       const b = HUD.put(id, !mine ? ask : sim.call.ready ? go : `«${ask}»`);
       b.classList.toggle('on', mine);
@@ -349,6 +349,8 @@ export class HUD {
     }
     const [bx, by] = P({ x: 0, y: 0 });
     g.fillStyle = '#ff6650'; g.fillRect(bx - 3.5, by - 3.5, 7, 7);
+    // le boe dell'Universita': un puntino giallo cerchiato di rosso, da evitare
+    if (this.lake.station) { const [x, y] = P(this.lake.station[0]); g.fillStyle = '#ffd400'; g.strokeStyle = '#e0281e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); g.stroke(); }
     sim.marks.forEach((m, i) => {
       const [x, y] = P(m);
       // freccia antioraria: la boa si lascia a sinistra

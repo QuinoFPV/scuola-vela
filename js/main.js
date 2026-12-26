@@ -253,7 +253,7 @@ async function main() {
       case 'Digit0': case 'Numpad0': sim.mooring(); break;          // gavitello: rientro e ormeggio, di nuovo per annullare o mollarlo
       case 'Period': case 'NumpadDecimal': sim.docking(); break;    // pontile: attracco, di nuovo per annullare o mollare le cime
       case 'Digit9': case 'Numpad9': voice.unlock(); sim.announce('tack'); break;   // "pronti a virare?"
-      case 'Digit8': case 'Numpad8': voice.unlock(); sim.announce('gybe'); break;   // "pronti a strambare?"
+      case 'Digit8': case 'Numpad8': voice.unlock(); sim.announce('gybe'); break;   // "pronti ad abbattere?"
       case 'ArrowDown': case 'ArrowUp': centering = true; break;
       case 'KeyJ': sim.toggleBackMain(-1); break;      // ... a sinistra
       case 'KeyL': sim.toggleBackMain(1); break;       // ... a dritta

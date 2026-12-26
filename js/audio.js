@@ -74,7 +74,7 @@ export class Audio {
     }
   }
 
-  /** Colpo sordo del boma (strambata) o fruscio della virata. */
+  /** Colpo sordo del boma (abbattuta) o fruscio della virata. */
   boom(violent) {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx, t = ctx.currentTime;

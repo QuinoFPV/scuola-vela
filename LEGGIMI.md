@@ -22,6 +22,11 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
 - **Sorpresa sul Lago di Como** (`js/shrine.js`, pianta in `sites.js`): la «Madonnina delle strambe di Piona», il tempietto col crocifisso sugli scogli della riva ovest di Piona (46.11886 N, 9.31270 E), circa 2,4 km a sud-est della base di Dongo.
   - Il gioco non lo annuncia. La prima volta che si passa a meno di 90 m compaiono un saluto e tre rintocchi di campana (`checkShrine` in sim.js, `bell` in audio.js); ricominciando con N si può ritrovare.
   - Gli scogli sono solidi. Lì davanti il fondo è abbassato (`sinkShelf` in lake.js), perché il modello del terreno aveva un gradino a pelo d'acqua.
+- **Sorpresa sul Lago d'Iseo** (`js/toline.js`, posizione in `sites.js`): la madonnina del Toline, sulla riva bresciana allo spot dei windsurf (45.78399 N, 10.07250 E), circa 1,6 km a sud-est della base di Castro. Entro 90 m c'è il saluto con la campana, una volta sola. La posizione è vera; la forma (statua bianca col manto azzurro in una nicchia di pietra) è immaginata, perché in rete non si trovano foto.
+- **Boe dell'Università di Brescia** (`js/toline.js`, regole in `sim.js`, `checkStation`): la stazione galleggiante davanti alla Corna Trentapassi, 290 m al largo della madonnina, nella posizione pubblicata dall'Università (45° 47' 3,5" N, 10° 4' 7,5" E). Sono tre: la gialla con palo, pannello e anemometro (che gira col vento) e due galleggianti bianchi d'ormeggio. La posizione dei due galleggianti rispetto alla gialla è indicativa.
+  - Non si prendono e non si sfiorano. A 90 m c'è l'avviso; sotto i 6 m dallo scafo sono «sfiorate», e se si toccano la barca ci si ferma contro. Tutti e due sono errori anche nel voto delle lezioni. Per un nuovo avviso bisogna prima allontanarsi oltre 115 m.
+  - Sulla mappa sono un puntino giallo cerchiato di rosso.
+- **Rive piatte:** dove la foto satellitare è blu (acqua o ombra del monte) ma il terreno è fuori dall'acqua, si vedono prato e sassi, su tutti e due i laghi.
 - **Freccia giù** (o su): la barra torna esattamente al centro, a 0°, anche premendo il tasto una volta sola. Le frecce destra e sinistra, il mouse o il dito la riprendono subito.
 - **Il gioco parte sempre con le vele regolate in automatico**; col tasto T si passa al manuale.
 - **Timoniere con la prolunga:** siede sopravento a poppa, girato in avanti verso il centro, e tiene con la mano sottovento la prolunga della barra (1,2 m, snodata in punta alla barra); l'altra mano sta sul ginocchio.
@@ -35,9 +40,9 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
 - **Terzo uomo alle scotte del fiocco** (giubbotto azzurro, berretto arancione): siede sopravento a prua del pozzetto, le mani sulle ginocchia. La scotta del fiocco va dal carrello sul passavanti al winch sottovento.
   - Quando il fiocco passa dall'altra parte va al winch da quella parte, che è il lato dove era seduto (il vecchio sopravento è il nuovo sottovento).
   - In virata recupera la scotta a mano, a bracciate, per un secondo e mezzo, poi la cazza con la manovella: una mano gira la manovella sul winch, l'altra tiene la coda che esce dal self-tailing.
-  - In strambata, col fiocco scarico, la recupera solo a mano, per circa tre secondi.
+  - In abbattuta, col fiocco scarico, la recupera solo a mano, per circa tre secondi.
   - Poi attraversa il pozzetto e torna sopravento.
-- **Equipaggio sopravento:** i tre stanno sempre sul passavanti dalla parte opposta al boma, anche in poppa quando la barca non sbanda. In virata e in strambata timoniere e randista passano dall'altra parte in mezzo secondo, mentre il terzo uomo è al winch.
+- **Equipaggio sopravento:** i tre stanno sempre sul passavanti dalla parte opposta al boma, anche in poppa quando la barca non sbanda. In virata e in abbattuta timoniere e randista passano dall'altra parte in mezzo secondo, mentre il terzo uomo è al winch.
 - **Riduzione della tela** (Z riduce, X aumenta): 1 mano, 2 mani, 2 mani + tormentina.
   - Con i terzaroli la randa diventa più piccola e più bassa; durante la manovra sbatte per 6 secondi.
   - La tormentina arancione sostituisce il fiocco; il cambio dura 10 secondi, durante i quali sbatte il fiocco.
@@ -82,10 +87,10 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - a 70 m l'istruttore ricorda di lasciarla a sinistra;
   - la boa vale solo se ci si gira intorno in senso antiorario, entro 45 m; girata al contrario non vale e compare l'avviso.
 - **False mure** (in poppa con la randa dalla parte da cui arriva il vento):
-  - compare la scritta rossa FALSE MURE, fissa e piccola (prima lampeggiava ed era grande: dava fastidio), con sotto il rischio di strambata involontaria;
-  - negli strumenti, al posto delle mure, c'è "FALSE MURE" in rosso, e l'istruttore dice di orzare un poco o strambare;
+  - compare la scritta rossa FALSE MURE, fissa e piccola (prima lampeggiava ed era grande: dava fastidio), con sotto il rischio di abbattuta involontaria;
+  - negli strumenti, al posto delle mure, c'è "FALSE MURE" in rosso, e l'istruttore dice di orzare un poco o abbattere;
   - la scritta si accende da 2° oltre la poppa piena e si spegne sotto mezzo grado, così in poppa piena non lampeggia a caso;
-  - poggiando ancora il boma passa da solo dall'altra parte: è la strambata involontaria.
+  - poggiando ancora il boma passa da solo dall'altra parte: è l'abbattuta involontaria.
 - **Triangolo dei venti** (tasto F o menu): frecce sull'acqua intorno alla barca, con gli stessi colori della rosa del vento:
   - azzurra il vento reale, gialla il vento apparente, verde la velocità della barca;
   - la linea verde tratteggiata tra le code dei due venti è il vento creato dal moto della barca;
@@ -192,31 +197,31 @@ Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. 
 - **Prove:** partenza, boe, gavitello, corridoio libero e nomi dei venti; le lezioni del gavitello, del giro delle boe e dell'uomo a mare fatte dal pilota con tre stelle, con la Breva e col Tivano.
 
 ## Lezioni guidate
-Un percorso a tappe come a scuola, in nove lezioni: le andature, la virata, la strambata, prua al vento e ripartenza, le vele a mano, uomo a mare, il gavitello, il giro delle boe, il pontile.
+Un percorso a tappe come a scuola, in nove lezioni: le andature, la virata, l'abbattuta, prua al vento e ripartenza, le vele a mano, uomo a mare, il gavitello, il giro delle boe, il pontile.
 - **Come si apre:** dal menu, LEZIONI GUIDATE (L sul computer); si sceglie la lezione toccandola (o col numero, da 1 a 9). Le schede sono su due colonne, così le nove lezioni stanno anche sul telefono. Ogni lezione mostra il voto migliore e il tempo.
 - **Durante la lezione:**
   - il riquadro dell'istruttore in basso a sinistra mostra la lezione, la tappa ("TAPPA 3 DI 12") e cosa fare. Quando la tappa va tenuta per qualche secondo, una barretta verde si riempie: se si esce dall'andatura torna a zero;
   - l'istruttore legge ogni tappa a voce, con la modalità vocale accesa; finita una tappa compare "BENE · ... FATTO";
   - N (o D) ricomincia la lezione, ESC la lascia.
 - **Condizioni della lezione:** 10 nodi di vento costante (niente raffiche), aiuti dell'istruttore accesi, vele automatiche, barca in acqua libera 80 m sottovento al centro del lago (il gavitello, il giro delle boe e il pontile partono da posti propri, vedi sotto). Uscendo dalla lezione vento, raffiche e aiuti tornano come erano.
-  - Le chiamate delle manovre (PRONTI A VIRARE? / A STRAMBARE?) ci sono anche con la modalità vocale spenta: fanno parte della lezione.
+  - Le chiamate delle manovre (PRONTI A VIRARE? / AD ABBATTERE?) ci sono anche con la modalità vocale spenta: fanno parte della lezione.
 - **Le lezioni:**
   1. **Le andature** (6 tappe): traverso, bolina stretta, bolina larga, lasco, gran lasco, poppa. Ogni andatura si tiene 8 secondi; vale il nome scritto negli strumenti. La bolina stretta vale solo sopra 2,5 nodi.
   2. **La virata** (12 tappe): tre volte bolina stretta, «pronti a virare?» e attesa del «pronti!», virata, bolina stretta sulle nuove mure sopra i 3 nodi.
-  3. **La strambata** (8 tappe): due volte gran lasco, «pronti a strambare?», strambata, gran lasco sulle nuove mure.
+  3. **L'abbattuta** (8 tappe): due volte gran lasco, «pronti ad abbattere?», abbattuta, gran lasco sulle nuove mure.
   4. **Prua al vento e ripartenza** (8 tappe): bolina stretta; prua al vento fino a fermarsi (sotto 0,6 nodi, entro 30° dal vento); barra tutta da una parte finché la prua è caduta oltre 55° (l'equipaggio molla le scotte e tiene il fiocco a collo); bolina stretta sopra i 3 nodi; di nuovo prua al vento; randa scontrata (K) e indietro per 3 s a più di 0,6 nodi; boma mollato (K) con la prua caduta oltre 50°; bolina stretta. Qui fermarsi prua al vento non è un errore. Tre stelle sotto 2:30.
   5. **Le vele a mano** (6 tappe): vele manuali (T, sul telefono VELE AUTO); al traverso la randa regolata per 4 s, poi anche il fiocco coi filetti; bolina stretta e lasco con tutte e due regolate per 5 s; di nuovo vele automatiche. Vale lo stesso margine dei consigli dell'istruttore: la randa entro 0,09 della corsa della scotta dalla regolazione giusta, il fiocco entro 0,1. Tre stelle sotto 3:00.
   6. **Uomo a mare** (5 tappe): traverso per 5 s; poi l'istruttore butta il salvagente da solo (l'equipaggio grida «uomo a mare!») e si resta al traverso finché ci si è allontanati quanto dice l'istruttore (70 m con 10 nodi); virata chiamata; gran lasco finché il salvagente è sopravento di almeno 10 m e a 45-75° dal vento; bolina larga e recupero. Se lo si prende prima, le tappe che mancano valgono fatte. Annullato l'esercizio (INVIO), l'istruttore ributta il salvagente e si ricomincia dalla seconda tappa. Errore in più: salvagente investito. Tre stelle sotto 4:00.
   7. **Il gavitello** (2 tappe): la barca parte di bolina stretta 114 m sottovento al gavitello della scuola (con 10 nodi: 90 m sotto il punto in cui orzare) e 50 m di lato, dalla parte dove c'è acqua libera, così va bene sia con l'Ora sia col Sover. Prima tappa: risalire finché il gavitello è dritto sopravento (entro 6 m di lato) e a meno di 30 m; seconda: prenderlo. Fermarsi prua al vento non conta come errore; urtare il gavitello sì. Annullato (0), si ricomincia. Tre stelle sotto 2:30.
-  8. **Il giro delle boe** (4 tappe): la barca parte di bolina mure a dritta 80 m sotto la boa di bolina e 100 m alla sua destra, sulle mure giuste per lasciarla a sinistra. Boa di bolina, boa di traverso (girandola si stramba: va chiamata), boa di poppa, poi bolina stretta sopra i 3 nodi per 3 s. Le boe sono quelle del giro di sempre e valgono le stesse regole (senso antiorario, boa toccata = errore). Tre stelle sotto 8:00.
+  8. **Il giro delle boe** (4 tappe): la barca parte di bolina mure a dritta 80 m sotto la boa di bolina e 100 m alla sua destra, sulle mure giuste per lasciarla a sinistra. Boa di bolina, boa di traverso (girandola si abbatte: va chiamata), boa di poppa, poi bolina stretta sopra i 3 nodi per 3 s. Le boe sono quelle del giro di sempre e valgono le stesse regole (senso antiorario, boa toccata = errore). Tre stelle sotto 8:00.
   9. **Il pontile: attracco e partenza** (4 tappe): la barca parte 60 m al largo del punto in cui orzare. Avvicinarsi finché il posto è dritto davanti al vento, attraccare, mollare le cime, ripartire e allontanarsi di 30 m. Fermarsi prua al vento non conta come errore; urtare il pontile sì. Annullato, si ricomincia. Tre stelle sotto 3:00.
-- **Il voto:** tre stelle senza errori e sotto il tempo della lezione, due stelle con uno o due errori (o oltre il tempo), una stella con più errori. Errori: manovre senza avvisare, prima del «pronti!» o diverse da quella chiamata, strambate involontarie, fermi prua al vento, secche, boe o barche urtate, salvagente investito, gavitello urtato, pontile urtato. Il voto migliore resta salvato nel browser.
+- **Il voto:** tre stelle senza errori e sotto il tempo della lezione, due stelle con uno o due errori (o oltre il tempo), una stella con più errori. Errori: manovre senza avvisare, prima del «pronti!» o diverse da quella chiamata, abbattute involontarie, fermi prua al vento, secche, boe o barche urtate, salvagente investito, gavitello urtato, pontile urtato. Il voto migliore resta salvato nel browser.
 - **La pagina del voto:** stelle, tempo, gli errori uno per uno; RIPROVA (R), PROSSIMA LEZIONE (INVIO), TUTTE LE LEZIONI (L).
-- **Strambata, cambiata anche fuori dalle lezioni:**
-  - con le vele automatiche chi sta alla randa la cazza subito alla chiamata e risponde «pronti!» quando è al centro (prima rispondeva dopo 1,2 s anche con la randa ancora fuori, e chi strambava subito prendeva il boma di colpo);
-  - dopo la strambata tiene la randa al centro ancora 2,5 s, così se la barca gira ancora e ripassa il vento il boma non torna di colpo.
-- **Contatori:** la simulazione conta virate, strambate ed errori dall'uscita (`sim.stats`); servono al voto e serviranno alla pagella.
-- **Prove:** un pilota che fa quello che dice ogni tappa finisce tutte le lezioni con tre stelle: andature in 59 s, virata in 46 s, strambata in 28 s, prua al vento in 84 s, vele a mano in 24 s, uomo a mare in 92 s, gavitello in 60 s, giro delle boe in 299 s, pontile in 54-60 s (gavitello e boe provati sia con l'Ora sia col Sover). Chi vira senza chiamare non prende tre stelle. Il tempo delle tre stelle è almeno una volta e mezza quello del pilota.
+- **Abbattuta, cambiata anche fuori dalle lezioni:**
+  - con le vele automatiche chi sta alla randa la cazza subito alla chiamata e risponde «pronti!» quando è al centro (prima rispondeva dopo 1,2 s anche con la randa ancora fuori, e chi abbatteva subito prendeva il boma di colpo);
+  - dopo l'abbattuta tiene la randa al centro ancora 2,5 s, così se la barca gira ancora e ripassa il vento il boma non torna di colpo.
+- **Contatori:** la simulazione conta virate, abbattute ed errori dall'uscita (`sim.stats`); servono al voto e serviranno alla pagella.
+- **Prove:** un pilota che fa quello che dice ogni tappa finisce tutte le lezioni con tre stelle: andature in 59 s, virata in 46 s, abbattuta in 28 s, prua al vento in 84 s, vele a mano in 24 s, uomo a mare in 92 s, gavitello in 60 s, giro delle boe in 299 s, pontile in 54-60 s (gavitello e boe provati sia con l'Ora sia col Sover). Chi vira senza chiamare non prende tre stelle. Il tempo delle tre stelle è almeno una volta e mezza quello del pilota.
 - **Sul telefono** i tasti tra parentesi spariscono dai testi: (T) diventa (VELE AUTO), (A), (W), (S) e (Q) spariscono perché ci sono i pulsanti CAZZA e LASCA.
 - Le lezioni nuove si aggiungono in `LESSONS` di `js/lessons.js`.
 
@@ -303,34 +308,34 @@ Il timbro cambia da un dispositivo all'altro; dove c'è una voce italiana sola (
 Le voci robotiche del Mac (Eddy, Reed, Grandma...) si usano solo se non ce n'è un'altra.
 - **Modalità vocale, accesa o spenta tutta insieme:** il pulsante VOCE SÌ / VOCE NO sul telefono, l'icona col fumetto negli strumenti o il tasto 7 sul computer, o nel menu la riga MODALITÀ VOCALE.
   - Spenta: niente voci, il microfono si spegne e sparisce, nessuna chiamata e nessuna protesta se non si avvisa. Il pulsante PRONTI A VIRARE? sparisce e il tasto 9 non fa niente. Il fumetto barrato prende il posto del microfono.
-  - **Strambata con la voce spenta:** l'8 resta, senza parole. Con le vele automatiche chi sta alla randa la cazza al centro (messaggio RANDA AL CENTRO PER STRAMBARE, poi RANDA AL CENTRO: ORA STRAMBA quando è al centro), e dopo la strambata la tiene al centro ancora 2,5 s, come con la chiamata. Sul telefono il pulsante si chiama RANDA AL CENTRO e diventa arancione, ORA STRAMBA, quando la randa è al centro; con le vele manuali sparisce (la randa la cazza l'allievo), e l'8 ricorda solo di cazzarla (Q). Senza l'8 il boma passa di colpo: è una strambata involontaria.
-    - Prima con la voce spenta l'8 non faceva niente e, con le vele automatiche, ogni strambata usciva involontaria: l'unico modo era passare alle vele manuali.
-  - Una strambata è involontaria quando il boma passa con la randa lascata più di metà (scotta oltre 0,45): conta la randa, non se la strambata era stata chiamata.
+  - **Abbattuta con la voce spenta:** l'8 resta, senza parole. Con le vele automatiche chi sta alla randa la cazza al centro (messaggio RANDA AL CENTRO PER ABBATTERE, poi RANDA AL CENTRO: ORA ABBATTI quando è al centro), e dopo l'abbattuta la tiene al centro ancora 2,5 s, come con la chiamata. Sul telefono il pulsante si chiama RANDA AL CENTRO e diventa arancione, ORA ABBATTI, quando la randa è al centro; con le vele manuali sparisce (la randa la cazza l'allievo), e l'8 ricorda solo di cazzarla (Q). Senza l'8 il boma passa di colpo: è un'abbattuta involontaria.
+    - Prima con la voce spenta l'8 non faceva niente e, con le vele automatiche, ogni abbattuta usciva involontaria: l'unico modo era passare alle vele manuali.
+  - Un'abbattuta è involontaria quando il boma passa con la randa lascata più di metà (scotta oltre 0,45): conta la randa, non se l'abbattuta era stata chiamata.
   - Riaccesa torna com'era: col microfono acceso se lo era, e con la scelta del menu. Nel menu: SÌ, SÌ MA SENZA L'ISTRUTTORE A VOCE (parla solo l'equipaggio), NO. La scelta resta per le volte dopo.
-- **Chiamata della manovra:** sul computer 9 per «pronti a virare?» e 8 per «pronti a strambare?». Sul telefono ci sono due pulsanti, PRONTI A STRAMBARE? e PRONTI A VIRARE?, sempre tutti e due: si può strambare anche partendo dal traverso. Stanno sopra i pulsanti in basso a destra; con le vele manuali vanno in basso, accanto a CAZZA e LASCA.
-  - Prima c'era un pulsante solo, che diventava "strambare" solo oltre i 90° dal vento: di bolina o al traverso la strambata non si vedeva.
-  - Dopo 1,2 s l'equipaggio risponde «pronti!»: in virata chi sta al fiocco, in strambata chi sta alla randa. Sul telefono il pulsante diventa arancione: PRONTI! ORA VIRA.
-  - Quando la prua comincia a girare (più di 5° al secondo nel verso giusto) il timoniere dice «viro!» o «strambo!».
-  - Strambata chiamata con le vele automatiche: al «pronti!» chi sta alla randa la cazza al centro e il boma passa piano. Senza chiamata la randa resta lascata e il boma passa di colpo, come prima.
+- **Chiamata della manovra:** sul computer 9 per «pronti a virare?» e 8 per «pronti ad abbattere?». Sul telefono ci sono due pulsanti, PRONTI AD ABBATTERE? e PRONTI A VIRARE?, sempre tutti e due: si può abbattere anche partendo dal traverso. Stanno sopra i pulsanti in basso a destra; con le vele manuali vanno in basso, accanto a CAZZA e LASCA.
+  - Prima c'era un pulsante solo, che diventava "abbattere" solo oltre i 90° dal vento: di bolina o al traverso l'abbattuta non si vedeva.
+  - Dopo 1,2 s l'equipaggio risponde «pronti!»: in virata chi sta al fiocco, in abbattuta chi sta alla randa. Sul telefono il pulsante diventa arancione: PRONTI! ORA VIRA.
+  - Quando la prua comincia a girare (più di 5° al secondo nel verso giusto) il timoniere dice «viro!» o «abbatto!».
+  - Abbattuta chiamata con le vele automatiche: al «pronti!» chi sta alla randa la cazza al centro e il boma passa piano. Senza chiamata la randa resta lascata e il boma passa di colpo, come prima.
   - Con le vele manuali la randa al centro va cazzata a mano: lo ricorda il messaggio.
-  - Mentre la randa si cazza l'istruttore non dice più "randa troppo cazzata". Dice "randa al centro: ora poggia e stramba" (o di cazzarla, con le vele manuali).
+  - Mentre la randa si cazza l'istruttore non dice più "randa troppo cazzata". Dice "randa al centro: ora poggia e abbatti" (o di cazzarla, con le vele manuali).
   - La chiamata vale 20 s, poi scade.
 - **Comandi a voce, col microfono:** l'icona del microfono accanto all'altoparlante lo accende. Verde vuol dire che ascolta; giallo che si sta accendendo o aspetta un tocco; barrato che è spento. La scelta resta per le volte dopo. L'elenco è anche nell'aiuto (H).
-  - **Chiamate:** «pronti a virare?», «pronti a strambare?»; dopo il «pronti!» dell'equipaggio «viro!», «strambo!». Vale quello che si dice, anche in un'andatura diversa. Detto prima del «pronti!», l'istruttore dice di aspettare. La voce del timoniere tace, perché il timoniere è chi parla; se non si dice «viro!», basta girare la prua.
+  - **Chiamate:** «pronti a virare?», «pronti ad abbattere?»; dopo il «pronti!» dell'equipaggio «viro!», «abbatto!». Vale quello che si dice, anche in un'andatura diversa. Detto prima del «pronti!», l'istruttore dice di aspettare. La voce del timoniere tace, perché il timoniere è chi parla; se non si dice «viro!», basta girare la prua.
   - **Scotte:** «cazza la randa», «lasca il fiocco», «lasca un po' la randa» (metà), «cazza tutto» / «a ferro» (fino in fondo), «molla la randa» (lasca molto); senza dire la vela valgono per tutte e due. Chi dà ordini sulle scotte le vuole regolare lui: dalle vele automatiche si passa alle manuali. La scotta va dove detto alla velocità delle mani (1,4 s per un terzo di corsa), e i tasti o i pulsanti la riprendono subito. «Vele manuali», «vele automatiche».
   - **Manovre:** «vele in bando», «riprendi le scotte» · «issa lo spi», «ammaina lo spi» · «farfalla», «togli la farfalla» · «scontra la randa», «molla il boma» · «fiocco in cappa», «libera il fiocco» · «prendi una mano di terzaroli» (o «riduci la tela»), «sciogli i terzaroli» (o «più tela»).
   - **Esercizi:** «uomo a mare!» (l'equipaggio non lo ripete) · «prendi il gavitello», «molla il gavitello».
   - **Non sono interruttori come i tasti:** «vele in bando» mette in bando e non toglie, «uomo a mare» comincia l'esercizio e non lo annulla. Così un ordine ripetuto, o sentito due volte, non fa il contrario.
-  - **Parole capite male:** si capiscono anche «pronti a girare», «pronti ad virare», «vira», «virò», «stramba», «strambò», «lascia la randa» e «caccia la randa». "Strambare" è una parola rara e il riconoscimento la scrive in tanti modi: «stambare», «strabare», «sdrambare», «astrambare», «alla strambata» valgono tutti. Una frase che il browser corregge mentre si parla conta una volta sola.
+  - **Parole capite male:** si capiscono anche «pronti a girare», «pronti ad virare», «vira», «virò», «stramba», «strambò», «lascia la randa» e «caccia la randa». "Strambare" è una parola rara e il riconoscimento la scrive in tanti modi: «stambare», «strabare», «sdrambare», «astrambare», «alla strambata» valgono tutti. Una frase che il browser corregge mentre si parla conta una volta sola. Dal 26 dicembre il gioco dice «abbattere», più usato e corretto di «strambare»: a voce valgono tutti e due («pronti ad abbattere», «abbatto», «abbatti», anche scritti «battere»).
   - **Eco:** il microfono sente anche le voci del gioco, e l'istruttore dice frasi come «vele in bando» o «prendi una mano di terzaroli». Un comando non vale se il gioco l'ha appena detto (mentre parlava o meno di 0,8 s dopo), oppure se insieme si sentono altre parole della stessa frase. Chi ripete l'ordine dopo l'istruttore, con parole sue, viene ascoltato.
   - Sopra la barca compare per 3 secondi quello che il browser ha capito (🎤 «...»), così si vede se ha sentito male.
   - **Il riconoscimento lo fa il browser:** Safari con Apple, Chrome con Google, quindi serve la rete. Firefox non lo sa fare e il microfono resta grigio. La prima volta il browser chiede il permesso; se lo si nega, il microfono resta grigio e un messaggio dice di permetterlo nelle impostazioni.
   - **Safari** accende il microfono solo da un tocco. Se lo spegne da solo (silenzio, ritorno sulla pagina) e rifiuta di riaccenderlo, il gioco aspetta il prossimo tocco o tasto, senza scambiarlo per un permesso negato. Dopo un silenzio il microfono si riaccende da solo, più piano se continua a fermarsi subito.
-- **Se non si avvisa**, l'equipaggio protesta: «ehi, avvisa quando viri!», «attenti al boma!» se il boma passa di colpo, «aspetta, non eravamo pronti!» se si vira prima della risposta. Se si chiama una manovra e si fa l'altra: «ma non si virava?» o «ma non si strambava?». Con gli aiuti c'è anche il messaggio dell'istruttore.
+- **Se non si avvisa**, l'equipaggio protesta: «ehi, avvisa quando viri!», «attenti al boma!» se il boma passa di colpo, «aspetta, non eravamo pronti!» se si vira prima della risposta. Se si chiama una manovra e si fa l'altra: «ma non si virava?» o «ma non si abbatteva?». Con gli aiuti c'è anche il messaggio dell'istruttore.
   - Non contano le vele che passano da sole: quasi fermi (sotto 1 nodo), in bando, arrivando sul gavitello o quando la cappa finisce.
 - **L'equipaggio grida anche** «uomo a mare!» quando parte l'esercizio e «preso!» quando il salvagente o il gavitello sono a bordo.
 - **L'istruttore dice a voce:**
-  - gli avvisi importanti: urti, secca, straorzata, strambata involontaria, boe, salvagente e gavitello presi, manovre rifiutate. Non ripete invece i comandi dati dall'allievo (vele in bando, spi issato...);
+  - gli avvisi importanti: urti, secca, straorzata, abbattuta involontaria, boe, salvagente e gavitello presi, manovre rifiutate. Non ripete invece i comandi dati dall'allievo (vele in bando, spi issato...);
   - con gli aiuti, il primo consiglio quando cambia, solo se è un errore, un avviso o un'istruzione degli esercizi. Non lo ripete finché resta quello, né se torna entro 20 s, e tra una frase e l'altra lascia 4 s;
   - i comandi degli esercizi ("ora orza prua al vento", "ora lascia andare le scotte") li dice subito e interrompe qualunque altra frase;
   - tace mentre la barca gira, dalla chiamata della manovra fino a 4 s dopo la virata: in virata la prua passa apposta dall'angolo morto.
@@ -338,7 +343,7 @@ Le voci robotiche del Mac (Eddy, Reed, Grandma...) si usano solo se non ce n'è 
 - **Testi letti a voce:** in minuscolo e senza i tasti; i tempi diventano "1 minuto e 25 secondi" e le distanze "24 metri".
 - **Si spengono** anche con l'altoparlante (tasto M), insieme agli altri suoni. Col menu, in pausa e in moviola tacciono.
 - **Telefono:** Safari fa partire la voce solo dopo un tocco; la sblocca il tocco di "uscire in mare".
-- **Prove:** la sequenza della virata e della strambata chiamate, le proteste, la scadenza e i testi.
+- **Prove:** la sequenza della virata e dell'abbattuta chiamate, le proteste, la scadenza e i testi.
   - Col microfono: 45 frasi capite, una frase che cresce e si corregge (come fa Safari), l'eco dell'istruttore che non comanda, il rifiuto senza tocco, la chiamata detta a voce senza la voce del timoniere, il «viro!» prima del «pronti!», «molla la randa» che passa alle vele manuali.
   - Nel browser il percorso completo è stato provato con un riconoscitore finto, una decina di comandi di fila; quello vero non si può provare senza parlare.
   - Un pilota che obbedisce solo a ciò che sente, con mezzo secondo di reazione, prende il gavitello con 10 nodi (orza a 24 m) e con 20 nodi e una mano (orza a 11 m), negli stessi tempi del pilota che legge i consigli.
@@ -372,7 +377,7 @@ Le voci robotiche del Mac (Eddy, Reed, Grandma...) si usano solo se non ce n'è 
 - **Si chiude e sbatte:**
   - se si orza troppo (sotto circa 60° di vento apparente): l'istruttore dice di poggiare o ammainare;
   - con le vele in bando.
-- **Strambata:** il tangone passa dall'altra parte e per 4 secondi lo spi lavora male.
+- **Abbattuta:** il tangone passa dall'altra parte e per 4 secondi lo spi lavora male.
 - **Straorzata:**
   - con troppo vento al lasco la barca sbanda oltre i 40°, il timone non tiene e la barca va all'orza da sola;
   - con 20 nodi o più al lasco l'istruttore avvisa del rischio.
@@ -386,7 +391,7 @@ Le voci robotiche del Mac (Eddy, Reed, Grandma...) si usano solo se non ce n'è 
 ## Telefono e tablet
 Si riconoscono da soli (schermo touch) e si usano in orizzontale; in verticale compare l'invito a girare il dispositivo.
 - **Barra del timone** in basso a sinistra: si trascina il dito e la barra resta dove la si lascia; il centro la raddrizza. Con "barra reale" si spinge al contrario, come sulla barca.
-- **PRONTI A VIRARE?** (o A STRAMBARE?) sopra i pulsanti delle manovre in basso a destra: vedi "Voci a bordo".
+- **PRONTI A VIRARE?** (o AD ABBATTERE?) sopra i pulsanti delle manovre in basso a destra: vedi "Voci a bordo".
 - **CAZZA / LASCA** in basso a destra, per randa e fiocco, si tengono premuti. Compaiono solo con le vele manuali; la barretta arancione mostra quanto è cazzata la scotta e la tacca verde la regolazione giusta.
 - **Pulsanti in alto:**
   - ☰ apre il menu (vento, raffiche, Ora o Sover, timone, barca, aiuti, voci);
@@ -434,7 +439,7 @@ Non usa servizi esterni.
 ```
 node test/selftest.mjs
 ```
-Controlla polare, virata, prua al vento, strambata, bilanciamento, secche, giro delle boe, moviola, uomo a mare, gavitello, chiamata delle manovre e voci.
+Controlla polare, virata, prua al vento, abbattuta, bilanciamento, secche, giro delle boe, moviola, uomo a mare, gavitello, chiamata delle manovre e voci.
 
 ## Dati
 Quelli del Lago d'Iseo (`data/`) sono preparati da `Gaming/Mac/Scuola Vela/tools/export_web.py`, a partire da quelli della versione Mac. Quelli del Lago di Como (`data/dongo/`) da `tools/prepara_lago.py`, che fa tutto in un colpo solo per un luogo qualsiasi (elencato in `PLACES` dentro lo script):

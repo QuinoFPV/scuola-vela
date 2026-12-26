@@ -134,7 +134,8 @@ export class Lake {
     this.shore = shore;
     this.site = SITES[this.place.base];
     this.shrine = this.site.shrine ?? null;
-    if (this.shrine) this.sinkShelf(this.shrine);
+    this.station = this.site.station?.map(([x, y]) => ({ x, y })) ?? null;
+    if (this.shrine?.kind === 'chapel') this.sinkShelf(this.shrine);
     if (this.place.base === 'dongo') {
       // a Dongo il modello del terreno vede la riva 10 m sopra il lago; tutto il delta del centro e' invece piano e basso
       this.roadIn = () => 85;                                         // fin dove arriva il piano

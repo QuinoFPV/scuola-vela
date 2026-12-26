@@ -4,6 +4,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Rng } from './physics.js';
 import { canvasTex } from './land.js';
+import { buildMadonnina } from './toline.js';
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...o });
 const TOP = 5.5;                                                  // quota del basamento
@@ -18,10 +19,11 @@ const ROCKS = [
 
 const wave = (x, y, z) => Math.sin(x * 0.9 + 2.1 * Math.sin(z * 0.37 + y * 0.5)) * Math.sin(z * 0.8 + 1.7 * Math.sin(y * 0.9 - x * 0.31));
 
-function rocks() {
+/** pale: calcare grigio senza venature (Toline), invece della roccia a strati di Piona. */
+export function rocks(list = ROCKS, top = TOP, pale = false) {
   const pos = [], col = [], uv = [], idx = [], c = new THREE.Color(), q = new THREE.Color();
   const n = 72, m = 40, cut = new Rng(17);
-  ROCKS.forEach(([cx, cz, cy, rx, ry, rz], r) => {
+  list.forEach(([cx, cz, cy, rx, ry, rz], r) => {
     const base = pos.length / 3, amp = Math.min(rx, ry, rz) * 0.07;
     // tagli piani, inclinati come gli strati: danno facce e spigoli da roccia invece di una palla
     const planes = Array.from({ length: r < 2 ? 9 : 8 }, () => {
@@ -40,7 +42,7 @@ function rocks() {
       let px = x + ux * k, py = y + uy * k * 0.8, pz = z + uz * k;
       // sotto al tempietto il masso e' spianato
       const t = Math.min(1, Math.max(0, (Math.hypot(px, pz) - 1.7) / 1.6));
-      if (r < 2 && py > 3) py = (TOP - 0.02) * (1 - t) + py * t;
+      if (r < 2 && py > top * 0.55) py = (top - 0.02) * (1 - t) + py * t;
       pos.push(px, py, pz); uv.push((px * 0.8 + pz * 0.6) / 5, py / 5);
     }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
@@ -56,7 +58,7 @@ function rocks() {
   const N = g.attributes.normal;
   for (let i = 0; i < pos.length; i += 3) {
     const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]], up = N.getY(i / 3), v = 0.5 + 0.5 * wave(x * 1.7, y * 1.9, z * 1.6);
-    c.set('#b39c84').lerp(q.set('#7a6858'), v * 0.8);
+    c.set(pale ? '#b4b0a5' : '#b39c84').lerp(q.set(pale ? '#77756d' : '#7a6858'), v * 0.8);
     const grass = Math.min(1, Math.max(0, (up - 0.72) * 6)) * Math.min(1, Math.max(0, (y - 2.2) / 1.2)) * (0.45 + 0.55 * v);
     c.lerp(q.set(v > 0.55 ? '#8f8a48' : '#66743a'), grass);
     if (y < 0.45) c.multiplyScalar(0.5 + 0.5 * Math.max(0, y / 0.45));     // il bordo bagnato e' piu' scuro
@@ -69,6 +71,7 @@ function rocks() {
     for (let i = 0; i < 2200; i++) {
       const x = rng.range(-60, 512), y = rng.range(-40, 512), l = rng.range(4, 60);
       k.strokeStyle = rng.unit() < 0.6 ? 'rgba(70,58,50,0.20)' : 'rgba(255,250,240,0.22)'; k.lineWidth = rng.range(0.5, 2);
+      if (pale) { k.fillStyle = i % 2 ? 'rgba(80,78,72,0.09)' : 'rgba(255,253,246,0.12)'; k.beginPath(); k.ellipse(x, y, l * 0.3, l * 0.2, x + y, 0, 7); k.fill(); continue; }
       k.beginPath(); k.moveTo(x, y); k.lineTo(x + l * 0.75, y + l * 0.55); k.stroke();
     }
   }, true);
@@ -140,11 +143,11 @@ function chapel() {
 export function buildShrine(lake) {
   const S = lake.shrine, root = new THREE.Group();
   if (!S) return root;
-  const a = S.out * Math.PI / 180, c = chapel();
+  const a = S.out * Math.PI / 180, toline = S.kind === 'madonnina', c = toline ? buildMadonnina() : chapel();
   root.position.set(S.x, 0, -S.y);
   root.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a));                           // Z locale verso l'acqua
-  c.position.y = TOP; c.rotation.y = -0.2;
-  root.add(rocks(), c);
+  if (!toline) { c.position.y = TOP; c.rotation.y = -0.2; root.add(rocks()); }
+  root.add(c);
   root.updateMatrixWorld(true);
   return root;
 }

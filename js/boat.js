@@ -535,7 +535,7 @@ export class BoatModel {
 
     // equipaggio sopravento, sporto fuori quando la barca sbanda
     // seduti sul passavanti dalla parte opposta al boma (anche in poppa, quando la barca non sbanda); in virata e in
-    // strambata passano dall'altra parte in mezzo secondo, mentre il terzo uomo va al winch del fiocco
+    // abbattuta passano dall'altra parte in mezzo secondo, mentre il terzo uomo va al winch del fiocco
     this.jibJobUpdate(s);
     const target = -s.mainSide || 1;
     this.crewVis = this.crewVis === undefined ? target : this.crewVis + (target - this.crewVis) * Math.min(1, dt * 4);
@@ -631,7 +631,7 @@ export class BoatModel {
   /** Il terzo uomo lavora le scotte del fiocco. Di solito siede sopravento a prua del pozzetto, le mani sulle ginocchia.
    *  Quando il fiocco passa dall'altra parte va al winch da quella parte (e' il lato dov'era seduto: il vecchio
    *  sopravento e' il nuovo sottovento): in virata recupera la scotta a mano e poi la cazza con la manovella, in
-   *  strambata, col fiocco scarico, la recupera solo a mano. Poi attraversa il pozzetto e torna sopravento. */
+   *  abbattuta, col fiocco scarico, la recupera solo a mano. Poi attraversa il pozzetto e torna sopravento. */
   /** Tiene il conto della manovra del fiocco: comincia quando il fiocco passa dall'altra parte. */
   jibJobUpdate(s) {
     const J = this.jibJob ??= { side: s.jibSide, t0: -100, kind: null, pos: null, rot: 0 };

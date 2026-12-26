@@ -32,7 +32,7 @@ export const Spec = {
   // vele smagrite (strallo di poppa, cunningham): sopra flatStart nodi di vento apparente randa e fiocco danno meno potenza
   flatStart: 24.9, flatRate: 0.031,
   // spinnaker simmetrico: superficie, altezza del centro velico, braccio avanti del centro di spinta, efficacia;
-  // secondi per issarlo, ammainarlo e cambiare il tangone in strambata
+  // secondi per issarlo, ammainarlo e cambiare il tangone in abbattuta
   spiArea: 47.1, spiCe: 4.6, spiX: 2.4, spiK: 1.75, spiHoist: 8, spiDouse: 6, spiGybeTime: 4,
   // in poppa piena la randa copre lo spi (spiBlanket); con poco vento apparente lo spi si regge a fatica (spiLight, nodi)
   spiBlanket: 0.36, spiLight: 7.75,
@@ -204,7 +204,7 @@ function spiForce(s, absAwa, windSide, flow, q) {
   else if (a < 75) { const t = (a - 45) / 30; cl = 0.2 + 1.0 * t; cd = 0.3 + 0.25 * t; }
   else if (a < 120) { const t = (a - 75) / 45; cl = 1.2 - 0.5 * t; cd = 0.55 + 0.45 * t; }
   else { const t = (a - 120) / 60; cl = 0.7 * (1 - t); cd = 1.0 + 0.3 * t; }
-  // chiuso (troppo all'orza), in strambata o con le scotte in bando sbatte e non porta
+  // chiuso (troppo all'orza), in abbattuta o con le scotte in bando sbatte e non porta
   const closed = clamp((62 - a) / 14, 0, 1), gybing = s.spiGybe / Spec.spiGybeTime, loose = s.bando ? 0.9 : 0;
   const luff = Math.max(closed, gybing * 0.8, loose, 1 - s.spiUp);
   const blanket = Spec.spiBlanket * clamp((a - 155) / 25, 0, 1);
@@ -308,7 +308,7 @@ export function step(s, wind, dt) {
   // spinnaker: si issa e si ammaina in qualche secondo, intanto il fiocco si avvolge o si srotola
   s.spiUp = clamp(s.spiUp + (s.spi ? dt / Spec.spiHoist : -dt / Spec.spiDouse), 0, 1);
   s.jibFurl = clamp(s.jibFurl + (s.spi ? dt : -dt) / 4, 0, 1);
-  // il tangone sta sopravento: quando il vento passa dall'altra parte (strambata) si cambia, e per un po' lo spi lavora male
+  // il tangone sta sopravento: quando il vento passa dall'altra parte (abbattuta) si cambia, e per un po' lo spi lavora male
   if (s.spiUp > 0 && windSide !== s.spiSide) {
     if (s.spiUp > 0.3) { s.spiGybe = Spec.spiGybeTime; events.push({ type: 'spiGybe' }); }
     s.spiSide = windSide;

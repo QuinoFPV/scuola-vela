@@ -67,6 +67,14 @@ export const SITES = {
     docks: [{ pts: [[7, -25], [29.5, -25]], w: 2 }, { pts: [[8, -12.5], [15, -12.5]], w: 3.4 }],
     platform: [26, -25],
     // la piattaforma in testa (7 x 5,5 m) e' solida; landing: il tratto dove si attracca nell'esercizio (pier.js)
+    // la madonnina di Toline, allo spot dei windsurf (45.78399 N, 10.07250 E), come il tempietto di Piona ma senza scogli
+    // in acqua: found e' il saluto; station: le tre boe dell'Universita' di Brescia (45° 47' 3,5" N, 10° 4' 7,5" E), la
+    // gialla e i due galleggianti del suo ormeggio (toline.js)
+    shrine: {
+      kind: 'madonnina', x: 1291, y: -939, out: 290, found: 'HAI TROVATO LA MADONNINA DEL TOLINE!',
+      trees: [[-8, -4, 0.6, 3], [-11, -6, 0.6, 5.5], [8, -5, 0.6, 3.5], [12, -7, 0.6, 6], [4, -11, 0.6, 5.5], [-3, -12, 0.6, 6.5], [-15, -8, 0.6, 5], [17, -9, 0.6, 5.5]],
+    },
+    station: [[999, -903], [992.5, -900.5], [1005.5, -906]],
     solid: [{ pts: [[23.5, -26.75], [28.5, -26.75]], w: 2 }, { pts: [[23.5, -23.25], [28.5, -23.25]], w: 2 }],
     landing: { a: [22.5, -25], b: [29.5, -25], w: 5.5 },
     // la fila di alberi tra la strada e l'acqua, a sud della spiaggia
@@ -78,7 +86,7 @@ export const SITES = {
     // il tempietto col crocifisso sugli scogli, sulla riva ovest del promontorio di Piona (46.11886 N, 9.31270 E): out =
     // dove guarda; trees: cespugli e alberi [lungo riva, verso l'acqua, quota dei piedi, altezza] (shrine.js)
     shrine: {
-      x: 1697, y: -1741, out: 309,
+      kind: 'chapel', x: 1697, y: -1741, out: 309, found: 'HAI TROVATO LA MADONNINA DELLE STRAMBE DI PIONA!',
       trees: [[2.7, 0.6, 4.7, 1.5], [3.6, 1.6, 4.2, 1.7], [4.8, 0.2, 4.0, 2.2], [6.2, 1.5, 3.2, 1.9], [-2.6, 0.2, 4.7, 1.2], [-3.8, 1.2, 4.2, 1.3], [8.5, -1, 2.9, 2.6], [10.5, 1.5, 1.7, 2.4],
               [-6, -4, 3.8, 5], [-9, -5, 2.8, 6.5], [-13, -4, 1.4, 6], [3, -6, 5, 6], [-2, -7, 5.2, 7], [7, -6, 4.2, 6.5], [12, -5, 2.4, 7], [16, -3, 1.2, 5.5], [-18, -3, 0.8, 7], [20, -4, 0.8, 7]],
     },

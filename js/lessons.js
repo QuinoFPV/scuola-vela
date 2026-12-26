@@ -12,8 +12,8 @@ const tack = (sim) => (twaOf(sim.boat) > 0 ? 'mure a dritta' : 'mure a sinistra'
 /** Gli errori che contano nel voto: chiave di sim.stats e come si dice. */
 export const ERRORS = [
   ['unannounced', 'manovre senza avvisare'], ['early', 'manovre prima del «pronti!»'], ['wrongCall', 'manovre diverse da quella chiamata'],
-  ['involuntary', 'strambate involontarie'], ['irons', 'fermi prua al vento'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'],
-  ['boatHits', 'barche urtate'], ['mobHits', 'salvagente investito'], ['gavHits', 'gavitello urtato'], ['dockHits', 'pontile urtato'],
+  ['involuntary', 'abbattute involontarie'], ['irons', 'fermi prua al vento'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'],
+  ['boatHits', 'barche urtate'], ['mobHits', 'salvagente investito'], ['gavHits', 'gavitello urtato'], ['dockHits', 'pontile urtato'], ['stationHits', "boe dell'Università sfiorate"],
 ];
 
 /** Tappa: title (corto, maiuscolo), text (cosa fare; i tasti tra parentesi spariscono sul telefono e a voce), hold
@@ -25,11 +25,11 @@ const andature = () => [
   { title: 'BOLINA LARGA', text: 'Poggia un poco: bolina larga, 55-75° dal vento.', hold: 8, check: (s) => pos(s) === 'BOLINA LARGA' },
   { title: 'LASCO', text: 'Poggia ancora: lasco, 105-135° dal vento. Le vele si lascano.', hold: 8, check: (s) => pos(s) === 'LASCO' },
   { title: 'GRAN LASCO', text: 'Ancora più giù: gran lasco, 135-165° dal vento.', hold: 8, check: (s) => pos(s) === 'GRAN LASCO' },
-  { title: 'POPPA', text: 'Poppa: il vento da dietro, oltre 165°. Attento a non strambare: se la randa passa dalla parte del vento, orza un poco.', hold: 8,
+  { title: 'POPPA', text: 'Poppa: il vento da dietro, oltre 165°. Attento a non abbattere: se la randa passa dalla parte del vento, orza un poco.', hold: 8,
     check: (s) => pos(s) === 'POPPA' },
 ];
 
-/** Virata o strambata chiamata, due o tre volte: andatura di partenza, chiamata, manovra, andatura sulle nuove mure. */
+/** Virata o abbattuta chiamata, due o tre volte: andatura di partenza, chiamata, manovra, andatura sulle nuove mure. */
 function manoeuvres(kind, rounds) {
   const t = kind === 'tack';
   const steps = [];
@@ -42,12 +42,12 @@ function manoeuvres(kind, rounds) {
         check: (s) => pos(s) === 'GRAN LASCO' });
     steps.push(t
       ? { title: 'PRONTI A VIRARE?', text: `Avvisa l'equipaggio${n}: «pronti a virare?» (9) e aspetta il «pronti!».`, check: (s) => s.call?.kind === 'tack' && s.call.ready }
-      : { title: 'PRONTI A STRAMBARE?', text: `Avvisa l'equipaggio${n}: «pronti a strambare?» (8) e aspetta il «pronti!». Con le vele automatiche la randa va al centro.`,
+      : { title: 'PRONTI AD ABBATTERE?', text: `Avvisa l'equipaggio${n}: «pronti ad abbattere?» (8) e aspetta il «pronti!». Con le vele automatiche la randa va al centro.`,
         check: (s) => s.call?.kind === 'gybe' && s.call.ready });
     steps.push(t
       ? { title: 'VIRA', text: 'Vira: metti la barra e porta la prua oltre il vento, senza fermarti, fino alla bolina sulle altre mure.',
         start: (s, r) => { r.mark = s.stats.tacks; }, check: (s, r) => s.stats.tacks > r.mark }
-      : { title: 'STRAMBA', text: 'Stramba: poggia piano finché il boma passa dall\'altra parte.',
+      : { title: 'ABBATTI', text: 'Abbatti: poggia piano finché il boma passa dall\'altra parte.',
         start: (s, r) => { r.mark = s.stats.gybes; }, check: (s, r) => s.stats.gybes > r.mark });
     steps.push(t
       ? { title: 'NUOVE MURE', text: 'Riprendi la bolina stretta sulle nuove mure e la velocità, sopra i 3 nodi.', hold: 3,
@@ -156,12 +156,12 @@ function docking(sim) {
   ];
 }
 
-/** Giro delle boe: dalla bolina si gira la boa di bolina, poi quella di traverso (si stramba) e quella di poppa, sempre
+/** Giro delle boe: dalla bolina si gira la boa di bolina, poi quella di traverso (si abbatte) e quella di poppa, sempre
  *  lasciandole a sinistra; finito quando si riparte di bolina. sim.courseStep: la prossima boa del giro. */
 const course = () => [
   { title: 'BOA DI BOLINA', text: 'Risali di bolina e gira la boa di bolina lasciandola a sinistra: le boe si girano in senso antiorario.',
     check: (s) => s.courseStep === 1 },
-  { title: 'BOA DI TRAVERSO', text: 'Poggia verso la boa di traverso, il freccione la indica. Per girarla si stramba: chiama la strambata (8) prima di arrivarci.',
+  { title: 'BOA DI TRAVERSO', text: 'Poggia verso la boa di traverso, il freccione la indica. Per girarla si abbatte: chiama l\'abbattuta (8) prima di arrivarci.',
     check: (s) => s.courseStep === 2 },
   { title: 'BOA DI POPPA', text: 'Ora la boa di poppa, sempre lasciandola a sinistra. Se hai lo spi ammainalo prima (E); girata, orza in bolina.',
     check: (s) => s.courseStep === 0 },
@@ -177,7 +177,7 @@ export const LESSONS = [
     wind: 10, twa: 90, par: 150, steps: andature },
   { id: 'virata', title: 'La virata', goal: 'Tre virate chiamate come a scuola: «pronti a virare?», «pronti!», «viro!».',
     wind: 10, twa: 45, par: 150, steps: () => manoeuvres('tack', 3) },
-  { id: 'strambata', title: 'La strambata', goal: 'Due strambate chiamate e controllate, col boma che passa piano.',
+  { id: 'strambata', title: 'L\'abbattuta', goal: 'Due abbattute chiamate e controllate, col boma che passa piano.',
     wind: 10, twa: 150, par: 150, steps: () => manoeuvres('gybe', 2) },
   { id: 'prua', title: 'Prua al vento e ripartenza', goal: 'Fermarsi prua al vento, ripartire col timone e andare indietro con la randa scontrata.',
     wind: 10, twa: 45, par: 150, steps: irons, ignore: ['irons'] },
@@ -187,7 +187,7 @@ export const LESSONS = [
     wind: 10, twa: 90, par: 240, steps: () => overboard(10), lost: (s) => !s.mob && s.lastMob === null, restart: 1 },
   { id: 'gavitello', title: 'Il gavitello', goal: 'Il rientro: risalire di bolina, orzare prua al vento e prendere il gavitello della scuola.',
     wind: 10, twa: 45, par: 150, steps: () => mooring(10), place: placeForMooring, ignore: ['irons'], lost: (s) => !s.gav, restart: 0 },
-  { id: 'boe', title: 'Il giro delle boe', goal: 'Boa di bolina, di traverso e di poppa, lasciandole a sinistra, con la strambata chiamata.',
+  { id: 'boe', title: 'Il giro delle boe', goal: 'Boa di bolina, di traverso e di poppa, lasciandole a sinistra, con l\'abbattuta chiamata.',
     wind: 10, twa: 45, par: 480, steps: course, place: placeForCourse },
   { id: 'pontile', title: 'Il pontile: attracco e partenza', goal: 'Senza motore: arrivare sottovento, prua al vento, passare la cima quasi fermi e ripartire.',
     wind: 10, twa: 60, par: 180, steps: docking, place: placeForPier, ignore: ['irons'], lost: (s) => !s.pier && !s.pierLeft, restart: 0 },

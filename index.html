@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Scuola di Vela · Sportaction</title>
 <meta name="description" content="Simulatore di vela della scuola Sportaction sul Lago d'Iseo: timone, scotte, vento vero, consigli dell'istruttore.">
-<link rel="stylesheet" href="css/style.css?v=40eeb711">
+<link rel="stylesheet" href="css/style.css?v=aa2ff5dc">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -43,7 +43,7 @@
   <div id="tell" class="panel"><h4>FILETTI DEL FIOCCO</h4><canvas id="tellCanvas"></canvas><div id="tellVerdict"></div></div>
   <div id="message"></div>
   <div id="status"></div>
-  <div id="alarm"><div><b>FALSE MURE</b><span>la randa è dalla parte del vento: rischio di strambata involontaria</span></div></div>
+  <div id="alarm"><div><b>FALSE MURE</b><span>la randa è dalla parte del vento: rischio di abbattuta involontaria</span></div></div>
   <div id="footer"></div>
 </div>
 
@@ -63,7 +63,7 @@
   </div>
   <div id="tiller"><div class="rail"></div><div class="mid"></div><div id="tillerKnob"></div><span id="tillerLabel">BARRA</span></div>
   <div id="sheets">
-    <div class="calls"><button id="tCallG" data-k="Digit8">PRONTI A STRAMBARE?</button><button id="tCall" data-k="Digit9">PRONTI A VIRARE?</button></div>
+    <div class="calls"><button id="tCallG" data-k="Digit8">PRONTI AD ABBATTERE?</button><button id="tCall" data-k="Digit9">PRONTI A VIRARE?</button></div>
     <div class="acts"><button id="tSpi" data-k="KeyE">ISSA SPI</button><button id="tWing" data-k="KeyY">FARFALLA</button><button id="tBack" data-k="KeyK">SCONTRA RANDA</button><button id="tCappa" data-k="KeyU">FIOCCO IN CAPPA</button><button id="tGav" data-k="Digit0">GAVITELLO</button><button id="tPier" data-k="Period">PONTILE</button><button id="tBando" data-k="Space">VELE IN BANDO</button></div>
     <div class="cols">
     <div class="sheet"><button data-hold="main" data-d="1">CAZZA</button><label>RANDA</label><div class="meter"><div id="tMainFill"></div><div id="tMainIdeal" class="ideal"></div></div><button data-hold="main" data-d="-1">LASCA</button></div>
@@ -128,34 +128,35 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/audio.js": "./js/audio.js?v=40eeb711",
-    "./js/base.js": "./js/base.js?v=40eeb711",
-    "./js/boat.js": "./js/boat.js?v=40eeb711",
-    "./js/help.js": "./js/help.js?v=40eeb711",
-    "./js/horizon.js": "./js/horizon.js?v=40eeb711",
-    "./js/hud.js": "./js/hud.js?v=40eeb711",
-    "./js/lake.js": "./js/lake.js?v=40eeb711",
-    "./js/land.js": "./js/land.js?v=40eeb711",
-    "./js/lessons.js": "./js/lessons.js?v=40eeb711",
-    "./js/listen.js": "./js/listen.js?v=40eeb711",
-    "./js/main.js": "./js/main.js?v=40eeb711",
-    "./js/overlays.js": "./js/overlays.js?v=40eeb711",
-    "./js/physics.js": "./js/physics.js?v=40eeb711",
-    "./js/pier.js": "./js/pier.js?v=40eeb711",
-    "./js/places.js": "./js/places.js?v=40eeb711",
-    "./js/shrine.js": "./js/shrine.js?v=40eeb711",
-    "./js/sim.js": "./js/sim.js?v=40eeb711",
-    "./js/sites.js": "./js/sites.js?v=40eeb711",
-    "./js/textures.js": "./js/textures.js?v=40eeb711",
-    "./js/trees.js": "./js/trees.js?v=40eeb711",
-    "./js/vendor/three.module.min.js": "./js/vendor/three.module.min.js?v=40eeb711",
-    "./js/voice.js": "./js/voice.js?v=40eeb711",
-    "./js/wake.js": "./js/wake.js?v=40eeb711",
-    "./js/water.js": "./js/water.js?v=40eeb711",
-    "./js/world.js": "./js/world.js?v=40eeb711"
+    "./js/audio.js": "./js/audio.js?v=aa2ff5dc",
+    "./js/base.js": "./js/base.js?v=aa2ff5dc",
+    "./js/boat.js": "./js/boat.js?v=aa2ff5dc",
+    "./js/help.js": "./js/help.js?v=aa2ff5dc",
+    "./js/horizon.js": "./js/horizon.js?v=aa2ff5dc",
+    "./js/hud.js": "./js/hud.js?v=aa2ff5dc",
+    "./js/lake.js": "./js/lake.js?v=aa2ff5dc",
+    "./js/land.js": "./js/land.js?v=aa2ff5dc",
+    "./js/lessons.js": "./js/lessons.js?v=aa2ff5dc",
+    "./js/listen.js": "./js/listen.js?v=aa2ff5dc",
+    "./js/main.js": "./js/main.js?v=aa2ff5dc",
+    "./js/overlays.js": "./js/overlays.js?v=aa2ff5dc",
+    "./js/physics.js": "./js/physics.js?v=aa2ff5dc",
+    "./js/pier.js": "./js/pier.js?v=aa2ff5dc",
+    "./js/places.js": "./js/places.js?v=aa2ff5dc",
+    "./js/shrine.js": "./js/shrine.js?v=aa2ff5dc",
+    "./js/sim.js": "./js/sim.js?v=aa2ff5dc",
+    "./js/sites.js": "./js/sites.js?v=aa2ff5dc",
+    "./js/textures.js": "./js/textures.js?v=aa2ff5dc",
+    "./js/toline.js": "./js/toline.js?v=aa2ff5dc",
+    "./js/trees.js": "./js/trees.js?v=aa2ff5dc",
+    "./js/vendor/three.module.min.js": "./js/vendor/three.module.min.js?v=aa2ff5dc",
+    "./js/voice.js": "./js/voice.js?v=aa2ff5dc",
+    "./js/wake.js": "./js/wake.js?v=aa2ff5dc",
+    "./js/water.js": "./js/water.js?v=aa2ff5dc",
+    "./js/world.js": "./js/world.js?v=aa2ff5dc"
   }
 }
 </script>
-<script type="module" src="js/main.js?v=40eeb711"></script>
+<script type="module" src="js/main.js?v=aa2ff5dc"></script>
 </body>
 </html>

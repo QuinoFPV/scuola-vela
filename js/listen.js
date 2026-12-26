@@ -3,13 +3,14 @@
 
 /** I comandi a voce, nell'ordine in cui si cercano. Ogni frase trovata si toglie dal testo, cosi' "togli la farfalla" non
  *  vale anche come "farfalla", "lascia andare le scotte" non vale come "lasca" e il "vira" dentro "pronti a vira(re)",
- *  mentre la frase non e' ancora finita, non e' un "viro!". Il riconoscimento scrive "strambare" in tanti modi
- *  (stambare, strabare, sdrambare, astrambare, alla strambata) e "virare" anche come "girare" o "avvirare". */
+ *  mentre la frase non e' ancora finita, non e' un "viro!". "Abbattere" si capisce anche scritto "battere". Vale pure
+ *  "strambare", che arriva in tanti modi (stambare, strabare, sdrambare, astrambare, alla strambata), e "virare" anche
+ *  come "girare" o "avvirare". */
 const PHRASES = [
   ['tack', / pront\S*(?: (?:a|ad|alla|per))? a?(?:v+ir|gir|bir)\S*/g],
-  ['gybe', / pront\S*(?: (?:a|ad|alla|per))? a?(?:s[td]?|t)r?[aou]m?b\S*/g],
+  ['gybe', / pront\S*(?: (?:a|ad|alla|per))? a?(?:s[td]?|t)r?[aou]m?b\S*| pront\S*(?: (?:a|ad|all|alla|per))* a?b+at+\S*/g],
   ['goTack', / (?:viro|vira|virò)(?= )/g],
-  ['goGybe', / (?:strambo|stramba|strambò|strombo)(?= )/g],
+  ['goGybe', / (?:abbatt[oiò]|abbattiamo|a batto|strambo|stramba|strambò|strombo)(?= )/g],
   ['bandoOff', / riprend\S* (?:le )?scotte(?= )/g],
   ['bandoOn', / (?:(?:vele|scotte) )?in bando| molla tutto| (?:lascia|libera|molla) (?:andare )?(?:tutte )?(?:le )?scotte(?= )/g],
   ['spiDown', / (?:ammain\S*|giù|abbassa|cala) (?:lo |il )?(?:spi|spy|spinnaker)\S*/g],
@@ -36,7 +37,7 @@ const PHRASES = [
 const SHEET = / (cazz\S*|caccia|lasc\S*|molla)(?: (un po|un poco|poco|pochino|leggermente|tutto|tutta|bene|a ferro))?(?: (?:la|il|le|lo))?(?: (randa|fiocco|genoa|genova|vele|tutto))?(?: (un po|un poco|poco|pochino|leggermente|tutta|bene|a ferro))?(?= )/g;
 
 /** Tutte le parole dei comandi: servono a riconoscere l'eco (le altre parole di una frase dell'istruttore). */
-const VOCAB = new Set(('pronti virare strambare viro vira strambo stramba vele scotte bando molla tutto lascia libera andare riprendi '
+const VOCAB = new Set(('pronti virare abbattere battere abbatto abbatti strambare viro vira strambo stramba vele scotte bando molla tutto lascia libera andare riprendi '
   + 'ammaina issa alza spi spinnaker farfalla togli leva scontra randa boma collo scontrata fiocco cappa mettiti uomo mare '
   + 'gavitello prendi rientro rientriamo base terzaroli mano mani sciogli aumenta tela riduci meno più fai facciamo manuali '
   + 'attracco attracchiamo accosta pontile ormeggi cime cima '

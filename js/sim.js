@@ -73,15 +73,17 @@ export function gavPlan(tws) {
   const luff = Math.round(a[1] + (b[1] - a[1]) * k);
   return { luff, start: luff + 40 };
 }
-/** Le chiamate della manovra (after: per quanti secondi la randa resta al centro dopo una strambata chiamata;
+/** Le chiamate della manovra (after: per quanti secondi la randa resta al centro dopo un'abbattuta chiamata;
  *  stuck: sotto quanti m/s, prua al vento, l'equipaggio delle vele automatiche molla le scotte).
  *  Dopo quanti secondi l'equipaggio risponde "pronti!"; per quanti secondi la chiamata vale
  *  se poi non si manovra; da quanti gradi al secondo la prua che gira vuol dire che la manovra e' cominciata ("viro!");
  *  sotto quanti nodi le vele che passano dall'altra parte da sole (prua al vento quasi fermi) non sono una manovra;
- *  fin dove chi sta alla randa la cazza prima di una strambata chiamata, con le vele automatiche (sopra 0,45 il boma
+ *  fin dove chi sta alla randa la cazza prima di un'abbattuta chiamata, con le vele automatiche (sopra 0,45 il boma
  *  passa di colpo). */
 export const CALL = { answer: 1.2, wait: 20, turn: 5, slow: 1, haul: 0.15, after: 2.5, stuck: 0.5 };
 
+/** Le boe dell'Universita': avviso da lontano, distanza dallo scafo sotto cui e' "sfiorata", raggio della boa (m). */
+export const STATION = { warn: 90, close: 6, r: 0.65 };
 const SHRINE_NEAR = 90;                          // m: da qui il tempietto si vede bene e c'e' ancora fondo
 
 export class Simulation {
@@ -126,11 +128,11 @@ export class Simulation {
     this.call = null; this.lastTurn = -100; this.lines.length = 0; this.sheetGoal = {}; this.haulUntil = -100;
     // quante manovre e quanti errori dall'uscita: li usano il voto delle lezioni e la pagella
     this.stats = { tacks: 0, gybes: 0, unannounced: 0, early: 0, wrongCall: 0, involuntary: 0, aground: 0, buoyHits: 0,
-                   boatHits: 0, mobHits: 0, gavHits: 0, dockHits: 0, irons: 0 };
+                   boatHits: 0, mobHits: 0, gavHits: 0, dockHits: 0, stationHits: 0, irons: 0 };
     this.sweep = 0; this.sweepAngle = null; this.wrongWay = false; this.approachSaid = false;
     this.replay = null;
     this.time = 0;
-    this.aground = false; this.shrineFound = false;
+    this.aground = false; this.shrineFound = false; this.stationLevel = 0;
     this.ironsTimer = 0;
     this.waves.amp = Waves.amplitude(this.windKn) * 0.55;
     this.waves.dirRad = rad(this.wind.baseDir + 180);
@@ -347,12 +349,12 @@ export class Simulation {
   /** Vicino al pontile durante l'esercizio: si va piano e prua al vento apposta. */
   get atPier() { return !!this.pier && len(sub(this.pier.plan.spot, this.boat.pos)) < 40; }
 
-  /** "Pronti a virare?" o "pronti a strambare?": dal pulsante, dal tasto o detto al microfono (senza dire quale: di bolina
-   *  e al traverso si vira, dal lasco in giu' si stramba). Il timoniere avvisa, l'equipaggio risponde "pronti!" e poi si manovra. Chi vira o
-   *  stramba senza avvisare se lo sente dire. spoken: l'ha detto l'allievo al microfono, la voce del timoniere tace. */
+  /** "Pronti a virare?" o "pronti ad abbattere?": dal pulsante, dal tasto o detto al microfono (senza dire quale: di bolina
+   *  e al traverso si vira, dal lasco in giu' si abbatte). Il timoniere avvisa, l'equipaggio risponde "pronti!" e poi si manovra. Chi vira o
+   *  abbatte senza avvisare se lo sente dire. spoken: l'ha detto l'allievo al microfono, la voce del timoniere tace. */
   announce(kind = null, spoken = false) {
-    // modalita' vocale spenta: niente chiamate, ma l'8 resta "randa al centro" per strambare (quiet), senza parole.
-    // Senza, con le vele automatiche ogni strambata passerebbe col boma di colpo
+    // modalita' vocale spenta: niente chiamate, ma l'8 resta "randa al centro" per abbattere (quiet), senza parole.
+    // Senza, con le vele automatiche ogni abbattuta passerebbe col boma di colpo
     const quiet = !this.talking;
     if (this.replay !== null || (quiet && kind !== 'gybe')) return;
     if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
@@ -361,21 +363,21 @@ export class Simulation {
     if (this.call?.kind === kind) return;                // gia' chiamata: si aspetta la risposta o la manovra
     // con le vele manuali la randa la cazza l'allievo: c'e' solo da dirglielo
     this.call = { kind, t: this.time, ready: quiet && !this.autoTrim, go: false, spoken, quiet };
-    if (quiet) { this.say(this.autoTrim ? 'RANDA AL CENTRO PER STRAMBARE' : 'CAZZA LA RANDA AL CENTRO (Q), POI STRAMBA', 'info'); return; }
-    if (!spoken) this.talk('timoniere', kind === 'tack' ? 'Pronti a virare?' : 'Pronti a strambare?');
-    this.say(kind === 'tack' ? '«PRONTI A VIRARE?»' : '«PRONTI A STRAMBARE?»', 'info');
+    if (quiet) { this.say(this.autoTrim ? 'RANDA AL CENTRO PER ABBATTERE' : 'CAZZA LA RANDA AL CENTRO (Q), POI ABBATTI', 'info'); return; }
+    if (!spoken) this.talk('timoniere', kind === 'tack' ? 'Pronti a virare?' : 'Pronti ad abbattere?');
+    this.say(kind === 'tack' ? '«PRONTI A VIRARE?»' : '«PRONTI AD ABBATTERE?»', 'info');
   }
-  /** "Viro!" o "strambo!" detto dall'allievo al microfono, dopo il "pronti!" dell'equipaggio. */
+  /** "Viro!" o "abbatto!" detto dall'allievo al microfono, dopo il "pronti!" dell'equipaggio. */
   helmGo(kind) {
     const c = this.call;
     if (this.replay !== null || c?.kind !== kind || c.go) return;
     if (!c.ready) { this.say("ASPETTA IL «PRONTI!» DELL'EQUIPAGGIO", 'warn'); return; }
     c.go = true;
-    this.say(kind === 'tack' ? '«VIRO!»' : '«STRAMBO!»', 'info');
+    this.say(kind === 'tack' ? '«VIRO!»' : '«ABBATTO!»', 'info');
   }
 
-  /** La chiamata della manovra: la risposta dell'equipaggio (in virata chi sta al fiocco, in strambata chi sta alla
-   *  randa), il "viro!" quando la prua comincia a girare e, alla virata o strambata, se era stata chiamata bene. */
+  /** La chiamata della manovra: la risposta dell'equipaggio (in virata chi sta al fiocco, in abbattuta chi sta alla
+   *  randa), il "viro!" quando la prua comincia a girare e, alla virata o abbattuta, se era stata chiamata bene. */
   /** Modalita' vocale accesa (sim.settings.voices diverso da 2), o una lezione: solo allora ci sono le chiamate delle manovre. */
   get talking() { return this.settings.voices !== 2 || this.forceCalls; }
 
@@ -385,9 +387,9 @@ export class Simulation {
     if (!this.talking) {
       if (c && !c.ready && this.time - c.t >= CALL.answer && b.mainSheet <= CALL.haul + 0.15) {
         c.ready = true;
-        this.say('RANDA AL CENTRO: ORA STRAMBA', 'good');
+        this.say('RANDA AL CENTRO: ORA ABBATTI', 'good');
       }
-      // dopo la strambata la randa resta al centro ancora un attimo, come con le chiamate
+      // dopo l'abbattuta la randa resta al centro ancora un attimo, come con le chiamate
       if (c && this.events.some((e) => e.type === 'gybe' || e.type === 'tack')) {
         if (this.events.some((e) => e.type === 'gybe')) this.haulUntil = this.time + CALL.after;
         this.call = null;
@@ -395,20 +397,20 @@ export class Simulation {
       if (this.call && this.time - this.call.t > CALL.wait) this.call = null;
       return;
     }
-    // in strambata, con le vele automatiche, chi sta alla randa risponde quando l'ha cazzata al centro
+    // in abbattuta, con le vele automatiche, chi sta alla randa risponde quando l'ha cazzata al centro
     const hauled = tack || !this.autoTrim || b.mainSheet <= CALL.haul + 0.15 || Math.abs(twaOf(b)) <= 120;
     if (c && !c.ready && this.time - c.t >= CALL.answer && hauled) {
       c.ready = true;
       this.talk(tack ? 'prodiere' : 'randista', 'Pronti!');
-      this.say(tack ? '«PRONTI!» · ORA VIRA' : this.autoTrim ? '«PRONTI!» · RANDA AL CENTRO: ORA STRAMBA'
-        : '«PRONTI!» · CAZZA LA RANDA AL CENTRO (Q), POI STRAMBA', 'good');
+      this.say(tack ? '«PRONTI!» · ORA VIRA' : this.autoTrim ? '«PRONTI!» · RANDA AL CENTRO: ORA ABBATTI'
+        : '«PRONTI!» · CAZZA LA RANDA AL CENTRO (Q), POI ABBATTI', 'good');
     }
     if (c?.ready && !c.go) {
       const twa = twaOf(b), into = b.r * Math.sign(twa);  // > 0: la prua va verso il vento
       if (tack ? into > CALL.turn || Math.abs(twa) < 20 : into < -CALL.turn || Math.abs(twa) > 170) {
         c.go = true;
-        if (!c.spoken) this.talk('timoniere', tack ? 'Viro!' : 'Strambo!');
-        this.say(tack ? '«VIRO!»' : '«STRAMBO!»', 'info');
+        if (!c.spoken) this.talk('timoniere', tack ? 'Viro!' : 'Abbatto!');
+        this.say(tack ? '«VIRO!»' : '«ABBATTO!»', 'info');
       }
     }
     for (const e of this.events) {
@@ -422,7 +424,7 @@ export class Simulation {
       this.call = null; this.lastTurn = this.time;
       this.stats[e.type === 'tack' ? 'tacks' : 'gybes']++;
       if (call?.kind === e.type && call.ready) {
-        if (!call.go && !call.spoken) this.talk('timoniere', e.type === 'tack' ? 'Viro!' : 'Strambo!');
+        if (!call.go && !call.spoken) this.talk('timoniere', e.type === 'tack' ? 'Viro!' : 'Abbatto!');
         if (e.type === 'gybe') this.haulUntil = this.time + CALL.after;
       } else if (call?.kind === e.type) {
         this.stats.early++;
@@ -431,16 +433,16 @@ export class Simulation {
       } else if (call) {
         // chiamata una manovra, fatta l'altra
         this.stats.wrongCall++;
-        this.talk(crew, e.type === 'tack' ? 'Ma non si strambava?' : 'Ma non si virava?');
+        this.talk(crew, e.type === 'tack' ? 'Ma non si abbatteva?' : 'Ma non si virava?');
         if (e.type === 'gybe' && e.violent) this.talk('randista', 'Attenti al boma!');
-        if (this.settings.aids) this.say(e.type === 'tack' ? 'HAI CHIAMATO LA STRAMBATA MA HAI VIRATO' : 'HAI CHIAMATO LA VIRATA MA HAI STRAMBATO', 'warn');
+        if (this.settings.aids) this.say(e.type === 'tack' ? 'HAI CHIAMATO L\'ABBATTUTA MA HAI VIRATO' : 'HAI CHIAMATO LA VIRATA MA HAI ABBATTUTO', 'warn');
       } else if (e.type === 'gybe' && e.violent) {
         this.talk('randista', 'Attenti al boma!');
       } else {
         this.stats.unannounced++;
-        this.talk(crew, e.type === 'tack' ? 'Ehi, avvisa quando viri!' : 'Ehi, avvisa quando strambi!');
+        this.talk(crew, e.type === 'tack' ? 'Ehi, avvisa quando viri!' : 'Ehi, avvisa quando abbatti!');
         if (this.settings.aids) this.say(e.type === 'tack' ? 'VIRATA SENZA AVVISARE: PRIMA SI CHIAMA «PRONTI A VIRARE?» (9)'
-          : 'STRAMBATA SENZA AVVISARE: PRIMA SI CHIAMA «PRONTI A STRAMBARE?» (8)', 'warn');
+          : 'ABBATTUTA SENZA AVVISARE: PRIMA SI CHIAMA «PRONTI AD ABBATTERE?» (8)', 'warn');
       }
     }
     if (this.call && this.time - this.call.t > CALL.wait) this.call = null;   // nessuna manovra: la chiamata scade
@@ -474,13 +476,14 @@ export class Simulation {
     this.waves.time = this.time;
     this.checkGround();
     this.checkShrine();
+    this.checkStation();
     for (const e of this.events) {
       if (e.type === 'cappaEnd') this.say('LA BARCA HA VIRATO: IL FIOCCO NON È PIÙ IN CAPPA', 'info');
-      if (e.type === 'spiGybe') this.say("STRAMBATA CON LO SPI: SI PASSA IL TANGONE DALL'ALTRA PARTE", 'info');
+      if (e.type === 'spiGybe') this.say("ABBATTUTA CON LO SPI: SI PASSA IL TANGONE DALL'ALTRA PARTE", 'info');
       if (e.type === 'broach') this.say('STRAORZATA! TROPPO VENTO PER LO SPI: POGGIA, LASCA LA RANDA O AMMAINA (E)', 'bad', true);
       if (e.type === 'wingEnd') this.say("TROPPO ALL'ORZA PER LA FARFALLA: IL FIOCCO SI CHIUDE E TORNA SOTTOVENTO", 'warn', true);
       if (e.type === 'gybe' && e.violent) this.stats.involuntary++;
-      if (e.type === 'gybe') this.say(e.violent ? 'STRAMBATA INVOLONTARIA! IL BOMA HA ATTRAVERSATO DI COLPO' : 'STRAMBATA', e.violent ? 'bad' : 'good', e.violent);
+      if (e.type === 'gybe') this.say(e.violent ? 'ABBATTUTA INVOLONTARIA! IL BOMA HA ATTRAVERSATO DI COLPO' : 'ABBATTUTA', e.violent ? 'bad' : 'good', e.violent);
       if (e.type === 'tack' && !(this.pier?.phase === 'in' && this.atPier)) this.say(twaOf(this.boat) > 0 ? 'VIRATA: ORA MURE A DRITTA' : 'VIRATA: ORA MURE A SINISTRA', 'good');
     }
     this.checkCall();
@@ -681,15 +684,42 @@ export class Simulation {
     b.r += (clamp(turn * 1.5, -25, 25) - b.r) * Math.min(1, dt * 2);
   }
 
-  /** La sorpresa di Piona: la prima volta che ci si avvicina, un saluto e la campana (main.js). */
+  /** Le boe dell'Universita' di Brescia sono strumenti: non si prendono e non si sfiorano. Conta la distanza dallo scafo,
+   *  non dal centro della barca. Un errore per passaggio (due se dopo averle sfiorate si urtano). */
+  checkStation() {
+    const list = this.lake.station, b = this.boat;
+    if (!list) return;
+    if (len(sub(b.pos, list[0])) > STATION.warn + 25) { this.stationLevel = 0; return; }
+    const f = dirVec(b.heading), s = dirVec(b.heading + 90);
+    let gap = Infinity;
+    for (const p of list) {
+      const r = sub(p, b.pos), a = r.x * f.x + r.y * f.y, c = r.x * s.x + r.y * s.y;
+      const da = a - clamp(a, -3.75, 3.75), half = a > 0.5 ? 1.25 * Math.max(0, 3.75 - a) / 3.25 : 1.2, dc = c - clamp(c, -half, half);
+      const d = Math.hypot(da, dc) - STATION.r;
+      gap = Math.min(gap, d);
+      if (d >= 0) continue;
+      const n = mul(r, -1 / Math.max(0.01, len(r))), into = -(b.u * (f.x * n.x + f.y * n.y) + b.v * (s.x * n.x + s.y * n.y));
+      b.pos = add(b.pos, mul(n, -d));                              // la boa e' ormeggiata a 220 m di fondo: la barca ci si ferma
+      if (into > 0) { b.u *= 0.4; b.v *= 0.4; }
+    }
+    const level = gap < 0.02 ? 3 : gap < STATION.close ? 2 : gap < STATION.warn ? 1 : 0;
+    if (level <= this.stationLevel) return;
+    this.stationLevel = level;
+    if (level === 1) { this.say("BOE DELL'UNIVERSITÀ: PASSA AL LARGO", 'warn', true); return; }
+    this.stats.stationHits++;
+    if (level === 3) this.events.push({ type: 'ground' });
+    this.say(level === 3 ? "HAI URTATO UNA BOA DELL'UNIVERSITÀ!" : "BOE DELL'UNIVERSITÀ SFIORATE! STAI AL LARGO", 'bad', true);
+  }
+
+  /** Le sorprese (Piona, Toline): la prima volta che ci si avvicina, un saluto e la campana (main.js). */
   checkShrine() {
     const s = this.lake.shrine;
     if (!s) return;
     const o = dirVec(s.out), end = (k) => ({ x: s.x - o.y * k, y: s.y + o.x * k });
-    this.bump(end(-11), end(11), 14.5, 'HAI URTATO GLI SCOGLI! STAI PIÙ AL LARGO');
+    if (s.kind === 'chapel') this.bump(end(-11), end(11), 14.5, 'HAI URTATO GLI SCOGLI! STAI PIÙ AL LARGO');
     if (this.shrineFound || this.mob || this.gav || this.pier || len(sub(this.boat.pos, s)) > SHRINE_NEAR) return;
     this.shrineFound = true;
-    this.say('HAI TROVATO LA MADONNINA DELLE STRAMBE DI PIONA!', 'good');
+    this.say(s.found, 'good');
     this.events.push({ type: 'shrine' });
   }
 
@@ -712,9 +742,9 @@ export class Simulation {
     if (c.tillerTarget !== null && c.tillerTarget !== undefined) b.rudder += clamp(c.tillerTarget - b.rudder, -90 * dt, 90 * dt);
     else if (c.tiller) b.rudder += c.tiller * (c.tillerFine ? 10 : 40) * dt;
     b.rudder = clamp(b.rudder, -Spec.rudderMax, Spec.rudderMax);
-    // strambata chiamata: la randa va al centro. Con le vele automatiche la cazza subito chi sta alla randa (e risponde
+    // abbattuta chiamata: la randa va al centro. Con le vele automatiche la cazza subito chi sta alla randa (e risponde
     // "pronti!" quando e' al centro); con le manuali la cazza l'allievo dopo il "pronti!"
-    // e la tiene al centro ancora un paio di secondi dopo la strambata (CALL.after): se la barca gira ancora e ripassa il
+    // e la tiene al centro ancora un paio di secondi dopo l'abbattuta (CALL.after): se la barca gira ancora e ripassa il
     // vento, il boma non torna di colpo
     b.jibAback = 0; b.freed = false;                     // scotte mollate e fiocco a collo: solo l'equipaggio delle vele automatiche
     b.haul = ((this.call?.kind === 'gybe' && (this.call.ready || this.autoTrim)) || this.time < this.haulUntil) && Math.abs(twaOf(b)) > 120;
@@ -735,7 +765,7 @@ export class Simulation {
       // (il vento lo prende di fuori e la spinge). Andando indietro il timone lavora al contrario: con la pala a dritta la
       // prua va a sinistra, andando avanti a dritta
       b.jibAback = stuck && Math.abs(b.rudder) > 10 && !b.cappa && !b.spi ? Math.sign(b.rudder) * (b.u < 0 ? 1 : -1) : 0;
-      // in strambata chiamata chi sta alla randa la cazza al centro, cosi' il boma passa piano
+      // in abbattuta chiamata chi sta alla randa la cazza al centro, cosi' il boma passa piano
       const main = stuck ? 0.85 : b.haul ? Math.min(id.main, CALL.haul) : id.main, jib = stuck ? 0.85 : id.jib;
       b.mainSheet += clamp(main - b.mainSheet, -0.4 * dt, 0.4 * dt);
       b.jibSheet += clamp(jib - b.jibSheet, -0.4 * dt, 0.4 * dt);
@@ -882,8 +912,8 @@ export const Coach = {
     if (s.bando) out.push(['Vele in bando: senza scotte la barca rallenta (in poppa poco). Per ripartire riprendi le scotte (SPAZIO)', 'info']);
     else if (s.backMain || s.cappa) { /* il boma lo tiene l'equipaggio: niente consigli sulla scotta della randa */ }
     else if (s.freed || glide) { /* fermi prua al vento l'equipaggio ha mollato le scotte apposta */ }
-    else if (s.haul) out.push([s.mainSheet > 0.45 ? 'Strambata chiamata: cazza la randa al centro, poi poggia e stramba'
-      : 'Randa al centro: ora poggia e stramba, il boma passerà piano', s.mainSheet > 0.45 ? 'warn' : 'good']);
+    else if (s.haul) out.push([s.mainSheet > 0.45 ? 'Abbattuta chiamata: cazza la randa al centro, poi poggia e abbatti'
+      : 'Randa al centro: ora poggia e abbatti, il boma passerà piano', s.mainSheet > 0.45 ? 'warn' : 'good']);
     else if (s.reefTimer > 0) { /* durante i terzaroli la randa sbatte apposta */ }
     else if (s.mainLuff > 0.35 && twa >= 33 && Math.abs(s.heel) > 20) out.push(['La randa fileggia per scaricare: con questo vento va bene così', 'info']);
     else if (s.mainLuff > 0.35 && twa >= 33) out.push(['La randa fileggia (sbatte): cazzala', 'bad']);
@@ -910,9 +940,10 @@ export const Coach = {
     else if (Math.abs(s.heel) > 26) out.push(['Troppo sbandata: lasca la randa per scaricare', 'bad']);
     else if (Math.abs(s.rudder) > 9 && Math.abs(s.r) < 2 && Math.abs(s.heel) > 15) out.push(["Barca ardente (tira all'orza): lasca un po' di randa", 'warn']);
     if (mob) out.unshift(Coach.mobTip(s, mob));
+    if (lake.station && len(sub(s.pos, lake.station[0])) < 60) out.unshift(["Vicino ci sono le boe dell'Università: non si toccano e non si sfiorano, passa ad almeno 10 m", 'warn']);
     if (gav) out.unshift(Coach.gavTip(s, gav));
     if (pier) out.unshift(pierTip(s, pier));
-    if (byLee(s) > 1) out.unshift(['False mure: la randa è dalla parte del vento, rischio di strambata involontaria. Orza un poco o stramba', 'bad']);
+    if (byLee(s) > 1) out.unshift(['False mure: la randa è dalla parte del vento, rischio di abbattuta involontaria. Orza un poco o abbatti', 'bad']);
     if (Math.abs(s.rudder) > 22 && Math.abs(kn) > 1) out.push(['Tanto timone frena la barca: correzioni più dolci', 'info']);
     if (lake.depth(add(s.pos, mul(dirVec(s.heading), atPier ? 9 : 25))) < 2.5 && s.u > 0.5) out.unshift(['Attenzione, bassofondale davanti: vira o poggia subito', 'bad']);
     else if (lake.depth(s.pos) < 2.2) out.unshift(["In secca: barra al centro, lasca le vele e fatti scadere all'indietro", 'bad']);

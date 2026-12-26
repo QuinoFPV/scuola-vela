@@ -92,7 +92,7 @@ run(s, w, 40);
 const good = speedKn(s);
 run(s, w, 30, false, (b) => { b.mainSheet = 1; b.jibSheet = 1; hold(b, 90); });
 check(s.mainLuff > 0.5 && speedKn(s) < good * 0.5, `scotte lascate: vele che sbattono, ${f1(good)} → ${f1(speedKn(s))} kn`);
-// strambata involontaria e controllata
+// abbattuta involontaria e controllata
 s = newBoat(); Object.assign(s, { heading: 190, u: 2, mainSide: 1, jibSide: 1, mainAngle: 80 });
 run(s, w, 40, true, (b) => hold(b, -165));
 let gy = run(s, w, 20, true, (b) => hold(b, 160));
@@ -100,7 +100,7 @@ check(gy.some((e) => e.type === 'gybe' && e.violent) && s.mainSide < 0, 'al lee 
 s = newBoat(); Object.assign(s, { heading: 190, u: 2, mainSide: 1, mainAngle: 80 });
 run(s, w, 40, true, (b) => hold(b, -165));
 gy = run(s, w, 20, false, (b) => { b.mainSheet = 0.05; hold(b, 160); });
-check(gy.some((e) => e.type === 'gybe' && !e.violent), 'strambata controllata con la randa cazzata');
+check(gy.some((e) => e.type === 'gybe' && !e.violent), 'abbattuta controllata con la randa cazzata');
 // bilanciamento
 const drift = [true, false].map((mainOnly) => {
   const b0 = newBoat(); b0.heading = 270; b0.u = 2.5;
@@ -339,9 +339,9 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   check(b.mainSide === side && byLee(b) > 2 && Coach.tips(b, lake).some(([t]) => t.includes('False mure')),
     `passato il vento in poppa, randa ancora dalla stessa parte: false mure di ${f0(byLee(b))}° e l'istruttore lo dice`);
   const ev = run(b, w, 12, true, (x) => hold(x, -150));
-  check(ev.some((e) => e.type === 'gybe') && byLee(b) === 0, 'poggiando ancora il boma passa da solo (strambata involontaria) e le mure tornano giuste');
+  check(ev.some((e) => e.type === 'gybe') && byLee(b) === 0, 'poggiando ancora il boma passa da solo (abbattuta involontaria) e le mure tornano giuste');
 }
-// spinnaker: issata e ammainata, fiocco avvolto, si chiude orzando, strambata col tangone, straorzata
+// spinnaker: issata e ammainata, fiocco avvolto, si chiude orzando, abbattuta col tangone, straorzata
 {
   const make = (kn, twa) => {
     const sm = new Simulation(lake);
@@ -365,7 +365,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   check(b.boat.spiLuff > 0.5 && Coach.tips(b.boat, lake).some(([t]) => t.includes('spi si chiude')), "orzando troppo lo spi si chiude e l'istruttore lo dice");
   const g = make(10, 150); g.toggleSpi(); sail(g, 150, 15);
   const ev = sail(g, -150, 20);
-  check(ev.some((e) => e.type === 'spiGybe') && g.boat.spiSide === (g.boat.awa >= 0 ? 1 : -1), 'strambando con lo spi si passa il tangone dall\'altra parte');
+  check(ev.some((e) => e.type === 'spiGybe') && g.boat.spiSide === (g.boat.awa >= 0 ? 1 : -1), 'abbattendo con lo spi si passa il tangone dall\'altra parte');
   const br = make(30, 95); br.toggleSpi();
   const evb = sail(br, 95, 20);
   check(evb.some((e) => e.type === 'broach'), 'con 30 nodi al traverso con lo spi si straorza');
@@ -569,7 +569,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   check(!mo.gav && mo.message.includes('MOLLATO') && gone > GAV.line + 1, `mollato il gavitello la barca scade (${f1(gone)} m dopo 15 s)`);
 }
 
-// chiamate della manovra: "pronti a virare?", "pronti!", "viro!". Senza avvisare l'equipaggio protesta; in strambata
+// chiamate della manovra: "pronti a virare?", "pronti!", "viro!". Senza avvisare l'equipaggio protesta; in abbattuta
 // chiamata, con le vele automatiche, al "pronti!" la randa si cazza al centro e il boma passa piano
 {
   const make = (twa) => {
@@ -583,7 +583,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   const sail = (sm, secs, twa, said = []) => {
     for (let i = 0; i < secs * 60; i++) {
       sm.update(1 / 60, { tillerTarget: clamp(norm180(twaOf(sm.boat) - twa) * 1.2 - sm.boat.r * 0.8, -25, 25) });
-      for (const e of sm.events) if (e.type === 'tack' || e.type === 'gybe') said.push(e.violent ? 'BOMA DI COLPO' : e.type === 'tack' ? 'VIRATA' : 'STRAMBATA');
+      for (const e of sm.events) if (e.type === 'tack' || e.type === 'gybe') said.push(e.violent ? 'BOMA DI COLPO' : e.type === 'tack' ? 'VIRATA' : 'ABBATTUTA');
       said.push(...sm.lines.splice(0).map((l) => l.text));
     }
     return said;
@@ -600,15 +600,15 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   const said1 = sail(tk1, 0.5, -42);
   check(said1.includes('Aspetta, non eravamo pronti!'), `virata prima del «pronti!» (${CALL.answer} s): "Aspetta, non eravamo pronti!"`);
   const gy = called(150, -150);
-  check(inOrder(gy.said, 'Pronti a strambare?', 'Pronti!', 'Strambo!', 'STRAMBATA') && !gy.said.includes('BOMA DI COLPO'),
-    `strambata chiamata, vele automatiche: randa cazzata al centro, il boma passa piano (${gy.said.filter((t) => !t.includes(' NODI')).join(' → ')})`);
+  check(inOrder(gy.said, 'Pronti ad abbattere?', 'Pronti!', 'Abbatto!', 'ABBATTUTA') && !gy.said.includes('BOMA DI COLPO'),
+    `abbattuta chiamata, vele automatiche: randa cazzata al centro, il boma passa piano (${gy.said.filter((t) => !t.includes(' NODI')).join(' → ')})`);
   const gy0 = make(150); sail(gy0, 15, 150); const said2 = sail(gy0, 15, -150);
-  check(said2.includes('BOMA DI COLPO') && said2.includes('Attenti al boma!'), 'strambata senza avvisare: il boma passa di colpo, "Attenti al boma!"');
-  // chiamata la virata, fatta la strambata (e viceversa): l'equipaggio se ne accorge
+  check(said2.includes('BOMA DI COLPO') && said2.includes('Attenti al boma!'), 'abbattuta senza avvisare: il boma passa di colpo, "Attenti al boma!"');
+  // chiamata la virata, fatta l'abbattuta (e viceversa): l'equipaggio se ne accorge
   const wr = make(150); sail(wr, 15, 150); wr.announce('tack'); const said4 = sail(wr, 2, 150).concat(sail(wr, 15, -150));
   const wr2 = make(42); sail(wr2, 15, 42); wr2.announce('gybe'); const said5 = sail(wr2, 2, 42).concat(sail(wr2, 12, -42));
-  check(said4.includes('Ma non si virava?') && said5.includes('Ma non si strambava?') && wr.message.includes('MA HAI STRAMBATO'),
-    'chiamata una manovra e fatta l\'altra: "Ma non si virava?", "Ma non si strambava?"');
+  check(said4.includes('Ma non si virava?') && said5.includes('Ma non si abbatteva?') && wr.message.includes('MA HAI ABBATTUTO'),
+    'chiamata una manovra e fatta l\'altra: "Ma non si virava?", "Ma non si abbatteva?"');
   // modalita' vocale spenta: niente chiamate ne' proteste, i messaggi di sempre
   const off = make(42); off.settings.voices = 2; sail(off, 15, 42); off.announce('tack');
   const saidOff = sail(off, 12, -42);
@@ -616,11 +616,11 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     `modalità vocale spenta: nessuna chiamata, nessuna protesta (${saidOff.filter((t) => !t.includes(' NODI')).join(' → ')}, "${off.message}")`);
   // ma l'8 resta "randa al centro", senza parole: con le vele automatiche il boma passa piano
   const q = make(150); q.settings.voices = 2; sail(q, 15, 150); q.announce('gybe');
-  const saidQ = sail(q, 4, 150), readyQ = q.call?.ready && q.message.includes('ORA STRAMBA'); sail(q, 12, -150, saidQ);
+  const saidQ = sail(q, 4, 150), readyQ = q.call?.ready && q.message.includes('ORA ABBATTI'); sail(q, 12, -150, saidQ);
   const q0 = make(150); q0.settings.voices = 2; sail(q0, 15, 150); const saidQ0 = sail(q0, 15, -150);
   const qm = make(150); qm.settings.voices = 2; qm.autoTrim = false; sail(qm, 2, 150); qm.announce('gybe');
   const qs = make(150); qs.settings.voices = 2; sail(qs, 2, 150); qs.announce('gybe'); qs.settings.voices = 0; sail(qs, 0.1, 150);
-  check(readyQ && saidQ.includes('STRAMBATA') && !saidQ.includes('BOMA DI COLPO') && !saidQ.some((t) => /[a-z]/.test(t) && !t.includes(' NODI'))
+  check(readyQ && saidQ.includes('ABBATTUTA') && !saidQ.includes('BOMA DI COLPO') && !saidQ.some((t) => /[a-z]/.test(t) && !t.includes(' NODI'))
     && saidQ0.includes('BOMA DI COLPO') && qm.message.includes('CAZZA LA RANDA') && !qs.call,
     'modalità vocale spenta: con l\'8 la randa va al centro e il boma passa piano, senza l\'8 passa di colpo');
   const ex = make(42); sail(ex, 5, 42); ex.announce(); const said3 = sail(ex, CALL.wait + 2, 42);
@@ -682,7 +682,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   sm.lines.length = 0; sm.talk('istruttore', 'Bolina larga verso il salvagente, puntandolo un paio di metri di lato'); tick(sm, voice);
   T += 0.5; sm.announce(); tick(sm, voice);
   const order = heard.map((h) => h.text).join(' | ');
-  check(/^Bolina larga[^|]* \| Pronti a (virare|strambare)\?$/.test(order), `la chiamata del timoniere interrompe l'istruttore (${order})`);
+  check(/^Bolina larga[^|]* \| Pronti (a virare|ad abbattere)\?$/.test(order), `la chiamata del timoniere interrompe l'istruttore (${order})`);
   Object.defineProperty(globalThis, 'performance', { value: realPerf, configurable: true, writable: true });
 }
 
@@ -691,8 +691,8 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
 {
   const cases = [
     ['Pronti a virare?', 'tack'], ['pronti ad virare', 'tack'], ['pronti a girare', 'tack'], ['Pronti a strambare', 'gybe'],
-    ['pronti a vira', 'tack'], ['viro', 'goTack'], ['Virò!', 'goTack'], ['strambo', 'goGybe'], ['pronti', ''], ['vira la barca', 'goTack'],
-    ['ora vado a virare', ''], ['pronti astrambare', 'gybe'], ['pronti a stambare', 'gybe'], ['Pronti alla strambata', 'gybe'],
+    ['pronti a vira', 'tack'], ['viro', 'goTack'], ['Virò!', 'goTack'], ['abbatto', 'goGybe'], ['pronti', ''], ['vira la barca', 'goTack'],
+    ['ora vado a virare', ''], ['pronti astrambare', 'gybe'], ['pronti a stambare', 'gybe'], ['Pronti ad abbattere?', 'gybe'], ['pronti a battere', 'gybe'], ['pronti all\'abbattuta', 'gybe'], ['abbatto', 'goGybe'], ['Abbatti!', 'goGybe'], ['Pronti alla strambata', 'gybe'],
     ['pronti avvirare', 'tack'], ['pronti a sdrambare', 'gybe'], ['Strambò', 'goGybe'],
     ['Vele in bando!', 'bandoOn'], ['lascia andare le scotte', 'bandoOn'], ['molla tutto', 'bandoOn'], ['riprendi le scotte', 'bandoOff'],
     ['issa lo spi', 'spiUp'], ['ammaina lo spinnaker', 'spiDown'], ['farfalla', 'wingOn'], ['togli la farfalla', 'wingOff'],
@@ -765,10 +765,10 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     while (!run.done && t < 400) {
       const st = run.step.title, b = sm.boat;
       let want = TARGET[st];
-      if (st === 'PRONTI A VIRARE?' || st === 'PRONTI A STRAMBARE?') { if (!opts.noCall && !sm.call) sm.announce(st.includes('VIRARE') ? 'tack' : 'gybe'); want = Math.abs(twaOf(b)); }
+      if (st === 'PRONTI A VIRARE?' || st === 'PRONTI AD ABBATTERE?') { if (!opts.noCall && !sm.call) sm.announce(st.includes('VIRARE') ? 'tack' : 'gybe'); want = Math.abs(twaOf(b)); }
       if (opts.noCall && st === 'PRONTI A VIRARE?') { side = -side; want = 45; }
-      // in strambata si poggia appena oltre la poppa, poi si riprende il gran lasco: girando forte la barca ripasserebbe il vento
-      if (st === 'VIRA' || st === 'STRAMBA') { if (flipped !== run.i) { flipped = run.i; side = -side; } want = st === 'VIRA' ? 45 : 168; }
+      // in abbattuta si poggia appena oltre la poppa, poi si riprende il gran lasco: girando forte la barca ripasserebbe il vento
+      if (st === 'VIRA' || st === 'ABBATTI') { if (flipped !== run.i) { flipped = run.i; side = -side; } want = st === 'VIRA' ? 45 : 168; }
       if (st === 'NUOVE MURE') want = run.def.id === 'virata' ? 45 : 150;
       sm.update(1 / 30, { tillerTarget: clamp(norm180(twaOf(b) - side * want) * 1.2 - b.r * 0.8, -25, 25) });
       run.update(sm);
@@ -922,8 +922,23 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     go(200); const far = n; go(80); const msg = sp.message; go(70); go(200); go(80);
     go(9);
     const solid = len(sub(sp.boat.pos, c)) > 14 && /SCOGLI|SECCA/.test(sp.message);
-    check(far === 0 && n === 1 && /MADONNINA DELLE STRAMBE DI PIONA/.test(msg) && lakeD.depth(at(60)) > 4 && solid && !lake.shrine,
-      `Madonnina delle strambe di Piona: si trova sotto i 90 m, una volta sola; gli scogli fermano la barca; con ${f1(lakeD.depth(at(60)))} m di fondo a 60 m; a Iseo non c'e'`);
+    check(far === 0 && n === 1 && /MADONNINA DELLE STRAMBE DI PIONA/.test(msg) && lakeD.depth(at(60)) > 4 && solid && lake.shrine.kind === 'madonnina',
+      `Madonnina delle strambe di Piona: si trova sotto i 90 m, una volta sola; gli scogli fermano la barca; con ${f1(lakeD.depth(at(60)))} m di fondo a 60 m`);
+    // Toline: la madonnina sulla riva e, al largo, le boe dell'Universita' che non si sfiorano
+    const st = new Simulation(lake), m = lake.shrine, B = lake.station, saw = [], say0 = st.say.bind(st);
+    st.say = (t, ...o) => { saw.push(t); say0(t, ...o); };        // spostando la barca di colpo "VIRATA" copre gli altri messaggi
+    const heard = (t) => saw.splice(0).some((q) => q.includes(t));
+    const put = (p, hd, u = 0) => { Object.assign(st.boat, { pos: { ...p }, heading: hd, u, v: 0, r: 0 }); st.update(1 / 60, {}); return st.stats.stationHits; };
+    put(add(m, mul(dirVec(m.out), 75)), 200);
+    const found = heard('MADONNINA DEL TOLINE') && !st.aground;
+    const n0 = put(add(B[0], { x: 0, y: 60 }), 90), warned = heard('PASSA AL LARGO');
+    const n1 = put(add(B[0], { x: 0, y: 12 }), 90), n2 = put(add(B[0], { x: 0, y: 6 }), 90), brushed = heard('SFIORATE');
+    const n3 = put(add(B[0], { x: 0, y: 300 }), 90);
+    put(add(B[0], { x: 0, y: 12 }), 180, 3);
+    let gap = 1e9; for (let i = 0; i < 300; i++) { st.boat.heading = 180; st.boat.u = Math.max(1, st.boat.u); st.update(1 / 60, {}); gap = Math.min(gap, len(sub(add(st.boat.pos, mul(dirVec(st.boat.heading), 3.75)), B[0]))); if (st.message.includes('URTATO')) break; }
+    const sm2 = new Simulation(lake), gapMark = Math.min(...[0, 1].flatMap((k) => { sm2.settings.windFrom = k; sm2.reset(); return sm2.marks.map((q) => len(sub(q, B[0]))); }));
+    check(found && n0 === 0 && warned && n1 === 0 && n2 === 1 && brushed && n3 === 1 && st.message.includes('URTATO') && st.stats.stationHits >= 2 && lake.depth(B[0]) > 25 && gapMark > 200 && !lakeD.station,
+      `Toline: madonnina trovata a 75 m senza toccare il fondo; boe dell'Universita': avviso a 60 m, a 12 m niente, sfiorate a 6 m, urtate di prua; ${f0(lake.depth(B[0]))} m di fondo, a ${f0(gapMark)} m dalla boa di regata piu' vicina`);
   }
   const dg = new Simulation(lakeD), st0 = lakeD.startPoint(), out = dirVec(lakeD.shoreOut);
   const corridor = lakeD.base.moorings.every((m) => { const r = sub(m, st0), a = r.x * out.x + r.y * out.y; return a < -60 || a > 260 || Math.abs(r.x * out.y - r.y * out.x) >= 24; });

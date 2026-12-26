@@ -143,7 +143,7 @@ export function buildForest(lake, u, light) {
     if (!t.poplar) { put(t.x, t.y, h, t.size, false, v); continue; }
     for (const [up, k] of [[0, 0.42], [0.2, 0.40], [0.4, 0.36], [0.6, 0.30], [0.76, 0.24]]) put(t.x, t.y, h + up * t.size, t.size * k, false, v);
   }
-  // cespugli e alberi intorno al tempietto di Piona: x lungo la riva, z verso l'acqua, quota dei piedi, altezza
+  // cespugli e alberi intorno al tempietto di Piona o alla madonnina di Toline: x lungo la riva, z verso l'acqua, quota dei piedi, altezza
   if (lake.shrine) {
     const o = dirVec(lake.shrine.out);
     for (const [x, z, h, size] of lake.shrine.trees) {
@@ -151,7 +151,7 @@ export function buildForest(lake, u, light) {
       put(px, py, Math.max(size < 3 ? h - size * 0.3 : h, lake.height(px, py)), size, false, rng.unit());
     }
     // il bosco del promontorio scende fitto fin dietro gli scogli
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < (lake.shrine.kind === 'chapel' ? 420 : 0); i++) {
       const x = rng.range(-75, 75), z = -rng.range(9, 80), px = lake.shrine.x + o.x * z - o.y * x, py = lake.shrine.y + o.y * z + o.x * x, h = lake.height(px, py);
       if (taken.has(cell(px, py)) || h < 0.5) continue;
       put(px, py, h, rng.range(4, 9), rng.unit() < 0.06, rng.unit());
