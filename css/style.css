@@ -173,8 +173,8 @@ body.touch #touchUI { display: block; position: fixed; inset: 0; pointer-events:
 #tbar button { pointer-events: auto; }
 #tbar button { height: 34px; padding: 0 8px; border-radius: 8px; font-size: 11px; font-weight: 700; letter-spacing: .3px;
   background: rgba(8, 18, 31, .72); border: 1px solid rgba(255, 255, 255, .2); }
-#tbar #tMob { line-height: 1.05; background: rgba(170, 28, 20, .78); border-color: rgba(255, 120, 100, .5); }
-#tbar button:active, #tbar button.on, #tbar #tMob.on { background: rgba(242, 140, 26, .9); }
+#tbar #tLess { background: rgba(20, 90, 60, .85); border-color: rgba(130, 230, 170, .5); }
+#tbar button:active, #tbar button.on, #tbar #tLess.on { background: rgba(242, 140, 26, .9); }
 #tiller { position: absolute; left: var(--sl); bottom: var(--sb); width: min(42vw, 420px); height: 78px; pointer-events: auto; touch-action: none;
   background: rgba(8, 18, 31, .62); border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px; }
 #tiller .rail { position: absolute; left: 26px; right: 26px; top: 50%; height: 6px; margin-top: 2px; background: rgba(255, 255, 255, .22); border-radius: 3px; }
@@ -199,8 +199,8 @@ body:not(.auto-trim) #sheets { display: grid; grid-template-columns: repeat(6, c
 body:not(.auto-trim) #sheets :is(.calls, .acts) { display: contents; }
 body:not(.auto-trim) #sheets .calls button { width: auto; min-width: 0; padding: 0 4px; }
 body:not(.auto-trim) #sheets button[data-k] { grid-column: span 3; }
-/* gavitello, pontile e bando in tre sulla stessa riga: una riga in piu' finirebbe sotto i filetti */
-body:not(.auto-trim) #sheets :is(#tGav, #tPier, #tBando) { grid-column: span 2; min-width: 0; padding: 0 1px; font-size: 9px; letter-spacing: 0; }
+/* vento e bando in tre sulla stessa riga: una riga in piu' finirebbe sotto i filetti */
+body:not(.auto-trim) #sheets :is(#tWindDn, #tWindUp, #tBando) { grid-column: span 2; min-width: 0; padding: 0 1px; font-size: 9px; letter-spacing: 0; }
 body:not(.auto-trim) #sheets .cols { grid-column: 7; grid-row: 1 / 4; gap: 5px; }
 .sheet { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 90px; padding: 6px;
   background: rgba(8, 18, 31, .62); border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; }
@@ -234,7 +234,7 @@ body.touch #markPtr { width: 58px; height: 58px; }
 /* la voce ha il suo pulsante col nome: il fumetto negli strumenti sarebbe un doppione */
 body.touch #talk { display: none; }
 /* tasti nascosti: resta solo quello per rimetterli, dov'era */
-body.nokeys :is(#tbar button:not(#tHide), #sheets, #sound, #mic, #ask) { visibility: hidden; }
+body.nokeys :is(#tbar button:not(#tHide), #sheets, #sound, #mic, #ask, #extra) { visibility: hidden; }
 body.nokeys #sheets button { pointer-events: none; }
 @media (min-height: 521px) { body.touch:not(.auto-trim) #tell { bottom: calc(var(--sb) + 184px); } }
 #tbar button:first-child { min-width: 34px; }
@@ -410,3 +410,35 @@ body.touch #ask { display: block; position: absolute; right: 96px; top: 8px; wid
   body:not(.touch) #menu .starts button { margin-top: 12px; }
 }
 @media (max-height: 640px) { body:not(.touch) #menuRows .row { padding: 2px 0; font-size: 14px; } }
+/* lezioni ed esercizi: verdi, per distinguerli dai comandi */
+#keys button[data-code=KeyL] { background: rgba(20, 90, 60, .9); border-color: rgba(130, 230, 170, .6); }
+#keys button[data-code=KeyL]:hover { background: rgba(30, 120, 80, .95); }
+#keys button[data-code=KeyL].on { background: rgba(214, 120, 20, .92); border-color: #ffb45c; }
+#freeEx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+#freeEx b { color: #82e6aa; font-size: 14px; letter-spacing: .5px; margin-right: 6px; }
+.card #freeEx button { flex: 1; margin: 0; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 15px; color: #fff; white-space: nowrap;
+  background: rgba(20, 90, 60, .85); border: 1px solid rgba(130, 230, 170, .5); }
+.card #freeEx button:hover { background: rgba(30, 120, 80, .95); }
+#freeEx kbd { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 4px; background: #eef1f4; color: #15202b; box-shadow: 0 2px 0 #9aa5b1; font: 700 12px "Avenir Next", "Segoe UI", Arial, sans-serif; }
+body.touch #freeEx kbd { display: none; }
+/* telefono e tablet: zoom e tipo di timone a sinistra, accanto alla mappa */
+#extra { position: absolute; left: var(--sl); top: calc(var(--st) + 250px); width: 160px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#extra button { pointer-events: auto; height: 36px; padding: 0 2px; border-radius: 8px; font-size: 11px; font-weight: 700; line-height: 1.05;
+  background: rgba(8, 18, 31, .72); border: 1px solid rgba(255, 255, 255, .2); }
+#extra button:active { background: rgba(242, 140, 26, .9); }
+#tSteer { grid-column: 1 / 3; }
+@media (max-height: 520px) {
+  /* su una riga sola: sotto arrivano i consigli dell'istruttore */
+  #extra { left: calc(var(--sl) + 106px); top: calc(var(--st) + 94px); width: auto; grid-template-columns: 34px 34px 52px; gap: 3px; }
+  #extra button { height: 33px; padding: 0; font-size: 9.5px; letter-spacing: 0; }
+  #extra #tSteer { grid-column: auto; font-size: 9px; }
+  body.touch :is(#message, #status, #alarm) { left: calc(var(--sl) + var(--left) + 20px); }
+  #tbar #tLess.on { font-size: 9px; }
+  body:has(#instruments.open) #extra { display: none; }
+  .card #freeEx button { min-height: 34px; font-size: 12px; }
+  #freeEx { gap: 6px; margin-bottom: 6px; }
+  #freeEx b { font-size: 11px; }
+}
+/* schermi bassi, in lezione: il posto serve alla spiegazione della tappa (lo zoom resta con due dita) */
+@media (max-height: 345px) { body:has(#tipList .lstep) #extra { display: none; } #tbar #tLess.on { font-size: 8px; } }
+@media (max-height: 330px) { body:has(#tLess.on) #extra { display: none; } }

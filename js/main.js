@@ -4,7 +4,7 @@ import { Lake } from './lake.js';
 import { Simulation, WINDS } from './sim.js';
 import { World } from './world.js';
 import { HUD } from './hud.js';
-import { KeyPanel } from './keys.js';
+import { KeyPanel, exerciseKey } from './keys.js';
 import { Audio } from './audio.js';
 import { Voice } from './voice.js';
 import { Ear } from './listen.js';
@@ -218,9 +218,27 @@ async function main() {
   }
   const lessonAgain = () => startLesson(lesson.def);
   const lessonNext = () => { const i = LESSONS.indexOf(lesson.def); startLesson(LESSONS[Math.min(LESSONS.length - 1, i + 1)]); };
-  const lessonList = () => { sim.paused = false; endLesson(); show('lessons'); };
-  $('lessonsBtn').onclick = () => show('lessons');
-  $('lessonsBack').onclick = () => show('menu');
+  // l'elenco di lezioni ed esercizi: dal menu, o dal mare (L). Dal mare il gioco aspetta e, senza scegliere, riprende com'era
+  let listFrom = 'menu', wasPaused = false;
+  const openLessons = (from) => {
+    listFrom = from;
+    if (!from) { wasPaused = sim.paused; sim.paused = true; }
+    $('lessonsBack').firstChild.textContent = from ? 'TORNA AL MENU' : 'TORNA IN MARE';
+    show('lessons');
+  };
+  const closeLessons = () => { if (!listFrom) sim.paused = wasPaused; show(listFrom); };
+  /** Esercizio libero (uomo a mare, gavitello, pontile): dal mare comincia dov'e' la barca, dal menu davanti alla base. */
+  const startExercise = (code) => {
+    if (listFrom) startSailing(); else { endLesson(); sim.paused = false; sim.replay = null; show(''); }
+    const now = exerciseKey(sim, null);          // uno lasciato aperto da una lezione
+    if (now?.[0] === code) return;
+    if (now) command(now[0]);
+    command(code);
+  };
+  for (const b of document.querySelectorAll('#freeEx button')) b.onclick = () => startExercise(b.dataset.k);
+  const lessonList = () => { sim.paused = false; endLesson(); openLessons('menu'); };
+  $('lessonsBtn').onclick = () => openLessons('menu');
+  $('lessonsBack').onclick = closeLessons;
   $('leAgain').onclick = lessonAgain;
   $('leNext').onclick = lessonNext;
   $('leList').onclick = lessonList;
@@ -257,8 +275,10 @@ async function main() {
       case 'Digit9': case 'Numpad9': voice.unlock(); sim.announce('tack'); break;   // "pronti a virare?"
       case 'Digit8': case 'Numpad8': voice.unlock(); sim.announce('gybe'); break;   // "pronti ad abbattere?"
       case 'ArrowDown': case 'ArrowUp': centering = true; break;
-      case 'KeyJ': sim.toggleBackMain(-1); break;      // ... a sinistra
-      case 'KeyL': sim.toggleBackMain(1); break;       // ... a dritta
+      case 'KeyJ': sim.toggleBackMain(-(sim.boat.mainSide || 1)); break;      // ... dal lato opposto
+      case 'KeyL': { const ex = exerciseKey(sim, lesson); if (ex) command(ex[0]); else openLessons(''); break; }   // lezioni ed esercizi, o fine dell'esercizio
+      case 'WindDown': case 'WindUp': { const n = st.windIndex + (code === 'WindUp' ? 2 : 0); if (n >= 1 && n <= WINDS.length) command('Digit' + n); break; }
+      case 'ZoomIn': case 'ZoomOut': world.zoom = clamp(world.zoom * (code === 'ZoomIn' ? 1 / 1.12 : 1.12), 0.35, 5); break;
       case 'KeyF': st.triangle = !st.triangle; sim.say(st.triangle ? 'TRIANGOLO DEI VENTI: REALE, APPARENTE E VELOCITÀ DELLA BARCA' : 'TRIANGOLO DEI VENTI NASCOSTO', 'info'); break;
       case 'KeyO': st.dirtyAir = !st.dirtyAir; sim.say(st.dirtyAir ? "ARIA SPORCA: IL VENTO DISTURBATO CHE LE VELE LASCIANO SOTTOVENTO" : 'ARIA SPORCA NASCOSTA', 'info'); break;
       case 'KeyT':
@@ -302,7 +322,8 @@ async function main() {
     if (overlay === 'lessons') {
       const n = +e.code.replace(/^(Digit|Numpad)/, '');
       if (n >= 1 && n <= LESSONS.length) startLesson(LESSONS[n - 1]);
-      if (e.code === 'Escape') show('menu');
+      if (['Enter', 'Digit0', 'Period'].includes(e.code)) { e.preventDefault(); startExercise(e.code); }
+      if (e.code === 'Escape' || e.code === 'KeyL') closeLessons();
       return;
     }
     if (overlay === 'lessonEnd') {
@@ -313,7 +334,7 @@ async function main() {
     }
     if (overlay === 'menu') {
       const rows = hud.menuRows(sim.settings).length;
-      if (e.code === 'KeyL') { show('lessons'); return; }
+      if (e.code === 'KeyL') { openLessons('menu'); return; }
       if (e.code === 'ArrowUp') { hud.menuRow = (hud.menuRow + rows - 1) % rows; show('menu'); }
       if (e.code === 'ArrowDown') { hud.menuRow = (hud.menuRow + 1) % rows; show('menu'); }
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') changeSetting(hud.menuRow, e.code === 'ArrowRight' ? 1 : -1);
@@ -321,6 +342,9 @@ async function main() {
       if (e.code === 'KeyH') { helpReturn = 'menu'; show('help'); }
       return;
     }
+    // zoom: conta il segno scritto sul tasto, che cambia posto da una tastiera all'altra (con Cmd e Ctrl ingrandisce il browser)
+    const plus = e.key === '+' || (e.key === '=' && e.code === 'Equal');
+    if (plus || e.key === '-') { if (!e.metaKey && !e.ctrlKey) command(plus ? 'ZoomIn' : 'ZoomOut'); return; }
     keys.add(e.code);
     if (e.repeat) return;
     command(e.code);
@@ -422,7 +446,7 @@ async function main() {
     });
     el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - at > 700) fn(); });
   };
-  for (const b of document.querySelectorAll('#tbar button[data-k], #sheets .acts button, #sheets .calls button')) tap(b, () => command(b.dataset.k));
+  for (const b of document.querySelectorAll('#tbar button[data-k], #extra button, #sheets .acts button, #sheets .calls button')) tap(b, () => command(b.dataset.k));
   // via tutti i pulsanti per guardare la barca e il lago: restano la barra, gli strumenti e questo per rimetterli
   tap($('tHide'), () => {
     const off = document.body.classList.toggle('nokeys');

@@ -20,6 +20,8 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - Una raggiera di 1080 direzioni × 72 distanze (la metà delle direzioni sui telefoni), curvatura della Terra compresa; colori per quota (bosco, pascoli, roccia, neve oltre i 3000 m) e foschia che cresce con la distanza.
   - Si rifà con `python3 tools/prepara_sfondo.py data/dongo CARTELLA_CACHE` (`data` per Iseo).
 - **Istruzioni (H):** nella schermata iniziale c'è un pulsante giallo con la H che spiega come aprirle, adesso o mentre si naviga. Sul computer H è anche il primo dei tasti a sinistra, giallo, e non sparisce mai per mancanza di posto. Su telefoni e tablet c'è una H gialla negli strumenti, in alto a sinistra. Aprendole il gioco va in pausa come con P, e ci resta anche dopo averle chiuse: si riparte con P o con RIPARTI.
+- **Comandi ed esercizi separati:** fra i tasti ci sono solo i comandi. Gli esercizi (uomo a mare, gavitello, pontile) e le nove lezioni stanno dietro a un tasto verde solo, LEZIONI GUIDATE (L anche in mare). Mentre l'elenco è aperto il gioco aspetta. Un esercizio scelto dal mare comincia dov'è la barca, dal menu davanti alla base. Durante l'esercizio lo stesso tasto diventa ANNULLA, MOLLA GAVITELLO o MOLLA LE CIME. INVIO, 0 e il punto fanno ancora partire subito gli esercizi.
+- **Timone, vento e zoom fra i tasti:** tipo di timone (B), un gradino di vento in meno o in più (il tasto disegnato è il numero 1…6 che dà quel vento), zoom lontano o vicino (− e +, si tengono premuti). Sul telefono zoom e timone sono accanto alla mappa e il vento in basso a destra; sugli schermi più bassi, in lezione, zoom e timone lasciano il posto alla spiegazione.
 - **Tasti cliccabili sul computer** (`js/keys.js`): a sinistra, sotto gli strumenti, i comandi principali da cliccare col mouse, ognuno col disegno del tasto della tastiera che fa la stessa cosa. Timone e scotte valgono finché si tiene premuto; le scotte compaiono solo con le vele manuali.
   - Premendo il tasto sulla tastiera si illumina il pulsante. Arancione = attivo; sbiadito = adesso non serve (per esempio lo spi di bolina).
   - NASCONDI TASTI (TAB) li toglie e MOSTRA TASTI li rimette; la scelta resta per le volte dopo. Coi tasti in vista la riga in basso spiega il mouse.
@@ -71,7 +73,7 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
   - quanto ci vuole, con la barra tutta da una parte finché si va indietro, poi barra per tenere 50° dal vento: si riparte a 1,5 nodi in 18 s con 6 nodi, 8 s con 10, 5 s con 15. Con la barra al centro si resta fermi;
   - non vale con la randa scontrata (la manovra la fa l'allievo) né arrivando sul gavitello (lì si arriva apposta prua al vento);
   - con le vele manuali le scotte e il fiocco a collo (U, fiocco in cappa) restano all'allievo.
-- **Randa scontrata** (K dal lato dov'è il boma, J a sinistra, L a dritta; sul telefono SCONTRA RANDA): l'esercizio per uscire dall'angolo morto e andare in retromarcia.
+- **Randa scontrata** (K dal lato dov'è il boma, J dal lato opposto; sul telefono SCONTRA RANDA): l'esercizio per uscire dall'angolo morto e andare in retromarcia.
   - Il marinaio di prua si alza e spinge il boma fuori a 70°; il vento prende la randa dalla parte di fuori, la vela si gonfia al contrario e la barca va indietro.
   - Con 10 nodi la barca va indietro a 1–1,5 nodi in pochi secondi; scadendo senza far niente farebbe 0,3–0,4 nodi.
   - La prua cade dalla parte del boma: scontrata a dritta, la prua va a dritta e si riparte mure a sinistra, col boma già dalla parte giusta.
@@ -231,7 +233,7 @@ Un percorso a tappe come a scuola, in nove lezioni: le andature, la virata, l'ab
 - Le lezioni nuove si aggiungono in `LESSONS` di `js/lessons.js`.
 
 ## Uomo a mare
-- **Comandi:** INVIO sul computer, UOMO A MARE sul telefono (nella barra in alto); di nuovo per annullare l'esercizio.
+- **Comandi:** INVIO sul computer, oppure LEZIONI GUIDATE (L) → UOMO A MARE; lo stesso pulsante, o di nuovo INVIO, annulla l'esercizio.
 - **Il lancio:** l'istruttore butta in acqua dalla poppa il salvagente anulare arancione, con le fasce bianche, la cima e l'asta galleggiante con la bandierina, che si vede da lontano.
   - In acqua il salvagente scarroccia col vento (circa il 3% della velocità del vento: 9 m al minuto con 10 nodi).
   - Il freccione diventa arancione e indica il salvagente anche con gli aiuti spenti: è il braccio di chi a prua non lo perde di vista. Sparisce sotto i 12-20 m, quando il salvagente si vede bene.
@@ -261,7 +263,7 @@ Un percorso a tappe come a scuola, in nove lezioni: le andature, la virata, l'ab
 
 ## Gavitello (rientro alla base)
 L'esercizio di fine lezione: si rientra e si prende il gavitello della scuola a prua, arrivando prua al vento quasi fermi.
-- **Comandi:** 0 sul computer, GAVITELLO in basso a destra sul telefono; di nuovo per annullare. Ormeggiati, lo stesso tasto (MOLLA GAVITELLO sul telefono) lo molla, e si riparte riprendendo le scotte.
+- **Comandi:** 0 sul computer, oppure LEZIONI GUIDATE (L) → GAVITELLO; di nuovo per annullare. Ormeggiati, lo stesso tasto (MOLLA GAVITELLO sul telefono) lo molla, e si riparte riprendendo le scotte.
 - **Il gavitello:** palla arancione di 65 cm con la fascia bianca e l'anello d'acciaio in cima, 215 m al largo e 75 m a sud del pontile, fuori dal campo d'ormeggio. Sottovento, sia con l'Ora sia col Sover, c'è acqua libera per risalire di bolina senza passare tra le barche; dista 55 m dalla rotta di uscita.
   - Si vede sempre; sulla mappa è un pallino bianco col centro arancione.
   - Durante l'esercizio il freccione lo indica (anche con gli aiuti spenti), negli strumenti ci sono il tempo e la distanza, e le boe del percorso aspettano.
@@ -288,7 +290,7 @@ L'esercizio di fine lezione: si rientra e si prende il gavitello della scuola a 
 
 ## Pontile (attracco e partenza)
 Attracco e partenza a vela, senza motore, al pontile delle due basi (`js/pier.js`, il tratto è `landing` in `sites.js`).
-- **Comandi:** il punto (.) sul computer, PONTILE in basso a destra sul telefono, «attracco al pontile» a voce; di nuovo per annullare. Ormeggiati, lo stesso tasto (MOLLA LE CIME sul telefono, «molla le cime» a voce) fa ripartire.
+- **Comandi:** il punto (.) sul computer, oppure LEZIONI GUIDATE (L) → PONTILE, «attracco al pontile» a voce; di nuovo per annullare. Ormeggiati, lo stesso tasto (MOLLA LE CIME sul telefono, «molla le cime» a voce) fa ripartire.
 - **La regola:** si arriva sempre dal lato sottovento, col vento in prua, così la barca si ferma da sola. Il resto lo decide come il vento prende il pontile:
   - **Castro, di prua:** l'Ora e il Sover prendono il pontile di traverso. Si arriva con la prua sulle due bitte della piattaforma in testa, dal lato nord con l'Ora e dal lato sud col Sover;
   - **Dongo, di fianco:** la Breva e il Tivano corrono quasi lungo il braccio esterno del porticciolo (9° di differenza). Si accosta dalla parte del lago, paralleli al pontile.
@@ -400,7 +402,7 @@ Si riconoscono da soli (schermo touch) e si usano in orizzontale; in verticale c
 - **CAZZA / LASCA** in basso a destra, per randa e fiocco, si tengono premuti. Compaiono solo con le vele manuali; la barretta arancione mostra quanto è cazzata la scotta e la tacca verde la regolazione giusta.
 - **Pulsanti in alto:**
   - ☰ apre il menu (vento, raffiche, Ora o Sover, timone, barca, aiuti, voci);
-  - VISTA, VELE AUTO/MAN., RIDUCI/AUMENTA, UOMO A MARE, MOVIOLA, PAUSA;
+  - VISTA, VELE AUTO/MAN., RIDUCI/AUMENTA, LEZIONI GUIDATE, MOVIOLA, PAUSA;
   - VOCE SÌ / VOCE NO accende e spegne la modalità vocale (vedi "Voci a bordo");
   - NASCONDI TASTI toglie tutti i pulsanti e lascia barra e strumenti; al suo posto resta MOSTRA TASTI, che li rimette.
   - Rispondono quando si alza il dito, anche mentre un altro dito tiene la barra (`tap` in main.js): il "click" del secondo dito sull'iPhone può non arrivare.

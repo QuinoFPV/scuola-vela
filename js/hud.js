@@ -1,4 +1,5 @@
 // Strumenti e indicazioni sopra la scena: pannelli HTML e piccoli disegni su canvas.
+import { exerciseKey, windStep } from './keys.js';
 import { Vector3 } from './vendor/three.module.min.js';
 import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec } from './physics.js';
 import { Coach, WINDS, DIRECTIONS, STEERING, MARK_NAMES, MARK_NEAR, MARK_FAR } from './sim.js';
@@ -134,7 +135,7 @@ export class HUD {
     else if (sim.paused) st.textContent = this.touch ? 'PAUSA  ·  tocca RIPARTI per continuare' : 'PAUSA  ·  trascina col tasto destro per girare intorno alla barca  ·  P per ripartire';
     else st.textContent = '';
     // coi tasti cliccabili in vista qui sotto basta dire cosa fa il mouse
-    if (!this.touch) $('footer').textContent = this.keyPanel && !this.keyPanel.off ? `Vista: ${CAMERAS[world.mode]}   ·   mouse: trascina per il timone, tasto destro per girare intorno, rotella per lo zoom` : `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   . pontile   ·   H comandi   ·   ESC menu`;
+    if (!this.touch) $('footer').textContent = this.keyPanel && !this.keyPanel.off ? `Vista: ${CAMERAS[world.mode]}   ·   mouse: trascina per il timone, tasto destro per girare intorno, rotella per lo zoom` : `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}L lezioni guidate   ·   H istruzioni   ·   ESC menu`;
   }
 
   /** Freccione giallo verso la prossima boa (con gli aiuti). Da lontano sta sopra la boa e la indica; se la boa e'
@@ -207,7 +208,7 @@ export class HUD {
     const now = performance.now();
     if (!this.panels || now - this.panelsT > 1000) {
       this.panelsT = now;
-      this.panels = ['instruments', 'keys', 'dial', 'map', 'tips', 'tell', 'controls', 'tiller', 'sheets', 'tbar']
+      this.panels = ['instruments', 'keys', 'dial', 'map', 'tips', 'tell', 'controls', 'tiller', 'sheets', 'tbar', 'extra']
         .map((id) => $(id)).filter((el) => el.offsetParent !== null).map((el) => el.getBoundingClientRect());
     }
     // lungo il raggio dal centro: [entrata, uscita] nella fascia di ogni asse
@@ -271,13 +272,14 @@ export class HUD {
       b.classList.toggle('on', mine);
       b.style.display = sim.gav?.moored || sim.pier?.phase === 'moored' || sim.replay !== null || (quiet && (kind === 'tack' || !sim.autoTrim)) ? 'none' : '';
     }
-    $('tMob').classList.toggle('on', !!sim.mob);
-    const gavB = HUD.put('tGav', sim.gav?.moored ? 'MOLLA GAVITELLO' : 'GAVITELLO');
-    gavB.classList.toggle('on', !!sim.gav);
-    gavB.style.display = sim.mob ? 'none' : '';
-    const pierB = HUD.put('tPier', sim.pier?.phase === 'moored' ? 'MOLLA LE CIME' : 'PONTILE');
-    pierB.classList.toggle('on', !!sim.pier);
-    pierB.style.display = sim.mob ? 'none' : '';
+    // lezioni ed esercizi dietro a un pulsante solo; durante un esercizio lo annulla o molla gli ormeggi
+    const ex = exerciseKey(sim, this.lesson);
+    HUD.put('tLess', ex ? ex[1] : 'LEZIONI GUIDATE').classList.toggle('on', !!ex);
+    for (const [id, d, sign] of [['tWindDn', -1, '−'], ['tWindUp', 1, '+']]) {
+      const w = windStep(sim, d);
+      HUD.put(id, w ? `VENTO\u00a0${sign} ${w[1]}\u00a0NODI` : `VENTO\u00a0${sign}`).style.opacity = w ? '' : '.5';
+    }
+    HUD.put('tSteer', ['TIMONE: SEMPLICE', 'TIMONE: REALE', 'TIMONE: RUOTA'][steering]);
     HUD.put('tReplay', sim.replay !== null ? 'DIRETTA' : 'MOVIOLA').classList.toggle('on', sim.replay !== null);
     const lap = sim.lapStart !== null ? `  ·  giro ${((sim.time - sim.lapStart) / 60) | 0}:${String(((sim.time - sim.lapStart) | 0) % 60).padStart(2, '0')}` : '';
     const mob = sim.mobShown, gav = sim.pier ? sim.pier.plan.spot : sim.gav ? sim.gavShown : null, m = mob ?? gav ?? sim.marks[sim.nextMark];
