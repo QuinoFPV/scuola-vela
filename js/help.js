@@ -75,6 +75,7 @@ const SECTIONS = [
     { t: 'Girare intorno e zoom', k: [['tasto destro', 'trascina'], ['rotella', 'zoom']], b: [['un dito', 'gira'], ['due dita', 'zoom']],
       d: 'Per guardare la barca da ogni parte, da vicino o da lontano.' },
     { t: 'Nascondere i tasti', touch: true, b: [['NASCONDI TASTI', 'in alto']], d: 'Toglie tutti i pulsanti per guardare la barca e il lago: restano la barra e gli strumenti. MOSTRA TASTI li rimette.' },
+    { t: 'Tasti sullo schermo', k: [['TAB']], desk: true, d: 'A sinistra i comandi principali da cliccare col mouse, ognuno col suo tasto della tastiera. TAB li nasconde e li rimette.' },
     { t: 'Moviola', k: [['R']], b: [['MOVIOLA', 'in alto']], d: 'Gli ultimi 20 secondi al rallentatore; di nuovo per tornare in diretta.' },
     { t: 'Pausa', k: [['P']], b: [['PAUSA', 'in alto']], d: 'Ferma tutto; la vista si può girare per spiegare.' },
     { t: 'Aiuti dell\'istruttore', k: [['I']], b: MENU, d: 'Consigli, filetti del fiocco e regolazione ideale delle scotte.' },

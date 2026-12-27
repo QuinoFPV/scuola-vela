@@ -365,3 +365,19 @@ body.nokeys #sheets button { pointer-events: none; }
 #rotate .phone { font-size: 56px; display: inline-block; animation: turn 2.4s ease-in-out infinite; }
 #rotate h2 { margin: 18px 0 6px; font-size: 22px; }
 @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+/* computer: i comandi principali a sinistra, col tasto disegnato accanto al nome (js/keys.js) */
+#keys { position: absolute; left: 18px; width: 330px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#keys.c3 { width: 470px; grid-template-columns: repeat(3, 1fr); }
+#keys.off { width: 160px; grid-template-columns: 1fr; }
+body.touch #keys { display: none; }
+#keys button { display: flex; align-items: center; gap: 6px; height: 25px; padding: 0 6px 0 4px; pointer-events: auto; cursor: pointer; overflow: hidden;
+  color: #fff; background: rgba(8, 18, 31, .62); border: 1px solid rgba(255, 255, 255, .16); border-radius: 7px; font: 700 10.5px "Avenir Next", "Segoe UI", Arial, sans-serif; text-align: left; white-space: nowrap; }
+#keys.c3 button { font-size: 9.6px; gap: 5px; padding-right: 3px; }
+#keys button:hover { background: rgba(40, 70, 105, .85); }
+#keys kbd { flex: none; min-width: 19px; height: 17px; padding: 0 4px; border-radius: 4px; background: #eef1f4; color: #15202b; box-shadow: 0 2px 0 #9aa5b1;
+  font: 800 10px/17px "Avenir Next", "Segoe UI", Arial, sans-serif; text-align: center; margin-top: -2px; }
+#keys button.on { background: rgba(214, 120, 20, .92); border-color: #ffb45c; }
+#keys button.held { background: rgba(60, 130, 200, .95); }
+#keys button.held kbd { transform: translateY(1px); box-shadow: 0 1px 0 #9aa5b1; }
+#keys button.dim { opacity: .5; }
+@media (max-height: 740px) { body:not(.touch) #instruments { line-height: 19px; } body:not(.touch) #tips { min-height: 64px; } }

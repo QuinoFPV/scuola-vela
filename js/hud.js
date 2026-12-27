@@ -133,7 +133,8 @@ export class HUD {
     else if (this.heard && time - this.heard.at < 3 && !sim.paused) st.textContent = `🎤 «${this.heard.text.slice(-48)}»`;
     else if (sim.paused) st.textContent = this.touch ? 'PAUSA  ·  trascina col dito per girare intorno alla barca' : 'PAUSA  ·  trascina col tasto destro per girare intorno alla barca  ·  P per ripartire';
     else st.textContent = '';
-    if (!this.touch) $('footer').textContent = `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   . pontile   ·   H comandi   ·   ESC menu`;
+    // coi tasti cliccabili in vista qui sotto basta dire cosa fa il mouse
+    if (!this.touch) $('footer').textContent = this.keyPanel && !this.keyPanel.off ? `Vista: ${CAMERAS[world.mode]}   ·   mouse: trascina per il timone, tasto destro per girare intorno, rotella per lo zoom` : `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}INVIO uomo a mare   ·   0 gavitello   ·   . pontile   ·   H comandi   ·   ESC menu`;
   }
 
   /** Freccione giallo verso la prossima boa (con gli aiuti). Da lontano sta sopra la boa e la indica; se la boa e'
@@ -206,7 +207,7 @@ export class HUD {
     const now = performance.now();
     if (!this.panels || now - this.panelsT > 1000) {
       this.panelsT = now;
-      this.panels = ['instruments', 'dial', 'map', 'tips', 'tell', 'controls', 'tiller', 'sheets', 'tbar']
+      this.panels = ['instruments', 'keys', 'dial', 'map', 'tips', 'tell', 'controls', 'tiller', 'sheets', 'tbar']
         .map((id) => $(id)).filter((el) => el.offsetParent !== null).map((el) => el.getBoundingClientRect());
     }
     // lungo il raggio dal centro: [entrata, uscita] nella fascia di ogni asse

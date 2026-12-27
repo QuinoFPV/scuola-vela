@@ -19,6 +19,10 @@ Il simulatore della scuola Sportaction sul Lago d'Iseo (e, in una seconda versio
 - **Montagne lontane** (`js/horizon.js`, `horizon.bin` nei dati di ogni lago): oltre il terreno di ±10 km l'orizzonte continua fino a 60 km con le quote reali (Terrarium), quindi in fondo al lago si vedono i monti veri nella loro direzione.
   - Una raggiera di 1080 direzioni × 72 distanze (la metà delle direzioni sui telefoni), curvatura della Terra compresa; colori per quota (bosco, pascoli, roccia, neve oltre i 3000 m) e foschia che cresce con la distanza.
   - Si rifà con `python3 tools/prepara_sfondo.py data/dongo CARTELLA_CACHE` (`data` per Iseo).
+- **Tasti cliccabili sul computer** (`js/keys.js`): a sinistra, sotto gli strumenti, i comandi principali da cliccare col mouse, ognuno col disegno del tasto della tastiera che fa la stessa cosa. Timone e scotte valgono finché si tiene premuto; le scotte compaiono solo con le vele manuali.
+  - Premendo il tasto sulla tastiera si illumina il pulsante. Arancione = attivo; sbiadito = adesso non serve (per esempio lo spi di bolina).
+  - NASCONDI TASTI (TAB) li toglie e MOSTRA TASTI li rimette; la scelta resta per le volte dopo. Coi tasti in vista la riga in basso spiega il mouse.
+  - Si adattano all'altezza della finestra: due colonne, tre se è bassa, e se non bastano spariscono i meno importanti (ordine in `DROP`). Sui telefoni non ci sono.
 - **Sorpresa sul Lago di Como** (`js/shrine.js`, pianta in `sites.js`): la «Madonnina delle strambe di Piona», il tempietto col crocifisso sugli scogli della riva ovest di Piona (46.11886 N, 9.31270 E), circa 2,4 km a sud-est della base di Dongo.
   - Il gioco non lo annuncia. La prima volta che si passa a meno di 90 m compaiono un saluto e tre rintocchi di campana (`checkShrine` in sim.js, `bell` in audio.js); ricominciando con N si può ritrovare.
   - Gli scogli sono solidi. Lì davanti il fondo è abbassato (`sinkShelf` in lake.js), perché il modello del terreno aveva un gradino a pelo d'acqua.

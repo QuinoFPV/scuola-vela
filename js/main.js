@@ -4,6 +4,7 @@ import { Lake } from './lake.js';
 import { Simulation, WINDS } from './sim.js';
 import { World } from './world.js';
 import { HUD } from './hud.js';
+import { KeyPanel } from './keys.js';
 import { Audio } from './audio.js';
 import { Voice } from './voice.js';
 import { Ear } from './listen.js';
@@ -244,6 +245,7 @@ async function main() {
     switch (code) {
       case 'Escape': sim.paused = false; sim.replay = null; endLesson(); show('menu'); break;
       case 'KeyH': sim.paused = true; helpReturn = ''; show('help'); break;
+      case 'Tab': keyPanel?.toggle(); break;           // tasti cliccabili a sinistra: via e di nuovo
       case 'Space': sim.toggleBando(); break;          // vele in bando: scotte libere, di nuovo per riprenderle
       case 'KeyK': sim.toggleBackMain(0); break;       // randa scontrata dal lato dov'e' il boma, di nuovo per mollarla
       case 'KeyY': sim.toggleFarfalla(); break;        // andatura a farfalla, di nuovo per riportare il fiocco
@@ -288,7 +290,10 @@ async function main() {
     }
   }
 
+  const keyPanel = TOUCH ? null : new KeyPanel(command, keys);      // i tasti cliccabili a sinistra, solo sul computer
+  hud.keyPanel = keyPanel;
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'Tab' && !overlay) e.preventDefault();
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
     if (overlay === 'help') {
       if (e.code === 'KeyH' || e.code === 'Escape') { show(helpReturn); if (!helpReturn) sim.paused = false; }
@@ -504,6 +509,7 @@ async function main() {
     const s = sim.shown, quiet = sim.paused || sim.replay !== null;
     audio.set({ aws: quiet ? 0 : s.aws, speed: quiet ? 0 : speedKn(s), luff: quiet ? 0 : Math.max(s.mainLuff, s.jibLuff * (1 - s.jibFurl), s.spiLuff * s.spiUp), winching: (c.main || 0) > 0 || (c.jib || 0) > 0 }, dt);
     hud.refresh(sim, world, now / 1000);
+    keyPanel?.refresh(sim, lesson);
     renderer.render(world.scene, world.camera);
     frames++; fpsT += Math.max(0, raw);
     if (fpsT > 2) {
