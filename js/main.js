@@ -62,7 +62,7 @@ async function main() {
   sim.applyWind(); sim.reset();
   sim.autoTrim = true;                         // si parte sempre con le vele regolate in automatico
   const world = new World(renderer, lake, { light: TOUCH });
-  // cambia barca: disegno e fisica insieme. J/70 e 470 hanno solo la barra, e il 470 non ha terzaroli
+  // cambia barca: disegno e fisica insieme. le altre barche hanno solo la barra, e le derive non hanno terzaroli
   function setBoat(i) {
     const st = sim.settings, B = BOATS[i];
     st.boat = i;

@@ -219,7 +219,7 @@ Deriva olimpica in due, col trapezio. Si sceglie alla riga BARCA (o col tasto V)
 - **Scuffia:** oltre 50° di sbandamento il 470 non torna più su. Con le vele regolate non succede fino a 25 nodi; succede con un'abbattuta di colpo sopra i 20 nodi circa, con le scotte cazzate a mano al traverso con 30 nodi, o con lo spi al traverso con 30 nodi.
   - Scuffiati si finisce in acqua, le scotte vanno in bando e lo spi viene giù. Dopo 40 secondi la barca si rovescia del tutto.
   - Si raddrizza col 9 (sul telefono RADDRIZZA LA BARCA, a voce "raddrizza la barca"): chi timona nuota intorno alla poppa e sale sulla deriva, l'altra persona tiene la prua verso il vento. Ci vogliono circa 13 secondi, 22 se è rovesciata. Poi si risale e si riprendono le scotte (SPAZIO). L'acqua a bordo frena finché non esce camminando.
-  - Si spegne dal menu, riga SCUFFIA, che compare solo col 470: lo sbandamento allora si ferma a 55°. Protagonist e J/70 non scuffiano.
+  - Si spegne dal menu, riga SCUFFIA, che compare solo con le derive: lo sbandamento allora si ferma a 55°. Protagonist e J/70 non scuffiano.
   - Nelle lezioni conta come errore. Dalla vista del timone, da scuffiati, si guarda da fuori.
 - **Deriva mobile:** Z la alza e X la abbassa, di mezza corsa alla volta (sul telefono ALZA DERIVA e GIÙ DERIVA al posto di RIDUCI e AUMENTA; a voce "alza la deriva", "deriva a metà", "giù la deriva"). Si parte con la deriva tutta giù. Sul computer la posizione si legge nella riga delle vele.
   - Di bolina serve tutta giù: con 15 nodi il guadagno verso il vento è 4,3 nodi, 3,9 a metà e 0,7 tutta su, con 36° di scarroccio.
@@ -229,13 +229,17 @@ Deriva olimpica in due, col trapezio. Si sceglie alla riga BARCA (o col tasto V)
 - **Prove:** la polare del 470 è nella serie principale; `node test/selftest.mjs d470` rifà manovre, esercizi e lezioni col 470. Le tre serie (senza nome, `j70`, `d470`) si possono lanciare insieme.
 - **Fonti:** misure dalla classe (https://en.wikipedia.org/wiki/470_(dinghy) e regole World Sailing); resistenza, raddrizzamento e velocità da Masuyama e Ogihara, "Science of the 470 Sailing Performance", Journal of Sailing Technology, 2020.
 
-## Quarta barca: Laser 4000 (per ora solo la fisica)
-Deriva in due col gennaker, un trapezio e le terrazze. Ci sono misure, velocità e manovre (`useSpec('l4000')` in `js/physics.js`); disegno e scelta nel menu arrivano dopo, quindi nel gioco non si vede ancora.
+## Quarta barca: Laser 4000
+Deriva in due col gennaker, un trapezio e le terrazze. Si sceglie alla riga BARCA (o col tasto V), su tutti e due i laghi. Fisica `useSpec('l4000')`, disegno nella scheda `L4000` di `js/boat.js`, vele e scritte in `js/textures.js`.
+- **Disegno:** nostro, fatto sulle misure note; forma dello scafo, posizione dell'albero, larghezze della randa e lama sono stimate. Terrazze di tubo e rete, vele di laminato chiaro tutte steccate, puntone sopra il boma al posto del vang, colori inventati (viola, giallo e rosso).
+- **Equipaggio:** con poco vento si sta dentro lo scafo, poi ci si sposta sulle terrazze; chi è a prua esce al trapezio dal bordo della terrazza.
+- **Gennaker (E):** esce il bompresso e il fiocco resta su. Abbattuta pulita con 10 e 15 nodi, a rischio con 20; con 25 si scuffia.
+- **Deriva:** la lama si sfila verso l'alto (Z e X, come il 470).
 - **Misure:** 4,64 × 1,50 m, 2,30 con le terrazze fuori, scafo allestito 107 kg, circa 265 kg con le due persone; randa 10,8 m², fiocco 3,9 m², gennaker 17,1 m² sul bompresso. Il fiocco resta su anche col gennaker.
 - **Velocità, stimata:** una polare pubblicata non c'è. Si parte dalla fisica del 470 con le misure vere del Laser 4000, e il risultato si controlla coi compensi di regata inglesi (Portsmouth Yardstick: 973 il 470, 911 e poi 926 il Laser 4000, cioè dal 5 al 7% più veloce). Qui è più veloce del 6,6% con 6 nodi e del 6,7% con 10; con 15, quando plana, del 12%.
 - **In poppa si scende a zig-zag:** l'angolo migliore è intorno a 140° dal vento, non la poppa piena. Con 15 nodi a 138° plana a 11 nodi.
 - **Manovre:** al gavitello si orza a 11/11/10/8 m con 6/10/15/20 nodi, al pontile come il 470; per l'uomo a mare le vele vanno in bando a 20 m con 10 nodi e a 15 con 20.
-- **Scuffia:** oltre 48°; si rovescia del tutto dopo 12 secondi invece di 40 (un tempo scelto da noi: le prove in acqua dicono solo che succede in fretta).
+- **Scuffia:** si raddrizza col 9, in due sulla lama. Succede oltre 48°; si rovescia del tutto dopo 12 secondi invece di 40 (un tempo scelto da noi: le prove in acqua dicono solo che succede in fretta).
 - **Prove:** la velocità è nella serie principale; `node test/selftest.mjs l4000` rifà manovre, esercizi e lezioni.
 - **Fonti:** https://en.wikipedia.org/wiki/Laser_4000, boat-specs.com, boats.com (prova del 2002), regole di classe 2009, elenchi Portsmouth Yardstick della RYA.
 

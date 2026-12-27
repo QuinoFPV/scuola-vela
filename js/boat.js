@@ -2,7 +2,7 @@
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib, Spec } from './physics.js';
-import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W } from './textures.js';
+import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -38,7 +38,7 @@ const J70 = {
   MS_BOOM: 2.58, MS_Z: 1.65, MS_Y: 0.44,
   WINCH_Z: 1.1, WINCH_IN: 0.38, CAR_Z: -0.45, CAR_IN: 0.36, CAR_UP: 0.12,
   HELM_Z: 2.4, TRIM_Z: 1.5, JIB_Z: 0.85, GRIND_Z: 0.8, BOW_Z: -2.2, BOW_X: 0.38, FOURTH_Z: 0.25,
-  SPRIT_Z: -4.95, SPRIT_X: 0.1, SPRIT_Y: 0.72, KITE_Y: 9.75,
+  SPRIT_Z: -4.95, SPRIT_X: 0.1, SPRIT_Y: 0.72, KITE_Y: 9.75, KITE: { k: 1, end: 2.6 },
   halfBeam: (t) => t < 0.62 ? BEAM / 2 * Math.pow(Math.sin(t / 0.62 * Math.PI / 2), 0.76) : BEAM / 2 * (1 - 0.2 * ((t - 0.62) / 0.38) ** 2),
   sheer: (t) => 0.57 + 0.22 * Math.pow(1 - t, 1.2),
   keelLine: (t) => -0.03 + 0.02 * t - 0.23 * Math.sin(Math.PI * Math.pow(t, 0.85)),
@@ -47,11 +47,13 @@ const J70 = {
 // boma a 1,05 m dal piede, inferitura 5,75, base 2,60; strallo e trapezio a 5 m; tangone 1,90. Pozzetto aperto fino al
 // paraonde davanti all'albero, casse di riserva di spinta sui lati, dove ci si siede; in due, senza winch ne' draglie.
 const even = (list) => list.map((v, i) => [i / (list.length - 1), v]);
+const alongKeel = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, ya] = K[i], [b, yb] = K[i + 1]; return ya + (yb - ya) * (t - a) / (b - a); };
 const W470 = even([0.01, 0.335, 0.55, 0.7, 0.785, 0.825, 0.835, 0.82, 0.775, 0.69, 0.575]);
 const K470 = [[0, 0.3], [0.015, 0.1], [0.043, -0.02], [0.149, -0.097], [0.255, -0.135], [0.362, -0.15], [0.468, -0.15], [0.574, -0.137], [0.681, -0.113], [0.787, -0.077], [0.894, -0.033], [1, 0.01]];
 const D470 = {
   LOA: 4.7, BEAM: 1.69, MAST_Z: -0.73, BOOM_Y: 1.0, HEAD_Y: 6.7, MAST_TOP: 6.78, BOOM_L: 2.68, MAIN_W: D470_MAIN_W, MAST_R: 0.034,
   STAY0: V(0, 0.5, -2.2), STAY1: V(0, 4.95, -0.73), TACK: V(0, 0.56, -2.16), JIB_FOOT: 1.93, JIB_HEAD: 0.89,
+  DINGHY: true, BOARD_UP: 0,
   COCKPIT_Z: -0.92, FLOOR_Y: 0.09, SIDE_DECK: 0.4, CAMBER: 0.09, sideDeck: (t) => 0.4 - 0.12 * clamp((t - 0.75) / 0.25, 0, 1),
   RUDDER_Z: 2.44, TILLER_L: 1.15, TILLER_Y: 0.36, EXT_L: 0.95,
   MS_BOOM: 1.45, MS_Z: 0.72, MS_Y: 0.36,
@@ -61,11 +63,33 @@ const D470 = {
   SPI: { pole: 1.9, y: 1.15, foot: 2.75, clewY: 1.35, from: 0.9, head: 5.1, ahead: [0.55, 0.3], depth: 1.45, headZ: 0.55, clear: [1.2, 0.7, 1.6], out: 0.35, lee: 1.15, end: [0.7, 0.4, 1.5] },
   halfBeam: (t) => Math.max(0.01, mainChord(t, W470)),
   sheer: (t) => 0.32 + 0.14 * (1 - t) ** 2,
-  keelLine: (t) => { let i = 0; while (i < K470.length - 2 && t > K470[i + 1][0]) i++; const [a, ya] = K470[i], [b, yb] = K470[i + 1]; return ya + (yb - ya) * (t - a) / (b - a); },
+  keelLine: (t) => alongKeel(K470, t),
+};
+// Laser 4000 (4,64 x 1,50 m; con le terrazze 2,30): prua fine, poppa larga e piatta, pozzetto aperto a poppa; albero di 7,1 m,
+// bompresso che rientra, lama che si sfila in su. Sulle terrazze ci si siede, dal loro bordo si esce al trapezio.
+// Disegno nostro sulle misure note: posizione dell'albero, forma dello scafo e della lama sono stimate dalle foto.
+const W4000 = even([0.01, 0.2, 0.36, 0.5, 0.605, 0.68, 0.725, 0.745, 0.75, 0.74, 0.715]);
+const K4000 = [[0, 0.12], [0.02, -0.02], [0.08, -0.09], [0.2, -0.135], [0.35, -0.155], [0.5, -0.15], [0.65, -0.125], [0.8, -0.085], [1, -0.02]];
+const L4000 = {
+  LOA: 4.64, BEAM: 1.5, MAST_Z: -0.72, BOOM_Y: 1.05, HEAD_Y: 7.05, MAST_TOP: 7.15, BOOM_L: 2.62, MAIN_W: L4000_MAIN_W, MAST_R: 0.034,
+  STAY0: V(0, 0.45, -2.2), STAY1: V(0, 5.35, -0.72), TACK: V(0, 0.52, -2.16), JIB_FOOT: 1.78, JIB_HEAD: 0.95,
+  DINGHY: true, BOARD_UP: 0.5,
+  COCKPIT_Z: -0.62, FLOOR_Y: 0.12, SIDE_DECK: 0.24, CAMBER: 0.07, sideDeck: (t) => 0.24 - 0.06 * clamp((t - 0.75) / 0.25, 0, 1),
+  RUDDER_Z: 2.42, TILLER_L: 1.1, TILLER_Y: 0.36, EXT_L: 1.2,
+  MS_BOOM: 1.4, MS_Z: 0.68, MS_Y: 0.16,
+  WINCH_Z: 0.1, WINCH_IN: 0.3, CAR_Z: -0.02, CAR_IN: 0.2, CAR_UP: 0.08,
+  HELM_Z: 1.2, TRIM_Z: 0.35, BOW_Z: -1.3, BOW_X: 0.1, TRAPEZE_Y: 5.3, THWART_Y: 0.3,
+  // terrazze: mezza larghezza al bordo, da prua a poppa
+  RACK: { x: 1.15, z0: -0.2, z1: 1.85 },
+  WAVE: [1.9, 0.8], HELM_EYE: [0.75, 1.2, 1.5],
+  SPRIT_Z: -3.75, SPRIT_X: 0.07, SPRIT_Y: 0.44, KITE_Y: 6.15, KITE: { k: 0.63, end: 1.5 },
+  halfBeam: (t) => Math.max(0.01, mainChord(t, W4000)),
+  sheer: (t) => 0.34 + 0.09 * (1 - t) ** 2,
+  keelLine: (t) => alongKeel(K4000, t),
 };
 // spinnaker della Protagonist: tangone, quota, base, bugna, penna, quanto sta davanti, grasso, distanze dalla randa in poppa
 const SPI = { pole: 3.25, y: 1.25, foot: 6.0, clewY: 2.3, from: 1.6, head: 9.39, ahead: [1.1, 0.6], depth: 2.7, headZ: 1.0, clear: [2.2, 1.2, 3], out: 0.6, lee: 1.6, end: [1.15, 0.75, 3.3] };
-const SHAPES = { protagonist: PROTAGONIST, j70: J70, d470: D470 };
+const SHAPES = { protagonist: PROTAGONIST, j70: J70, d470: D470, l4000: L4000 };
 
 // Le misure della barca in uso: chi le importa vede sempre quelle attuali. useShape le cambia tutte insieme.
 export let D;
@@ -88,6 +112,13 @@ export function deckY(t, x) {
   const b = Math.max(0.01, halfBeam(t)), u = clamp(x / b, -1, 1);
   return sheer(t) + (D.CAMBER ?? 0.06) * (1 - u * u) * Math.min(1, b / 0.6);
 }
+/** Bordo dove ci si siede e da dove si esce al trapezio, alla quota z: la falchetta o, se ci sono, la terrazza. */
+const railAt = (z) => { const t = tAt(z); return D.RACK ? { x: D.RACK.x, y: sheer(t) + 0.13 } : { x: halfBeam(t), y: sheer(t) }; };
+/** Quota del piano dove si sta a x metri dal centro: coperta, poi la terrazza che sale un poco verso il bordo. */
+const seatY = (z, x) => {
+  const t = tAt(z), h = halfBeam(t), e = Math.abs(x);
+  return !D.RACK || e <= h ? deckY(t, clamp(x, -h, h)) : sheer(t) + 0.03 + 0.1 * clamp((e - h) / (D.RACK.x - h), 0, 1);
+};
 export function waterlineHalf(t) {
   const top = sheer(t), bot = keelLine(t);
   if (bot >= 0) return 0.05;
@@ -261,7 +292,7 @@ export class BoatModel {
     this.parts = this.tilt.children.filter((o) => !before.has(o));
   }
 
-  /** 470, J/70, Protagonist nera (SPORTACTION.IT sul fiocco), bianca (ITA 09) o Marvelia (bianca e blu, col guidone sulla randa). */
+  /** Laser 4000, 470, J/70, Protagonist nera (SPORTACTION.IT sul fiocco), bianca (ITA 09) o Marvelia (bianca e blu, col guidone sulla randa). */
   setStyle(style) {
     if (this.style === style) return;
     this.style = style;
@@ -273,7 +304,7 @@ export class BoatModel {
     this.jibMat.map = k('jib', () => sailTexture(style, false));
     this.hullMat.map = k('hull', () => hullTexture(style));
     this.spiMat.map = k('spi', () => spiTexture(style));
-    const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
+    const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'l4000' ? 'LASER 4000' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
     this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70)); m.needsUpdate = true; });
     for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
@@ -302,7 +333,7 @@ export class BoatModel {
     const transom = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.2, side: THREE.DoubleSide });
     this.tilt.add(mesh(geometry(tp, ti, null, tn), transom));
     if (this.shape === 'j70') { this.buildJ70Foils(); this.buildHelm(); return; }
-    if (this.shape === 'd470') { this.build470Foils(); this.buildHelm(); return; }
+    if (D.DINGHY) { this.build470Foils(); this.buildHelm(); return; }
     // chiglia con bulbo e timone
     const keelMat = std(0x121212, 0.45);
     const fin = mesh(new THREE.BoxGeometry(0.12, 1.3, 0.9), keelMat); fin.position.y = -1.05; this.tilt.add(fin);
@@ -325,7 +356,8 @@ export class BoatModel {
     for (const y of [0.12, 0.42]) { const g = mesh(new THREE.BoxGeometry(0.07, 0.04, 0.12), std(0xd1d1d1, 0.2, 1)); g.position.set(0, y, -0.02); this.rudderPivot.add(g); }
   }
 
-  /** 470: deriva a lama tutta giu' (1 m sotto lo scafo), pala appesa fuori dallo specchio di poppa. */
+  /** 470 e Laser 4000: deriva a lama tutta giu' (1 m sotto lo scafo), pala appesa fuori dallo specchio di poppa. La lama del
+   *  4000 e' dritta e sporge dalla scassa, perche' si sfila verso l'alto. */
   build470Foils() {
     const foil = (top, bottom, w0, w1, back, thick, mat) => {
       const sh = new THREE.Shape([[0, top], [w0, top], [back + w1, bottom + 0.04], [back + w1 - 0.05, bottom], [back + 0.05, bottom], [back, bottom + 0.05]].map(([x, y]) => new THREE.Vector2(x, y)));
@@ -335,7 +367,7 @@ export class BoatModel {
     const white = std(0xf4f4f2, 0.25), dark = std(0x23262b, 0.4);
     // ruota intorno al perno, in basso e avanti nella scassa: alzandola la punta va verso poppa
     this.board = new THREE.Group(); this.board.position.set(0, 0, -0.26); this.tilt.add(this.board);
-    const plate = foil(0.1, -1.1, 0.46, 0.29, 0.1, 0.018, white); plate.position.set(0.009, 0, -0.08); this.board.add(plate);
+    const plate = D.BOARD_UP ? foil(0.4, -1.12, 0.33, 0.27, 0.03, 0.022, white) : foil(0.1, -1.1, 0.46, 0.29, 0.1, 0.018, white); plate.position.set(0.009, 0, -0.08); this.board.add(plate);
     this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
     const blade = foil(0.12, -0.74, 0.25, 0.22, 0.03, 0.016, white); blade.position.set(0.008, 0, -0.02); this.rudderPivot.add(blade);
     for (const sd of [-1, 1]) { const cheek = mesh(new THREE.BoxGeometry(0.012, 0.36, 0.2), dark); cheek.position.set(sd * 0.022, 0.24, 0.07); this.rudderPivot.add(cheek); }
@@ -403,6 +435,7 @@ export class BoatModel {
     this.tilt.add(mesh(geometry(cp, ci), new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.6, side: THREE.DoubleSide })));
     if (this.shape === 'j70') { this.buildJ70Deck(); return; }
     if (this.shape === 'd470') { this.build470Deck(); return; }
+    if (this.shape === 'l4000') { this.build4000Deck(); return; }
     // tuga bassa e arrotondata
     const shape = new THREE.Shape(), w = 1.45 / 2, h = 0.25, r = 0.15;
     shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r);
@@ -518,8 +551,47 @@ export class BoatModel {
     box(2 * innerAt(MS_Z) + 0.02, 0.05, 0.17, 0, MS_Y - 0.03, MS_Z, white);
   }
 
+  /** Laser 4000: terrazze di tubo e rete ai lati, antiscivolo, scassa corta della lama, cinghie, tubo del gennaker a prua. */
+  build4000Deck() {
+    const white = std(0xf4f4f2, 0.3), grey = std(0x9aa3ab, 0.9), black = std(0x1b1c1f, 0.7), alu = std(0xc4c9ce, 0.3, 0.8), add = (m) => { this.tilt.add(m); return m; };
+    const net = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.95, side: THREE.DoubleSide }), { x: rx, z0, z1 } = D.RACK, N = 12;
+    const strip = (from, to, za, zb, mat, up) => {
+      // striscia tra due linee (x in funzione di z), appoggiata su coperta o terrazza
+      const pos = [], idx = [];
+      for (let k = 0; k <= N; k++) {
+        const z = za + (zb - za) * k / N;
+        for (const x of [from(z), to(z)]) pos.push(x, seatY(z, x) + up, z);
+        if (k) { const q = (k - 1) * 2; if (to(z) > from(z)) idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+      }
+      return add(mesh(geometry(pos, idx), mat));
+    };
+    const hb = (z) => halfBeam(tAt(z)), rail = (z, sd) => V(sd * rx, seatY(z, rx) + 0.01, z);
+    for (const sd of [-1, 1]) {
+      strip((z) => sd * (hb(z) + 0.001), (z) => sd * rx, z0, z1, net, 0.005);
+      // tubo del bordo con gli angoli tondi, tre traverse che entrano nello scafo e la fascia imbottita dove ci si siede
+      const inn = (z) => V(sd * (hb(z) - 0.12), seatY(z, hb(z) - 0.12) + 0.02, z);
+      const path = new THREE.CatmullRomCurve3([inn(z0 + 0.02), V(sd * (rx - 0.12), seatY(z0, rx - 0.12) + 0.01, z0 + 0.01), rail(z0 + 0.14, sd), rail((z0 + z1) / 2, sd), rail(z1 - 0.14, sd), V(sd * (rx - 0.12), seatY(z1, rx - 0.12) + 0.01, z1 - 0.01), inn(z1 - 0.02)], false, 'catmullrom', 0.25);
+      add(mesh(new THREE.TubeGeometry(path, 60, 0.021, 8), alu));
+      const mid = (z0 + z1) / 2; add(rod(inn(mid), rail(mid, sd).add(V(0, -0.03, 0)), 0.017, alu));
+      strip((z) => sd * (rx - 0.2), (z) => sd * (rx - 0.015), z0 + 0.12, z1 - 0.12, grey, 0.022);
+      // antiscivolo sui passavanti, cinghie nel pozzetto, bottazzo, passascotte
+      strip((z) => sd * (hb(z) - deckIn(tAt(z)) + 0.04), (z) => sd * (hb(z) - 0.03), -0.55, 2.15, grey, 0.005);
+      add(rod(V(sd * 0.16, 0.26, 0.5), V(sd * 0.2, 0.22, 2.1), 0.014, black, 6));
+      const line = []; for (let k = 0; k <= 30; k++) { const t = k / 30; line.push(V(sd * (halfBeam(t) + 0.003), sheer(t) - 0.01, -HL + LOA * t)); }
+      add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 60, 0.013, 6), std(0x2b2f86, 0.5)));
+      const tl = tAt(D.CAR_Z), blk = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.025, 12), black);
+      blk.rotation.z = Math.PI / 2; blk.position.set(sd * (halfBeam(tl) - D.CAR_IN), sheer(tl) + D.CAR_UP - 0.01, D.CAR_Z); add(blk);
+    }
+    const box = (w, h, l, x, y, z, mat) => { const m = mesh(new THREE.BoxGeometry(w, h, l), mat); m.position.set(x, y, z); return add(m); };
+    box(0.09, 0.2, 0.52, 0, FLOOR_Y + 0.1, -0.17, white); box(0.15, 0.02, 0.44, 0, FLOOR_Y + 0.004, D.MS_Z, grey);
+    // bocca del calzino da cui esce il gennaker, sulla coperta di prua
+    const zc = -1.55, mouth = mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 20), black); mouth.scale.set(1.5, 0.75, 1); mouth.position.set(-0.17, deckY(tAt(zc), 0.17) + 0.07, zc); add(mouth);
+    const sock = mesh(new THREE.CylinderGeometry(0.1, 0.06, 0.8, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x2b2f86, roughness: 0.9, side: THREE.DoubleSide }));
+    sock.rotation.x = -Math.PI / 2; sock.scale.set(1.5, 1, 0.6); sock.position.set(-0.17, deckY(tAt(-1.15), 0.17) + 0.05, -1.15); add(sock);
+  }
+
   buildRig() {
-    const j70 = this.shape === 'j70', d470 = this.shape === 'd470';
+    const j70 = this.shape === 'j70', d470 = !!D.DINGHY;
     const paint = j70 ? std(0x17181b, 0.25, 0.2) : d470 ? std(0xb4b9be, 0.35, 0.7) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
     this.tilt.add(rod(V(0, j70 ? 0.9 : d470 ? FLOOR_Y : 1.0, mz), V(0, D.MAST_TOP, mz), D.MAST_R ?? 0.06, paint, 12));
     if (j70) {
@@ -537,8 +609,8 @@ export class BoatModel {
       // una crocetta, sartie e i cavi del trapezio (li muove updateTrapeze); niente paterazzo
       this.trapWire = []; this.trapHandle = [];
       for (const s of [-1, 1]) {
-        const tc = tAt(-0.43), chain = V(s * (halfBeam(tc) - 0.05), sheer(tc) + 0.03, -0.43), sp = V(s * 0.42, 2.76, mz + 0.14);
-        this.tilt.add(rod(V(0, 2.76, mz), sp, 0.011, paint), rod(chain, sp, 0.004, this.lineMat, 5), rod(sp, V(0, STAY1.y, mz), 0.004, this.lineMat, 5));
+        const tc = tAt(-0.43), chain = V(s * (halfBeam(tc) - 0.05), sheer(tc) + 0.03, -0.43), mid = STAY1.y * 0.557, sp = V(s * 0.42, mid, mz + 0.14);
+        this.tilt.add(rod(V(0, mid, mz), sp, 0.011, paint), rod(chain, sp, 0.004, this.lineMat, 5), rod(sp, V(0, STAY1.y, mz), 0.004, this.lineMat, 5));
         const wire = mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 5), this.lineMat), handle = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.12, 8), std(0xd8262c, 0.5));
         this.trapWire.push(wire); this.trapHandle.push(handle); this.tilt.add(wire, handle);
       }
@@ -561,7 +633,9 @@ export class BoatModel {
     const boom = mesh(new THREE.BoxGeometry(d470 ? 0.055 : 0.08, d470 ? 0.075 : j70 ? 0.11 : 0.14, D.BOOM_L), [this.boomMats[0][0], this.boomMats[1][0], plain, plain, plain, plain]);
     boom.position.z = D.BOOM_L / 2 - 0.005;
     this.boomPivot.add(boom);
-    this.boomPivot.add(rod(V(0, -0.03, 0.95), V(0, -0.6, 0.12), 0.018, std(0x262626, 0.4)));
+    // vang sotto il boma; sul Laser 4000 e' un puntone sopra il boma, che lascia libero il pozzetto
+    if (this.shape === 'l4000') this.boomPivot.add(rod(V(0.035, 0.62, 0.05), V(0.035, 0.05, 0.85), 0.014, std(0x262626, 0.4)));
+    else this.boomPivot.add(rod(V(0, -0.03, 0.95), V(0, -0.6, 0.12), 0.018, std(0x262626, 0.4)));
     const boomBlock = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), std(0x151515, 0.4));
     boomBlock.rotation.z = Math.PI / 2; boomBlock.position.set(0, d470 ? -0.07 : -0.17, MS_BOOM); this.boomPivot.add(boomBlock);
     // tela dei terzaroli raccolta sul boma
@@ -583,10 +657,10 @@ export class BoatModel {
       const drum = mesh(new THREE.CylinderGeometry(r, r, 0.13, 16), steel); drum.position.copy(p); this.tilt.add(drum);
       const topc = mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.05, 16), std(0x1f1f1f, 0.5)); topc.position.set(p.x, p.y + 0.09, p.z); this.tilt.add(topc);
     };
-    if (this.shape === 'j70') {
-      for (const sd of [-1, 1]) winch(winchAt(sd), 0.07);
+    if (D.KITE) {
+      if (!D.DINGHY) for (const sd of [-1, 1]) winch(winchAt(sd), 0.07);
       // bompresso di carbonio: esce a dritta dello strallo quando si issa il gennaker
-      this.sprit = mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 10), black); this.tilt.add(this.sprit);
+      this.sprit = mesh(new THREE.CylinderGeometry(D.DINGHY ? 0.025 : 0.035, D.DINGHY ? 0.025 : 0.035, 1, 10), black); this.tilt.add(this.sprit);
     } else if (this.shape === 'protagonist') for (const sd of [-1, 1]) {
       const tops = [V(sd * 0.42, 1.42, -2.92)], mids = [V(sd * 0.42, 1.12, -2.87)];
       for (const z of [-2.15, -1.05, 0.0, 1.05, 2.1]) {
@@ -644,8 +718,8 @@ export class BoatModel {
   bowEye() { return this.tilt.localToWorld(V(0, sheer(0) + 0.03, -HL + 0.15)); }
 
   buildCrew() {
-    this.crew = [new Sailor(0xe62619, 0x26385f, 0xf2f2f2), new Sailor(0xffb80d, this.shape === 'd470' ? 0x24282e : 0xebebeb, 0x1a4db3)];
-    if (this.shape !== 'd470') this.crew.push(new Sailor(0x2a9fd8, 0x2b2b2b, 0xff6a00));      // sul 470 si e' in due
+    this.crew = [new Sailor(0xe62619, 0x26385f, 0xf2f2f2), new Sailor(0xffb80d, D.DINGHY ? 0x24282e : 0xebebeb, 0x1a4db3)];
+    if (!D.DINGHY) this.crew.push(new Sailor(0x2a9fd8, 0x2b2b2b, 0xff6a00));      // sulle derive si e' in due
     this.out = 0;
     if (D.FOURTH_Z !== undefined) this.crew.push(new Sailor(0x6fbf3a, 0x3a4250, 0xf2f2f2));      // sul J/70 si e' in quattro
     for (const p of this.crew) { p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(p.root); }
@@ -675,8 +749,8 @@ export class BoatModel {
       this.tilt.add(m);
       return { mesh: m, R, C, n };
     };
-    this.main = make(14, 10, this.mainMat, this.shape === 'd470');
-    this.jib = make(12, 8, this.jibMat, this.shape === 'd470');
+    this.main = make(14, 10, this.mainMat, !!D.DINGHY);
+    this.jib = make(12, 8, this.jibMat, !!D.DINGHY);
     this.spiSail = make(14, 12, this.spiMat);
     // tangone, braccio e scotta dello spi; fiocco avvolto sullo strallo
     this.spiPole = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 8), std(0xc8ccd0, 0.3, 0.8));
@@ -723,7 +797,8 @@ export class BoatModel {
     this.root.position.set(x, sm.heave, z);
     this.root.rotation.set(0, -rad(s.heading), 0);
     this.tilt.rotation.set(sm.pitch, 0, -(rad(s.heel) + sm.roll));
-    if (this.shape === 'd470') this.board.rotation.x = -rad(78) * (s.cb || 0);
+    // deriva del 470: ruota sul perno; lama del 4000: si sfila in su
+    if (D.BOARD_UP) this.board.position.y = D.BOARD_UP * (s.cb || 0); else if (D.DINGHY) this.board.rotation.x = -rad(78) * (s.cb || 0);
     // scuffiata: sdraiata galleggia alta su un fianco (le casse d'aria), rovesciata un po' meno
     const over = Math.abs(s.heel), lie = clamp((over - 50) / 35, 0, 1);
     this.tilt.position.y = lie * lie * (3 - 2 * lie) * (0.45 - 0.2 * clamp((over - 95) / 70, 0, 1));
@@ -738,10 +813,10 @@ export class BoatModel {
 
     this.updateMain(s, time);
     const clew = this.updateJib(s, time);
-    if (this.sprit && this.shape === 'j70') this.updateGennaker(s, time, dt); else this.updateSpi(s, time);
+    if (D.KITE) this.updateGennaker(s, time, dt); else this.updateSpi(s, time);
     // con lo spi su il fiocco e' avvolto sullo strallo
-    // (sul 470 il fiocco non si avvolge: resta su, sgonfio dietro lo spi)
-    const rolled = s.jibFurl >= 0.5 && this.shape !== 'd470';
+    // (sulle derive il fiocco non si avvolge: resta su, sgonfio dietro lo spi)
+    const rolled = s.jibFurl >= 0.5 && !D.DINGHY;
     this.jib.mesh.visible = this.jibSheetLine.visible = this.jibLead.visible = !rolled;
     this.furled.visible = rolled;
     const a = rad(s.mainAngle);
@@ -755,14 +830,14 @@ export class BoatModel {
     const tl = tAt(D.CAR_Z);
     const car = V(s.jibSide * (halfBeam(tl) - D.CAR_IN), sheer(tl) + D.CAR_UP, D.CAR_Z), wj = winchAt(s.jibSide);
     this.setLine(this.jibSheetLine, clew, car);
-    if (this.shape !== 'd470') this.setLine(this.jibLead, car, V(wj.x - s.jibSide * 0.07, wj.y + 0.02, wj.z - 0.04));
+    if (!D.DINGHY) this.setLine(this.jibLead, car, V(wj.x - s.jibSide * 0.07, wj.y + 0.02, wj.z - 0.04));
     this.pole.visible = s.farfalla;
     if (s.farfalla) this.setLine(this.pole, V(0, 1.35, MAST_Z - 0.08), clew);
 
     // equipaggio sopravento, sporto fuori quando la barca sbanda
     // seduti sul passavanti dalla parte opposta al boma (anche in poppa, quando la barca non sbanda); in virata e in
     // abbattuta passano dall'altra parte in mezzo secondo, mentre il terzo uomo va al winch del fiocco
-    if (this.shape === 'd470') { if (s.cap) this.capsizedCrew(s, dt); else { this.dinghyCrew(s, dt, car); this.climbAboard(s); } this.lastMainSheet = s.mainSheet; this.updateSpray(s, waves, dt); return; }
+    if (D.DINGHY) { if (s.cap) this.capsizedCrew(s, dt); else { this.dinghyCrew(s, dt, car); this.climbAboard(s); } this.lastMainSheet = s.mainSheet; this.updateSpray(s, waves, dt); return; }
     this.jibJobUpdate(s);
     const target = -s.mainSide || 1;
     this.crewVis = this.crewVis === undefined ? target : this.crewVis + (target - this.crewVis) * Math.min(1, dt * 4);
@@ -821,7 +896,7 @@ export class BoatModel {
     this.updateSpray(s, waves, dt);
   }
 
-  /** I due del 470. Il peso segue la fisica: s.crew e' dove sta (-1 tutto fuori a sinistra, 1 a dritta). Chi timona siede
+  /** I due delle derive. Il peso segue la fisica: s.crew e' dove sta (-1 tutto fuori a sinistra, 1 a dritta). Chi timona siede
    *  sempre sopravento, barra in una mano e scotta della randa nell'altra, e si sporge coi piedi nelle cinghie; chi e' a
    *  prua tiene la scotta del fiocco: con poco vento al centro, poi sulla cassa sopravento, poi in piedi fuori al trapezio. */
   dinghyCrew(s, dt, car) {
@@ -836,8 +911,8 @@ export class BoatModel {
     for (const m of [...this.jibTail, this.winchHandle, this.hookPole, this.hookTip]) m.visible = false;
     for (const m of [this.extension, this.extGrip, this.extJoint, ...this.mainTail]) m.visible = show;
     // timoniere
-    let t = tAt(D.HELM_Z), x = this.crewVis * (halfBeam(t) - 0.17 + 0.1 * hike);
-    helm.root.position.set(x, deckY(t, clamp(x, -halfBeam(t), halfBeam(t))) + 0.08, D.HELM_Z);
+    let t = tAt(D.HELM_Z), x = this.crewVis * (this.seatX(D.HELM_Z, q) - 0.17 + 0.1 * hike);
+    helm.root.position.set(x, seatY(D.HELM_Z, x) + 0.08, D.HELM_Z);
     helm.root.rotation.set(0, (Math.PI / 2 - 0.25) * sideK, 0);
     helm.sit(hike, 0.4);
     this.steer(helm, s, sideK, true);
@@ -863,7 +938,7 @@ export class BoatModel {
     } else if (ext > 0.02) {
       // al trapezio: piedi sul bordo, corpo teso, appeso per la cintura; esce raddrizzando le gambe
       t = tAt(D.TRIM_Z);
-      const feet = V(sd * (halfBeam(t) - 0.02), sheer(t) + 0.03, D.TRIM_Z), lean = 0.35 + 1.02 * ext, bend = 0.9 * (1 - ext);
+      const rail = railAt(D.TRIM_Z), feet = V(sd * (rail.x - 0.02), rail.y + 0.03, D.TRIM_Z), lean = 0.35 + 1.02 * ext, bend = 0.9 * (1 - ext);
       bow.stand(0.4);
       bow.torso.rotation.x = -0.16 - 0.25 * (1 - ext);
       for (const k of bow.hips) k.rotation.x = -Math.PI / 2 + bend;
@@ -876,7 +951,7 @@ export class BoatModel {
     } else {
       // seduto: con poco vento al centro sulla panca, rannicchiato, poi sulla cassa sopravento
       t = tAt(D.TRIM_Z);
-      const k = clamp((q - 0.12) / 0.25, 0, 1), xs = this.crewVis * ((halfBeam(t) - 0.2) * k + 0.24 * (1 - k)), deck = deckY(t, xs) + 0.07;
+      const k = clamp((q - 0.12) / 0.25, 0, 1), xs = this.crewVis * ((this.seatX(D.TRIM_Z, q) - 0.2) * k + 0.24 * (1 - k)), deck = seatY(D.TRIM_Z, xs) + 0.07;
       bow.root.position.set(xs, deck * k + (D.THWART_Y + 0.08) * (1 - k), D.TRIM_Z + 0.22 * (1 - k));
       bow.root.rotation.set(0, Math.PI / 2 * sideK * k, 0);
       bow.sit(hike, 0.5);
@@ -891,6 +966,9 @@ export class BoatModel {
     }
     this.updateTrapeze(bow, sd, ext, hand, show);
   }
+
+  /** Mezza larghezza utile per sedersi: con le terrazze ci si sposta in fuori man mano che serve peso. */
+  seatX(z, q) { const h = halfBeam(tAt(z)); return D.RACK ? h + (D.RACK.x - h) * clamp((q - 0.1) / 0.35, 0, 1) : h; }
 
   /** Scuffia: i due in acqua attaccati alla barca; per raddrizzarla chi timona nuota intorno alla poppa, sale sulla deriva e
    *  si butta indietro tirando una cima, chi e' a prua va in acqua a prua e la tiene verso il vento. I posti sono dati
@@ -928,20 +1006,36 @@ export class BoatModel {
       place(0, p, hull, lean * up);
     }
     // chi e' a prua
+    if (D.RACK && swim > 0) {
+      // il 4000 si raddrizza in due: chi e' a prua segue chi timona e sale sulla lama, accanto
+      const w2 = clamp((swim - 0.12) / 0.88, 0, 1), k2 = Math.min(1, w2 / 0.8) * 3, i2 = Math.min(2, Math.floor(k2)), up2 = clamp((w2 - 0.8) / 0.2, 0, 1);
+      const p = path[i2].clone().lerp(path[i2 + 1], k2 - i2), d = path[i2 + 1].clone().sub(path[i2]);
+      p.y = -0.24 - bob;
+      const lean = 0.12 + 0.55 * clamp((swim >= 1 ? s.capT - Spec.swimTime : 0) / 2, 0, 1);
+      const feet = V(0, -0.5, 0.2).applyMatrix4(this.tilt.matrix); feet.y = Math.max(feet.y, -0.75); feet.z += 0.42;
+      if (up2 > 0) p.setY(-0.3).add(V(0, 0, 0.45)).lerp(feet.add(V(-sd * Math.sin(lean) * 0.93, Math.cos(lean) * 0.93, 0)), up2);
+      place(1, p, up2 > 0 ? hull : Math.atan2(-d.x, -d.z), up2 > 0 ? lean * up2 : -0.9);
+      for (const [n, e] of bow.shoulders.entries()) e.rotation.x = up2 > 0 ? 1.4 : 1.6 + Math.sin(s.time * 5 + 1 + n * Math.PI) * 0.9;
+      if (up2 > 0.3) this.rightingLine(this.jibTail[0], bow, sd, 0.35);
+    } else {
     const front = clamp(swim * 1.6, 0, 1), at = V(sd * 0.8, 0, 0.1).lerp(V(sd * 0.75, 0, -1.6), Math.min(1, front * 2)).lerp(V(sd * 0.1, 0, -2.85), clamp(front * 2 - 1, 0, 1));
     at.y = -0.36 - bob;
     place(1, at, -hull + (Math.PI - -hull) * front, 0.1);
     for (const h of bow.shoulders) h.rotation.x = 1.5;
+    }
     // la cima per tirarla su: dalla falchetta alta alle mani
     this.jibLead.visible = up > 0.3;
-    if (this.jibLead.visible) {
-      const rail = V(-sd * (halfBeam(tAt(-0.1)) - 0.03), sheer(tAt(-0.1)), -0.1), chest = V(0, 0.4, -0.1).applyMatrix4(helm.chain(helm.torso));
-      const grip = chest.clone().addScaledVector(rail.clone().sub(chest).normalize(), 0.42);
-      const h = [0, 1].map((n) => helm.reach(n, grip));
-      this.setLine(this.jibLead, rail, h[0]);
-    }
+    if (this.jibLead.visible) this.rightingLine(this.jibLead, helm, sd, -0.1);
     this.updateTrapeze(bow, sd, 0, 0, false);
     if (s.cap === 1 && s.capT < 2.2 && a > 45) this.splash = 1;
+  }
+
+  /** Cima per raddrizzare: dal bordo alto, alla quota z, alle mani di chi sta sulla deriva. */
+  rightingLine(line, p, sd, z) {
+    const rail = V(-sd * (halfBeam(tAt(z)) - 0.03), sheer(tAt(z)), z), chest = V(0, 0.4, -0.1).applyMatrix4(p.chain(p.torso));
+    const grip = chest.clone().addScaledVector(rail.clone().sub(chest).normalize(), 0.42), h = [0, 1].map((n) => p.reach(n, grip));
+    line.visible = true;
+    this.setLine(line, rail, h[0]);
   }
 
   /** Raddrizzata la barca, dall'acqua si risale: ognuno passa dal posto in cui era a quello di navigazione. */
@@ -1160,10 +1254,11 @@ export class BoatModel {
     return { push, nx, nz };
   }
 
-  /** Gennaker del J/70: murato in punta al bompresso, che esce issando; bugna sottovento, piu' avanti e piu' in fuori quando
+  /** Gennaker del J/70 (e, in scala D.KITE.k, del Laser 4000): murato in punta al bompresso, che esce issando; bugna sottovento, piu' avanti e piu' in fuori quando
    *  si poggia. Inferitura 10,8 m, balumina 8,8, base 5,7, a meta' altezza 5,56 (certificato ORC). In abbattuta la vela
    *  passa davanti allo strallo, sgonfiandosi. */
   updateGennaker(s, time, dt) {
+    const K = D.KITE.k;                                      // le misure qui sotto sono quelle del J/70
     const up = s.spiUp, on = up > 0.01, out = clamp(up * 5, 0, 1);
     for (const o of [this.spiSail.mesh, this.spiSheet, this.spiGuy]) o.visible = on;
     this.spiPole.visible = false;
@@ -1174,27 +1269,27 @@ export class BoatModel {
     const lee = -s.spiSide;
     this.genSide = this.genSide === undefined ? lee : this.genSide + clamp(lee - this.genSide, -dt * 1.1, dt * 1.1);
     const k = this.genSide, full = up * Math.min(1, 0.25 + Math.abs(k)), deep = clamp((Math.abs(s.awa) - 70) / 80, 0, 1), luff = s.spiLuff;
-    const tack = tip.clone().add(V(0, 0.18 + 0.35 * deep, 0));
-    const head = V(k * 0.15, 1.4 + up * (D.KITE_Y - 1.4), MAST_Z - 0.35);
+    const tack = tip.clone().add(V(0, (0.18 + 0.35 * deep) * K, 0));
+    const head = V(k * 0.15 * K, 1.4 * K + up * (D.KITE_Y - 1.4 * K), MAST_Z - 0.35 * K);
     // la bugna: stretta e indietro all'orza, in fuori e avanti in poppa
-    const clew = V(k * (1.75 + 1.05 * deep), 1.75 + 0.35 * deep, tack.z + (4.75 - 1.75 * deep)).lerp(V(k * 0.5, 1.2, tack.z + 2), 1 - up);
+    const clew = V(k * (1.75 + 1.05 * deep) * K, (1.75 + 0.35 * deep) * K, tack.z + (4.75 - 1.75 * deep) * K).lerp(V(k * 0.5 * K, 1.2 * K, tack.z + 2 * K), 1 - up);
     const { push: clearOfMain, nx, nz } = this.mainPlane(s);
     let i = 0;
     for (let r = 0; r <= R; r++) {
-      const f = r / R, bow = Math.sin(Math.PI * Math.pow(f, 0.85)) * full;
+      const f = r / R, bow = Math.sin(Math.PI * Math.pow(f, 0.85)) * full, bk = bow * K;
       // inferitura curva in avanti e sottovento (in poppa la spalla ruota sopravento), balumina aperta verso fuori
-      const L = tack.clone().lerp(head, f).add(V(k * (0.55 - 1.2 * deep) * bow, 0, -(1.35 + 0.35 * deep) * bow));
-      const T = clew.clone().lerp(head, f).add(V(k * (1.15 + 0.2 * deep) * bow, 0, (0.75 - 0.5 * deep) * bow));
+      const L = tack.clone().lerp(head, f).add(V(k * (0.55 - 1.2 * deep) * bk, 0, -(1.35 + 0.35 * deep) * bk));
+      const T = clew.clone().lerp(head, f).add(V(k * (1.15 + 0.2 * deep) * bk, 0, (0.75 - 0.5 * deep) * bk));
       const cx = T.x - L.x, cz = T.z - L.z, chord = Math.hypot(cx, cz) || 1e-3;
       const px0 = cz / chord * k, pz0 = -Math.abs(cx) / chord;                // di traverso alla corda, sottovento e in avanti
       const depth = (0.27 + 0.05 * deep) * chord * (1 - 0.6 * luff) * full;
       for (let c = 0; c <= C; c++) {
         const u = c / C, prof = Math.sin(Math.PI * Math.pow(u, 0.86));
         // orzando troppo si ripiega l'inferitura
-        const curl = luff * Math.exp(-u * 5) * (0.55 + 0.3 * Math.sin(time * 8 + f * 5)) * Math.sin(Math.PI * f);
-        const flap = luff * 0.2 * Math.sin(time * 9 + u * 6 + f * 4) * prof, b = depth * prof + flap - curl;
+        const curl = luff * Math.exp(-u * 5) * (0.55 + 0.3 * Math.sin(time * 8 + f * 5)) * Math.sin(Math.PI * f) * K;
+        const flap = luff * 0.2 * K * Math.sin(time * 9 + u * 6 + f * 4) * prof, b = depth * prof + flap - curl;
         let px = L.x + cx * u + px0 * b, pz = L.z + cz * u + pz0 * b;
-        const y = L.y + (T.y - L.y) * u - 0.32 * Math.sin(Math.PI * u) * Math.pow(1 - f, 3) * up;     // base tonda
+        const y = L.y + (T.y - L.y) * u - 0.32 * K * Math.sin(Math.PI * u) * Math.pow(1 - f, 3) * up;     // base tonda
         const push = clearOfMain(px, y, pz);
         px += nx * push; pz += nz * push;
         pts[i++] = px; pts[i++] = y; pts[i++] = pz;
@@ -1202,7 +1297,7 @@ export class BoatModel {
     }
     this.writeSail(this.spiSail, pts);
     this.setLine(this.spiGuy, tip, tack);
-    const t = tAt(2.6), end = V((k < 0 ? -1 : 1) * (halfBeam(t) - 0.05), sheer(t) + 0.06, 2.6), g = C * 3;
+    const t = tAt(D.KITE.end), end = V((k < 0 ? -1 : 1) * (halfBeam(t) - 0.05), sheer(t) + 0.06, D.KITE.end), g = C * 3;
     this.setLine(this.spiSheet, V(pts[g], pts[g + 1], pts[g + 2]), end);
   }
 
@@ -1275,8 +1370,8 @@ export class BoatModel {
     this.jib.mesh.material = storm ? this.stormMat : this.jibMat;
     const tack = storm ? TACK.clone().add(V(0, 0.45, 0.25)) : TACK;
     const head = TACK.clone().lerp(STAY1, storm ? 0.58 : D.JIB_HEAD ?? 0.97);
-    // sul 470 con lo spi il fiocco resta su, ma quasi cazzato: lascato finirebbe dentro lo spi
-    const most = this.shape === 'd470' && s.spiUp > 0 ? 120 - 92 * s.spiUp : 180;
+    // sulle derive con lo spi il fiocco resta su, ma quasi cazzato: lascato finirebbe dentro lo spi
+    const most = D.DINGHY && s.spiUp > 0 ? 120 - 92 * s.spiUp : 180;
     const a = rad(clamp(s.jibAngle, -most, most)), foot = storm ? 1.8 : JIB_FOOT;
     const clew = V(tack.x + Math.sin(a) * foot, tack.y + (storm ? 0.25 : 0.2), tack.z + Math.cos(a) * foot);
     // in cappa il vento prende il fiocco dalla parte di fuori: il grasso va verso l'interno

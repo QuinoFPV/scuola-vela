@@ -130,7 +130,7 @@ const L4000 = {
   heelInertia: 660,
   gennaker: true, spiArea: 17.1, spiCe: 3.1, spiX: 1.7, spiHoist: 5, spiDouse: 5, spiGybeTime: 2.5, spiK: 1, spiBlanket: 0.56, spiLight: 8,
   // si rovescia in fretta (prova in acqua del 2002)
-  gybeKick: 0.42, capAt: 48, turtleAfter: 12,
+  gybeKick: 0.42, capAt: 48, turtleAfter: 12, rightTwo: true,      // e si raddrizza in due, sulla lama
   mobStop: 22, coast: [0.000409, 2.3, 0.0811], coastFree: [0.00303, 1.9, 0.0865],
   gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]],
 };

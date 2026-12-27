@@ -194,8 +194,8 @@ export class Simulation {
     if (b.cap === 2) { this.say('SI STA RADDRIZZANDO LA BARCA', 'info'); return; }
     if (b.capT < 2.5) { this.say('UN ATTIMO: PRIMA SI CONTROLLA CHE A GALLA CI SIANO TUTTI', 'info'); return; }
     b.cap = 2; b.capT = 0; b.swim = 0;
-    this.talk('timoniere', 'Vado io sulla deriva, tu tieni la prua!');
-    this.say('SI RADDRIZZA: UNO SULLA DERIVA, UNO TIENE LA PRUA AL VENTO', 'info');
+    this.talk('timoniere', Spec.rightTwo ? 'Tutti e due sulla deriva!' : 'Vado io sulla deriva, tu tieni la prua!');
+    this.say(Spec.rightTwo ? 'SI RADDRIZZA: TUTTI E DUE SULLA DERIVA' : 'SI RADDRIZZA: UNO SULLA DERIVA, UNO TIENE LA PRUA AL VENTO', 'info');
   }
   /** Una frase detta a bordo da timoniere, randista, prodiere (il terzo uomo: fiocco e prua) o istruttore. La legge
    *  voice.js a ogni fotogramma; qui ne restano solo le ultime, cosi' senza voci (prove, menu) non si accumulano. */
@@ -853,7 +853,7 @@ export const Coach = {
     if (s.cappa) return ['Fiocco in cappa: preso dal vento dalla parte di fuori', 'info'];
     if (s.jibAback) return ['Fiocco a collo: il vento lo prende di fuori e spinge la prua', 'info'];
     if (s.freed) return ['Fermi prua al vento: le scotte sono mollate', 'info'];
-    if (s.jibFurl > 0.5) return [Spec.dinghy ? 'Con lo spi il fiocco è coperto: i filetti non servono' : kiteText('Fiocco avvolto: con lo spi i filetti non servono'), 'info'];
+    if (s.jibFurl > 0.5) return [kiteText(Spec.dinghy ? 'Con lo spi il fiocco è coperto: i filetti non servono' : 'Fiocco avvolto: con lo spi i filetti non servono'), 'info'];
     if (s.bando) return ['Vele in bando: i filetti non lavorano', 'info'];
     if (s.jibTimer > 0) return ['Cambio del fiocco in corso', 'info'];
     if (Math.abs(s.awa) > 120) return ['In poppa i filetti non lavorano: guarda il fiocco', 'info'];
@@ -908,7 +908,7 @@ export const Coach = {
     if (s.board > 0) return ['Barca dritta: si risale a bordo con le scotte in bando. Riprendile (SPAZIO) e riparti piano, camminando esce l\'acqua', 'good'];
     if (s.cap === 2 && s.swim > 0.5 && s.cb > 0.1) return ['La deriva era su: prima la si tira fuori dalla scassa, altrimenti non c\'è niente su cui salire', 'info'];
     if (s.cap === 2) return s.swim < 1
-      ? ['Chi timona nuota intorno alla poppa e sale sulla deriva; l\'altra persona tiene la prua verso il vento', 'info']
+      ? [Spec.rightTwo ? 'Si nuota in due intorno alla poppa e si sale sulla deriva: per questa barca una persona sola pesa poco' : 'Chi timona nuota intorno alla poppa e sale sulla deriva; l\'altra persona tiene la prua verso il vento', 'info']
       : ['Piedi sulla deriva e peso tutto indietro: prima la vela si stacca dall\'acqua, poi la barca viene su di colpo', 'info'];
     if (s.capT < 3) return ['Scuffia: tutti a galla, si resta attaccati alla barca', 'bad'];
     return Math.abs(s.heel) > 120 ? ['La barca si è rovesciata: si raddrizza lo stesso, ci vuole solo di più. Raddrizza (9)', 'bad']

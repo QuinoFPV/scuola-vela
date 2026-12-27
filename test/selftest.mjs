@@ -780,7 +780,9 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     const sm = sail(25, 150, crash); go(sm, 5);
     const lying = Math.abs(sm.boat.heel); sm.toggleSpi(); sm.toggleBando();
     const refused = sm.boat.bando && !sm.boat.spi && sm.boat.cap === 1 && Coach.tips(sm.boat, lake)[0][0].includes('raddrizzala');
-    sm.announce('tack'); const t = go(sm, 60, (b) => !b.cap);
+    sm.announce('tack');
+    check(/TUTTI E DUE/.test(sm.message) === L4000, `raddrizzamento: ${sm.message}`);
+    const t = go(sm, 60, (b) => !b.cap);
     check(lying > 85 && lying < 100 && refused && t < 25 && sm.stats.capsizes === 1 && sm.message.includes('BARCA DRITTA'), `scuffiati: albero in acqua (${f0(lying)}°), si raddrizza in ${f0(t)} s`);
     go(sm, 5); sm.autoTrim = true; sm.toggleBando(); sm.settings.windIndex = 1; sm.applyWind();
     for (let i = 0; i < 20 * 30; i++) sm.update(1 / 30, { tillerTarget: clamp(norm180(twaOf(sm.boat) - 70 * Math.sign(twaOf(sm.boat))) * 1.2 - sm.boat.r * 0.8, -25, 25) });
