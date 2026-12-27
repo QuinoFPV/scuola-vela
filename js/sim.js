@@ -91,7 +91,7 @@ const SHRINE_NEAR = 90;                          // m: da qui il tempietto si ve
 export class Simulation {
   constructor(lake) {
     this.lake = lake;
-    this.settings = { windIndex: 1, windFrom: 0, gusts: true, steering: 0, aids: true, boat: 0, triangle: false, dirtyAir: false };
+    this.settings = { windIndex: 1, windFrom: 0, gusts: true, steering: 0, aids: true, boat: 0, triangle: false, dirtyAir: false, capsize: true };
     this.waves = new Waves();
     this.autoTrim = false;
     this.paused = false;
@@ -130,7 +130,7 @@ export class Simulation {
     this.call = null; this.lastTurn = -100; this.lines.length = 0; this.sheetGoal = {}; this.haulUntil = -100;
     // quante manovre e quanti errori dall'uscita: li usano il voto delle lezioni e la pagella
     this.stats = { tacks: 0, gybes: 0, unannounced: 0, early: 0, wrongCall: 0, involuntary: 0, aground: 0, buoyHits: 0, kiteAtMark: 0,
-                   boatHits: 0, mobHits: 0, gavHits: 0, dockHits: 0, stationHits: 0, irons: 0 };
+                   boatHits: 0, mobHits: 0, gavHits: 0, dockHits: 0, stationHits: 0, irons: 0, capsizes: 0 };
     this.sweep = 0; this.sweepAngle = null; this.wrongWay = false; this.approachSaid = false;
     this.replay = null;
     this.time = 0;
@@ -181,6 +181,22 @@ export class Simulation {
     text = kiteText(text);
     this.message = text; this.tone = tone; this.messageTime = this.time;
     if (voice) this.talk('istruttore', text);
+  }
+  /** Da scuffiati gli altri comandi non servono: prima si raddrizza. */
+  capsized() {
+    if (!this.boat.cap) return false;
+    this.say(this.boat.cap === 1 ? 'PRIMA SI RADDRIZZA LA BARCA (9)' : 'SI STA RADDRIZZANDO LA BARCA', 'warn');
+    return true;
+  }
+  /** Raddrizza la barca scuffiata: chi timona va sulla deriva, l'altra persona tiene la prua verso il vento. */
+  right() {
+    const b = this.boat;
+    if (this.replay !== null || !b.cap) return;
+    if (b.cap === 2) { this.say('SI STA RADDRIZZANDO LA BARCA', 'info'); return; }
+    if (b.capT < 2.5) { this.say('UN ATTIMO: PRIMA SI CONTROLLA CHE A GALLA CI SIANO TUTTI', 'info'); return; }
+    b.cap = 2; b.capT = 0; b.swim = 0;
+    this.talk('timoniere', 'Vado io sulla deriva, tu tieni la prua!');
+    this.say('SI RADDRIZZA: UNO SULLA DERIVA, UNO TIENE LA PRUA AL VENTO', 'info');
   }
   /** Una frase detta a bordo da timoniere, randista, prodiere (il terzo uomo: fiocco e prua) o istruttore. La legge
    *  voice.js a ogni fotogramma; qui ne restano solo le ultime, cosi' senza voci (prove, menu) non si accumulano. */
@@ -234,7 +250,7 @@ export class Simulation {
    *  (negativo = cazzare); sail main, jib o both. La scotta va dove detto alla velocita' delle mani. Chi da' ordini
    *  sulle scotte le vuole regolare lui: con le vele automatiche (o in bando) si passa alle vele manuali. */
   trimBy(sail, d) {
-    if (this.replay !== null) return;
+    if (this.replay !== null || this.capsized()) return;
     const b = this.boat, pre = this.autoTrim || b.bando ? 'VELE MANUALI · ' : '';
     this.autoTrim = false; b.bando = false;
     for (const k of sail === 'both' ? ['main', 'jib'] : [sail]) this.sheetGoal[k] = clamp(b[k + 'Sheet'] + d, 0, 1);
@@ -246,6 +262,7 @@ export class Simulation {
   /** Vele in bando: si liberano le scotte e le vele vanno fuori del tutto; di nuovo per riprenderle. */
   toggleBando() {
     const b = this.boat;
+    if (this.capsized()) return;
     b.bando = !b.bando;
     // oltre il traverso la randa resta appoggiata alle sartie e porta ancora: per fermarsi bisogna orzare
     if (b.bando) this.say(Math.abs(twaOf(b)) > 110 ? 'VELE IN BANDO: LA RANDA SPINGE ANCORA, ORZA PER FERMARTI'
@@ -256,6 +273,7 @@ export class Simulation {
   /** Randa scontrata: chi e' a prua spinge fuori il boma dal lato scelto (+1 dritta, -1 sinistra, 0 dove si trova),
    *  il vento la prende al contrario e la barca va indietro; di nuovo per mollarlo. */
   toggleBackMain(side = 0) {
+    if (this.capsized()) return;
     const b = this.boat;
     if (b.backMain && (side === 0 || side === b.backMain)) {
       // il boma torna libero sottovento: non e' una virata
@@ -275,6 +293,7 @@ export class Simulation {
   /** Fiocco in cappa: cazzato sopravento sul lato dove si trova il vento; randa e timone li regola l'allievo.
    *  Di nuovo per liberarlo e ripartire. */
   toggleCappa() {
+    if (this.capsized()) return;
     const b = this.boat;
     if (b.cappa) {
       b.cappa = 0; b.jibSide = b.awa >= 0 ? -1 : 1;
@@ -290,6 +309,7 @@ export class Simulation {
   /** Spinnaker: si issa dal traverso in giu' (il fiocco si avvolge, il tangone va sopravento) o si ammaina. */
   toggleSpi() {
     const b = this.boat;
+    if (this.capsized()) return;
     if (b.spi) { b.spi = 0; this.say(Spec.dinghy ? 'SI AMMAINA LO SPI E SI TOGLIE IL TANGONE' : 'SI AMMAINA LO SPI E SI SROTOLA IL FIOCCO', 'info'); return; }
     if (Math.abs(twaOf(b)) < 80) { this.say('LO SPI SI ISSA DAL TRAVERSO IN GIÙ: PRIMA POGGIA', 'warn', true); return; }
     b.spi = 1; b.spiSide = b.awa >= 0 ? 1 : -1; b.farfalla = false;
@@ -298,6 +318,7 @@ export class Simulation {
 
   /** Andatura a farfalla: in poppa il fiocco va dalla parte opposta alla randa, sul tangone; di nuovo per riportarlo. */
   toggleFarfalla() {
+    if (this.capsized()) return;
     const b = this.boat;
     if (b.spi) { this.say('CON LO SPI ISSATO LA FARFALLA NON SERVE', 'info'); return; }
     if (b.farfalla) {
@@ -313,6 +334,7 @@ export class Simulation {
   /** Uomo a mare: l'istruttore butta in acqua il salvagente anulare (con l'asta e la bandierina) dalla poppa e
    *  l'allievo deve tornare a prenderlo. Di nuovo per annullare l'esercizio. */
   manOverboard(spoken = false) {
+    if (this.capsized()) return;
     if (this.replay !== null) return;
     if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.mob) { this.mob = null; this.say('ESERCIZIO ANNULLATO, IL GOMMONE RIPRENDE IL SALVAGENTE', 'info'); return; }
@@ -331,6 +353,7 @@ export class Simulation {
   /** Gavitello: l'esercizio di fine lezione. Si rientra alla base e si prende il gavitello della scuola a prua, arrivando
    *  prua al vento quasi fermi; preso, la barca resta ormeggiata. Di nuovo per annullare o, da ormeggiati, per mollarlo. */
   mooring() {
+    if (this.capsized()) return;
     if (this.replay !== null) return;
     if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.gav) {
@@ -348,7 +371,8 @@ export class Simulation {
   get mooredShown() { return this.replay !== null ? !!this.shown.moored : !!this.gav?.moored; }
 
   /** Pontile: attracco e partenza a vela (pier.js). Comincia, annulla o, da ormeggiati, molla le cime. */
-  docking() { pierCommand(this); }
+  docking() {
+    if (this.capsized()) return; pierCommand(this); }
   get dockedShown() { return this.replay !== null ? !!this.shown.docked : this.pier?.phase === 'moored'; }
   /** Vicino al pontile durante l'esercizio: si va piano e prua al vento apposta. */
   get atPier() { return !!this.pier && len(sub(this.pier.plan.spot, this.boat.pos)) < 40; }
@@ -360,7 +384,9 @@ export class Simulation {
     // modalita' vocale spenta: niente chiamate, ma l'8 resta "randa al centro" per abbattere (quiet), senza parole.
     // Senza, con le vele automatiche ogni abbattuta passerebbe col boma di colpo
     const quiet = !this.talking;
-    if (this.replay !== null || (quiet && kind !== 'gybe')) return;
+    if (this.replay !== null) return;
+    if (this.boat.cap) { this.right(); return; }          // da scuffiati il tasto delle chiamate raddrizza la barca
+    if (quiet && kind !== 'gybe') return;
     if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.gav?.moored) { this.say('ORMEGGIATI: PRIMA SI MOLLA IL GAVITELLO (0)', 'warn'); return; }
     kind ??= Math.abs(twaOf(this.boat)) < 90 ? 'tack' : 'gybe';
@@ -468,6 +494,7 @@ export class Simulation {
       return;
     }
     if (this.paused) return;
+    this.boat.capOn = !!this.settings.capsize && !this.gav?.moored && this.pier?.phase !== 'moored';
     const steps = Math.max(1, Math.round(dt * 120)), h = dt / steps;
     for (let i = 0; i < steps; i++) {
       this.applyControls(c, h);
@@ -482,6 +509,12 @@ export class Simulation {
     this.checkShrine();
     this.checkStation();
     for (const e of this.events) {
+      if (e.type === 'capsize') {
+        this.stats.capsizes++; this.call = null; this.haulUntil = -100;
+        this.talk('prodiere', 'Tutto bene, sono qui!');
+        this.say(e.windward ? 'SCUFFIA SOPRAVENTO! TUTTI IN ACQUA' : 'SCUFFIA! TUTTI IN ACQUA', 'bad', true);
+      }
+      if (e.type === 'righted') this.say('BARCA DRITTA! SI RISALE, POI RIPRENDI LE SCOTTE (SPAZIO)', 'good', true);
       if (e.type === 'cappaEnd') this.say('LA BARCA HA VIRATO: IL FIOCCO NON È PIÙ IN CAPPA', 'info');
       if (e.type === 'spiGybe') this.say(Spec.gennaker ? 'ABBATTUTA COL GENNAKER: SI CAMBIA SCOTTA' : "ABBATTUTA CON LO SPI: SI PASSA IL TANGONE DALL'ALTRA PARTE", 'info');
       if (e.type === 'broach') this.say('STRAORZATA! TROPPO VENTO PER LO SPI: POGGIA, LASCA LA RANDA O AMMAINA (E)', 'bad', true);
@@ -492,9 +525,10 @@ export class Simulation {
     }
     this.checkCall();
     this.checkCourse(dt);
-    this.checkMob(dt);
-    this.checkGav(dt);
-    checkPier(this);
+    if (this.boat.cap) {
+      // sullo schermo il promemoria torna ogni 8 secondi; dall'acqua non si prendono salvagente, gavitello o pontile
+      if (this.boat.cap === 1 && this.boat.capT > 4 && this.time - this.messageTime > 8) this.say('BARCA SCUFFIATA: RADDRIZZALA (9)', 'warn');
+    } else { this.checkMob(dt); this.checkGav(dt); checkPier(this); }
     this.historyTimer -= dt;
     if (this.historyTimer <= 0) {
       const snap = copyBoat(this.boat);
@@ -504,7 +538,7 @@ export class Simulation {
       this.historyTimer = 1 / 30;
       while (this.history.length && this.time - this.history[0].time > 40) this.history.shift();
     }
-    if (Math.abs(twaOf(this.boat)) < 30 && Math.abs(speedKn(this.boat)) < 0.4 && !this.gav?.moored && !this.atPier) {
+    if (Math.abs(twaOf(this.boat)) < 30 && Math.abs(speedKn(this.boat)) < 0.4 && !this.gav?.moored && !this.atPier && !this.boat.cap && !this.boat.board) {
       this.ironsTimer += dt;
       if (this.ironsTimer > 4 && this.time - this.messageTime > 6) {
         // sullo schermo torna ogni 6 s, a voce l'istruttore lo dice una volta
@@ -760,7 +794,7 @@ export class Simulation {
       // le scotte corrono fuori in un paio di secondi; chi ricomincia a cazzare le riprende in mano
       b.mainSheet = Math.min(1, b.mainSheet + 0.8 * dt);
       b.jibSheet = Math.min(1, b.jibSheet + 0.9 * dt);
-      if ((c.main || 0) > 0 || (c.jib || 0) > 0) { this.autoTrim = false; this.toggleBando(); }
+      if (!b.cap && ((c.main || 0) > 0 || (c.jib || 0) > 0)) { this.autoTrim = false; this.toggleBando(); }
     } else if (this.autoTrim) {
       const id = idealSheets(b);
       // fermi prua al vento (o all'indietro) l'equipaggio molla le scotte: la randa cazzata al centro farebbe da
@@ -860,6 +894,16 @@ export const Coach = {
     if (!mob.far) return [`Uomo a mare: chi è a prua indica il salvagente col braccio. Poggia al traverso e allontanati di ${plan.away} m (${Math.round(plan.away / Spec.length)} lunghezze)`, 'info'];
     return [`Ora vira e scendi al gran lasco sotto al salvagente; a 50-60° dal vento e ad almeno ${plan.start} m orza in bolina larga verso di lui`, 'info'];
   },
+  /** Scuffia: cosa succede e cosa fare, passo per passo. */
+  capTip(s) {
+    if (s.board > 0) return ['Barca dritta: si risale a bordo con le scotte in bando. Riprendile (SPAZIO) e riparti piano, camminando esce l\'acqua', 'good'];
+    if (s.cap === 2) return s.swim < 1
+      ? ['Chi timona nuota intorno alla poppa e sale sulla deriva; l\'altra persona tiene la prua verso il vento', 'info']
+      : ['Piedi sulla deriva e peso tutto indietro: prima la vela si stacca dall\'acqua, poi la barca viene su di colpo', 'info'];
+    if (s.capT < 3) return ['Scuffia: tutti a galla, si resta attaccati alla barca', 'bad'];
+    return Math.abs(s.heel) > 120 ? ['La barca si è rovesciata: si raddrizza lo stesso, ci vuole solo di più. Raddrizza (9)', 'bad']
+      : ['Barca sdraiata, scotte libere: raddrizzala (9) prima che si rovesci del tutto', 'warn'];
+  },
   /** Gavitello: si scende sottovento, si risale di bolina stretta finche' e' dritto sopravento e a gavPlan().luff metri si
    *  orza prua al vento: la barca arriva per abbrivio, quasi ferma, con la prua sul gavitello. */
   gavTip(s, gav) {
@@ -892,6 +936,7 @@ export const Coach = {
   tips(s, lake, mob = null, gav = null, pier = null) {
     if (pier?.phase === 'moored') return [pierTip(s, pier)];
     if (gav?.moored) return [['Ormeggiati al gavitello: la barca sta prua al vento. Per ripartire molla il gavitello (0)', 'good']];
+    if (s.cap || s.board > 0) return [Coach.capTip(s)];
     const out = [];
     const twa = Math.abs(twaOf(s)), ideal = idealSheets(s), kn = speedKn(s);
     // arrivando al gavitello si va prua al vento apposta: niente consigli sull'angolo morto

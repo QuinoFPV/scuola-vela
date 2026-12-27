@@ -216,7 +216,12 @@ Deriva olimpica in due, col trapezio. Si sceglie alla riga BARCA (o col tasto V)
 - **Manovre:** leggera com'è, prua al vento si ferma in 2-3 lunghezze: al gavitello si orza a 11/11/10/8 m con 6/10/15/20 nodi, al pontile a 11/10/8/7 m; per l'uomo a mare le vele vanno in bando a 15 m con 10 nodi. La virata dura circa 4-5 secondi.
 - **Spinnaker (E):** il fiocco resta su, quasi cazzato. Se la barca sdraiata supera i 30° si straorza.
 - **Niente terzaroli né tormentina** (Z e X spiegano perché): si lasca e ci si sporge.
-- **Non ancora:** la scuffia (per ora lo sbandamento si ferma a 55°) e la deriva mobile.
+- **Scuffia:** oltre 50° di sbandamento il 470 non torna più su. Con le vele regolate non succede fino a 25 nodi; succede con un'abbattuta di colpo sopra i 20 nodi circa, con le scotte cazzate a mano al traverso con 30 nodi, o con lo spi al traverso con 30 nodi.
+  - Scuffiati si finisce in acqua, le scotte vanno in bando e lo spi viene giù. Dopo 40 secondi la barca si rovescia del tutto.
+  - Si raddrizza col 9 (sul telefono RADDRIZZA LA BARCA, a voce "raddrizza la barca"): chi timona nuota intorno alla poppa e sale sulla deriva, l'altra persona tiene la prua verso il vento. Ci vogliono circa 13 secondi, 22 se è rovesciata. Poi si risale e si riprendono le scotte (SPAZIO). L'acqua a bordo frena finché non esce camminando.
+  - Si spegne dal menu, riga SCUFFIA, che compare solo col 470: lo sbandamento allora si ferma a 55°. Protagonist e J/70 non scuffiano.
+  - Nelle lezioni conta come errore. Dalla vista del timone, da scuffiati, si guarda da fuori.
+- **Non ancora:** la deriva mobile.
 - **Prove:** la polare del 470 è nella serie principale; `node test/selftest.mjs d470` rifà manovre, esercizi e lezioni col 470. Le tre serie (senza nome, `j70`, `d470`) si possono lanciare insieme.
 - **Fonti:** misure dalla classe (https://en.wikipedia.org/wiki/470_(dinghy) e regole World Sailing); resistenza, raddrizzamento e velocità da Masuyama e Ogihara, "Science of the 470 Sailing Performance", Journal of Sailing Technology, 2020.
 

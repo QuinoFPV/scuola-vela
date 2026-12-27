@@ -107,11 +107,15 @@ const D470 = {
   backHold: 350, mainMin: 1.351,
   // leggera com'e', prua al vento si ferma in due o tre lunghezze: misurato come per le altre
   mobStop: 15, coast: [0.000374, 2.3, 0.081], coastFree: [0.0028, 1.9, 0.0847],
+  // scuffia: gradi al secondo di sbandata per un'abbattuta di colpo (per nodo al quadrato), gradi oltre i quali non si torna indietro, secondi prima di rovesciarsi del tutto, secondi per arrivare sulla deriva
+  gybeKick: 0.4, capAt: 50, turtleAfter: 40, swimTime: 7,
   gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]], pierLuff: [[6, 11], [10, 10], [15, 8], [20, 7], [30, 6]],
 };
 const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
 export const Spec = { ...PROTAGONIST };
+/** Rimette dritta una barca scuffiata senza manovra (cambio di barca). */
+export const clearCapsize = (s) => { if (s.cap || s.board || s.water) Object.assign(s, { cap: 0, swim: 0, board: 0, water: 0, heel: 0, heelRate: 0, bando: false }); };
 export function useSpec(id) {
   for (const k of Object.keys(Spec)) delete Spec[k];
   return Object.assign(Spec, SPECS[id] ?? PROTAGONIST);
@@ -215,7 +219,7 @@ export function newBoat() {
     mainSheet: 0.4, jibSheet: 0.4, mainAngle: 30, jibAngle: 25, mainSide: 1, jibSide: 1,
     mainAlpha: 0, jibAlpha: 0, mainLuff: 0, jibLuff: 0, crew: 0, reef: 0, reefTimer: 0, jibTimer: 0, bando: false,
     backMain: 0, mainBacked: false, backAng: 0, mainPush: 0, farfalla: false, jibBlanket: 0,
-    spi: 0, spiUp: 0, spiSide: 1, spiGybe: 0, spiLuff: 0, jibFurl: 0, broaching: false, cappa: 0, jibBacked: false, jibAback: 0,
+    spi: 0, spiUp: 0, spiSide: 1, spiGybe: 0, spiLuff: 0, jibFurl: 0, broaching: false, capOn: false, cap: 0, capSide: 1, capT: 0, swim: 0, board: 0, water: 0, cappa: 0, jibBacked: false, jibAback: 0,
     twd: 0, tws: 10, awa: 0, aws: 10, drive: 0, time: 0,
   };
 }
@@ -302,8 +306,52 @@ function spiForce(s, absAwa, windSide, flow, q) {
   return { fx, fy, luff };
 }
 
+/** Comincia la scuffia: in acqua le scotte scappano di mano (restano in bando) e lo spi viene giu'. */
+function capsize(s) {
+  const windward = Math.sign(s.heel) === (s.awa >= 0 ? 1 : -1);
+  Object.assign(s, { cap: 1, capSide: Math.sign(s.heel), capT: 0, swim: 0, board: 0, bando: true, spi: 0, backMain: 0, farfalla: false,
+    cappa: 0, jibAback: 0, spiGybe: 0, broaching: false, reefTimer: 0, jibTimer: 0 });
+  return { type: 'capsize', windward };
+}
+
+/** Barca scuffiata. cap 1: sdraiata con l'albero in acqua, e se nessuno sale sulla deriva dopo un po' si rovescia del tutto;
+ *  cap 2: chi timona nuota intorno alla poppa fino alla deriva (swim da 0 a 1), ci sale e si butta indietro, e l'altra
+ *  persona tiene la prua verso il vento: la barca torna su. */
+function capsized(s, wind, dt) {
+  const events = [], w = wind.at(s.pos), side = s.capSide;
+  s.time += dt; s.capT += dt;
+  s.twd = w.dir; s.tws = w.speed;
+  // niente vele e niente deriva in acqua: scarroccia piano sottovento
+  const drift = mul(dirVec(w.dir + 180), w.speed * KNOT * 0.035), f = dirVec(s.heading), q = dirVec(s.heading + 90), k = Math.min(1, dt * 0.9);
+  s.u += (drift.x * f.x + drift.y * f.y - s.u) * k;
+  s.v += (drift.x * q.x + drift.y * q.y - s.v) * k;
+  s.pos = { x: s.pos.x + (f.x * s.u + q.x * s.v) * dt, y: s.pos.y + (f.y * s.u + q.y * s.v) * dt };
+  s.awa = twaOf(s); s.aws = s.tws; s.drive = 0;
+  s.mainSide = s.jibSide = side;
+  s.mainAngle += (side * 3 - s.mainAngle) * Math.min(1, dt * 2);
+  s.jibAngle += (side * 5 - s.jibAngle) * Math.min(1, dt * 2);
+  s.mainLuff = s.jibLuff = 0.3; s.mainPush = 0; s.mainBacked = s.jibBacked = false; s.spiLuff = 1;
+  s.spiUp = Math.max(0, s.spiUp - dt / 3); s.jibFurl = Math.max(0, s.jibFurl - dt / 4);
+  s.crew += (0 - s.crew) * Math.min(1, dt * 2);
+  const a = Math.abs(s.heel);
+  let rate, turn = 0;
+  if (s.cap === 1) rate = clamp(((s.capT > Spec.turtleAfter ? 172 : 93) - a) * 1.6, -30, s.capT > Spec.turtleAfter ? 6 : 50);
+  else {
+    s.swim = Math.min(1, s.swim + dt / Spec.swimTime);
+    rate = s.swim < 1 ? 0 : a > 100 ? -9 : a > 65 ? -8 : -30;           // prima si stacca piano la vela dall'acqua, poi viene su di colpo
+    turn = clamp(norm180(s.twd + side * 50 - s.heading) * 0.6, -12, 12);
+  }
+  s.r += (turn - s.r) * Math.min(1, dt * 1.5);
+  s.heading = norm360(s.heading + s.r * dt);
+  s.heelRate += (side * rate - s.heelRate) * Math.min(1, dt * 2.5);
+  s.heel += s.heelRate * dt;
+  if (s.cap === 2 && Math.abs(s.heel) < 14) { Object.assign(s, { cap: 0, swim: 0, board: 1, water: 1, crew: 0 }); s.heelRate *= 0.3; events.push({ type: 'righted' }); }
+  return events;
+}
+
 /** Un passo di integrazione. Restituisce gli eventi: {type: 'gybe', violent} o {type: 'tack'}. */
 export function step(s, wind, dt) {
+  if (s.cap) return capsized(s, wind, dt);
   const events = [];
   s.time += dt;
   const w = wind.at(s.pos);
@@ -333,7 +381,10 @@ export function step(s, wind, dt) {
     if (absAwa > 120) {
       const violent = s.mainSheet > 0.45;
       events.push({ type: 'gybe', violent });
-      if (violent) { s.heelRate += -newMainSide * 22; s.r += newMainSide * -10; }
+      // sulla deriva il boma che passa di colpo la sdraia sottovento, tanto piu' quanto piu' vento c'e' (e il peso e' ancora
+      // dalla parte sbagliata); sulle barche con la chiglia e' solo uno strattone
+      if (violent && Spec.gybeKick) { s.heelRate += newMainSide * Math.min(220, s.tws * s.tws * Spec.gybeKick); s.r += newMainSide * -10; }
+      else if (violent) { s.heelRate += -newMainSide * 22; s.r += newMainSide * -10; }
     } else {
       events.push({ type: 'tack' });
     }
@@ -433,7 +484,10 @@ export function step(s, wind, dt) {
   let hullX = u >= 0
     ? -(Spec.hullQuad * u * u + wave + Spec.hullLin * u + Spec.hullTop * Math.max(0, u - 8) ** 2)
     : -(Spec.asternQuad * u * Math.abs(u) + Spec.asternLin * u);
-  hullX *= 1 + Math.abs(s.heel) / 90;
+  hullX *= (1 + Math.abs(s.heel) / 90) * (1 + 1.5 * s.water);
+  // dopo una scuffia l'acqua a bordo esce dagli svuotatoi, prima se la barca cammina; intanto chi era in acqua risale
+  if (s.water > 0) s.water = Math.max(0, s.water - dt / 25 * clamp(Math.abs(u) / 2, 0.3, 1));
+  if (s.board > 0) s.board = Math.max(0, s.board - dt / 4);
   const [k1, k2, k3] = Spec.keelLift;
   const keelLift = -k1 * Math.abs(u) * v - k2 * v * Math.abs(v) - k3 * v;
   // resistenza indotta: si oppone al moto (anche all'indietro) e da quasi fermi non puo' crescere senza limite
@@ -470,7 +524,7 @@ export function step(s, wind, dt) {
 
   // sbandamento, con l'equipaggio che si sposta sopravento
   const want = clamp(-(s.heel + s.heelRate * Spec.crewLead) / Spec.crewHeel, -1, 1);
-  s.crew += (want - s.crew) * Math.min(1, Spec.crewRate * dt);
+  s.crew += (want * (1 - s.board) - s.crew) * Math.min(1, Spec.crewRate * dt);
   const heelMoment = ((fy - spi.fy) * (ce + Spec.clrDepth) + spi.fy * (Spec.spiCe + Spec.clrDepth)) * Math.cos(rad(s.heel));
   const h = rad(s.heel);
   const gz = Spec.gzCurve ? Math.sign(h) * along(Spec.gzCurve, Math.abs(s.heel))
@@ -482,6 +536,8 @@ export function step(s, wind, dt) {
   // straorzata: con lo spi e troppo sbandata il timone non tiene piu' e la barca va all'orza da sola
   if (s.spiUp > 0.5 && Math.abs(s.heel) > Spec.broachHeel + 4 && !s.broaching) { s.broaching = true; events.push({ type: 'broach' }); }
   else if (Math.abs(s.heel) < Spec.broachHeel - 11) s.broaching = false;
-  if (Math.abs(s.heel) > 55) { s.heel = 55 * Math.sign(s.heel); s.heelRate = 0; }
+  // la deriva, oltre un certo angolo, non torna piu' su da sola: scuffia (se nel menu e' accesa)
+  if (s.capOn && Spec.capAt) { if (Math.abs(s.heel) > Spec.capAt) events.push(capsize(s)); }
+  else if (Math.abs(s.heel) > 55) { s.heel = 55 * Math.sign(s.heel); s.heelRate = 0; }
   return events;
 }

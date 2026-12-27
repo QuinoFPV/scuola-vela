@@ -55,7 +55,7 @@ export class HUD {
     // strumenti
     const tack = this.falseTack ? 'FALSE MURE' : Coach.tack(twa);
     HUD.put('spd', `${speedKn(s).toFixed(1)} nodi`);
-    const pos = HUD.put('posail', Coach.pointOfSail(twa) + (tack ? '  ·  ' + tack : ''));
+    const pos = HUD.put('posail', s.cap ? 'SCUFFIA' : Coach.pointOfSail(twa) + (tack ? '  ·  ' + tack : ''));
     pos.style.color = Math.abs(twa) < 34 || this.falseTack ? COLORS.bad : '#99d9ff';
     const v = vmg(s);
     const m = sim.marks[sim.nextMark];
@@ -272,6 +272,13 @@ export class HUD {
       b.classList.toggle('on', mine);
       b.style.display = sim.gav?.moored || sim.pier?.phase === 'moored' || sim.replay !== null || (quiet && (kind === 'tack' || !sim.autoTrim)) ? 'none' : '';
     }
+    // da scuffiati i due pulsanti blu diventano uno solo, che raddrizza la barca
+    if (s.cap && sim.replay === null) {
+      const b = HUD.put('tCall', s.cap === 1 ? 'RADDRIZZA LA BARCA' : 'SI RADDRIZZA…');
+      b.classList.add('on'); b.style.display = ''; $('tCallG').style.display = 'none';
+      for (const id of ['tSpi', 'tCappa', 'tBack', 'tWing']) $(id).style.display = 'none';
+      $('tBando').classList.remove('on');
+    }
     // lezioni ed esercizi dietro a un pulsante solo; durante un esercizio lo annulla o molla gli ormeggi
     const ex = exerciseKey(sim, this.lesson);
     HUD.put('tLess', ex ? ex[1] : 'LEZIONI GUIDATE').classList.toggle('on', !!ex);
@@ -427,7 +434,7 @@ export class HUD {
       g.strokeStyle = 'rgba(255,77,77,0.9)';
       g.beginPath(); g.moveTo(170 + 44 * Math.cos(a), 30 + 44 * Math.sin(a)); g.lineTo(170 + 56 * Math.cos(a), 30 + 56 * Math.sin(a)); g.stroke();
     }
-    const ha = Math.PI / 2 - rad(s.heel) * 2;
+    const ha = Math.PI / 2 - rad(clamp(s.heel, -60, 60)) * 2;
     g.strokeStyle = '#fff'; g.lineWidth = 3;
     g.beginPath(); g.moveTo(170, 30); g.lineTo(170 + 48 * Math.cos(ha), 30 + 48 * Math.sin(ha)); g.stroke();
     g.fillStyle = Math.abs(s.heel) > 25 ? COLORS.bad : '#fff'; g.font = 'bold 15px "Avenir Next", sans-serif';
@@ -475,6 +482,8 @@ export class HUD {
       ['TRIANGOLO DEI VENTI', st.triangle ? 'SÌ (frecce sull\'acqua)' : 'NO'],
       ['ARIA SPORCA', st.dirtyAir ? 'SÌ (scia sottovento)' : 'NO'],
       ['MODALITÀ VOCALE', VOICE_MODES[st.voices ?? 0]],
+      // solo con la deriva: le altre barche non scuffiano
+      ...(Spec.dinghy ? [['SCUFFIA', st.capsize ? 'SÌ (e si raddrizza)' : 'NO']] : []),
     ];
   }
   /** L'elenco delle lezioni guidate, col voto migliore di ognuna. */
@@ -490,6 +499,8 @@ export class HUD {
 
   showMenu(st, onChange) {
     const rows = this.menuRows(st);
+    this.menuRow = Math.min(this.menuRow, rows.length - 1);
+    $('menuRows').classList.toggle('six', rows.length > 10);
     $('menuRows').innerHTML = rows.map(([a, b], i) =>
       `<div class="row${i === this.menuRow ? ' sel' : ''}" data-i="${i}"><span>${a}</span><span><b data-d="-1">◀</b> ${b} <b data-d="1">▶</b></span></div>`).join('');
     // le frecce cambiano avanti o indietro; toccando il resto della riga si va avanti

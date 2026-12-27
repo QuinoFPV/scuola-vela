@@ -742,6 +742,36 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   Object.defineProperty(globalThis, 'performance', { value: realPerf, configurable: true, writable: true });
 }
 
+// scuffia del 470: con le vele regolate non succede fino a 25 nodi, con un'abbattuta di colpo si'; si raddrizza, si puo'
+// spegnere dal menu, e le barche con la chiglia non scuffiano
+{
+  const sail = (kn, twa, act = null, on = true, secs = 30) => {
+    const sm = new Simulation(lake);
+    sm.settings.gusts = false; sm.settings.capsize = on; sm.settings.windIndex = WINDS.findIndex((x) => x[1] === kn); sm.reset(); sm.wind.shifts = false; sm.autoTrim = true;
+    Object.assign(sm.boat, { heading: norm360(sm.wind.baseDir - twa), u: 2.5, mainSide: -Math.sign(twa), jibSide: -Math.sign(twa) });
+    for (let t = 0; t < secs && !sm.boat.cap; t += 1 / 30) { sm.boat.pos = { ...lake.center }; sm.update(1 / 30, { tillerTarget: clamp(norm180(twaOf(sm.boat) - (act?.(sm, t) ?? twa)) * 1.2 - sm.boat.r * 0.8, -25, 25) }); }
+    return sm;
+  };
+  const crash = (sm, t) => { if (t < 8) return 150; sm.autoTrim = false; sm.boat.mainSheet = 0.9; return -140; };
+  if (D470) {
+    check([10, 20, 25].every((kn) => [42, 60, 90, 130, 165].every((a) => !sail(kn, a).boat.cap)), 'vele regolate: con 10, 20 e 25 nodi il 470 non scuffia a nessuna andatura');
+    check(!sail(10, 150, crash).boat.cap && sail(25, 150, crash).boat.cap === 1, 'abbattuta di colpo: con 10 nodi si resta dritti, con 25 si scuffia');
+    check(!sail(25, 150, crash, false).boat.cap, 'scuffia spenta nel menu: la barca non si rovescia');
+    const go = (sm, secs, stop = () => false) => { let t = 0; for (; t < secs && !stop(sm.boat); t += 1 / 30) sm.update(1 / 30, { tillerTarget: 0 }); return t; };
+    const sm = sail(25, 150, crash); go(sm, 5);
+    const lying = Math.abs(sm.boat.heel); sm.toggleSpi(); sm.toggleBando();
+    const refused = sm.boat.bando && !sm.boat.spi && sm.boat.cap === 1 && Coach.tips(sm.boat, lake)[0][0].includes('raddrizzala');
+    sm.announce('tack'); const t = go(sm, 60, (b) => !b.cap);
+    check(lying > 85 && lying < 100 && refused && t < 25 && sm.stats.capsizes === 1 && sm.message.includes('BARCA DRITTA'), `scuffiati: albero in acqua (${f0(lying)}°), si raddrizza in ${f0(t)} s`);
+    go(sm, 5); sm.autoTrim = true; sm.toggleBando(); sm.settings.windIndex = 1; sm.applyWind();
+    for (let i = 0; i < 20 * 30; i++) sm.update(1 / 30, { tillerTarget: clamp(norm180(twaOf(sm.boat) - 70 * Math.sign(twaOf(sm.boat))) * 1.2 - sm.boat.r * 0.8, -25, 25) });
+    check(!sm.boat.cap && speedKn(sm.boat) > 3.5 && sm.boat.water < 0.3, `riprese le scotte riparte (${f1(speedKn(sm.boat))} kn) e l'acqua esce`);
+    const late = sail(25, 150, crash); go(late, 60);
+    const turtle = Math.abs(late.boat.heel); late.right(); const t2 = go(late, 60, (b) => !b.cap);
+    check(turtle > 160 && !late.boat.cap && t2 > t, `aspettando si rovescia del tutto (${f0(turtle)}°): si raddrizza in ${f0(t2)} s`);
+  } else check(!sail(30, 150, crash).boat.cap && !sail(30, 60).boat.cap, 'con la chiglia non si scuffia');
+}
+
 // microfono: i comandi capiti nelle frasi, anche mentre arrivano a pezzi; l'eco delle voci del gioco non comanda;
 // detta a voce la chiamata non la ripete il timoniere; le scotte a voce
 {
@@ -754,7 +784,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     ['issa lo spi', 'spiUp'], ['ammaina lo spinnaker', 'spiDown'], ['farfalla', 'wingOn'], ['togli la farfalla', 'wingOff'],
     ['scontra la randa', 'backOn'], ['molla il boma', 'backOff'], ['fiocco in cappa', 'cappaOn'], ['libera il fiocco', 'cappaOff'],
     ['Uomo a mare!', 'mob'], ['prendi il gavitello', 'gav'], ['molla il gavitello', 'gavOff'],
-    ['prendi una mano di terzaroli', 'reefIn'], ['riduci la tela', 'reefIn'], ['sciogli i terzaroli', 'reefOut'],
+    ['prendi una mano di terzaroli', 'reefIn'], ['raddrizza la barca', 'right'], ['raddrizziamo', 'right'], ['riduci la tela', 'reefIn'], ['sciogli i terzaroli', 'reefOut'],
     ['vele manuali', 'manual'], ['vele automatiche', 'auto'],
     ['cazza la randa', 'sheet:main:-0.15'], ["lasca un po' il fiocco", 'sheet:jib:0.07'], ['cazza tutto', 'sheet:both:-1'],
     ['cazza la randa a ferro', 'sheet:main:-1'], ['molla la randa', 'sheet:main:0.3'], ['lascia', ''], ['il vento sta calando', ''],

@@ -1,7 +1,7 @@
 // Il modello 3D della barca Sportaction. Riferimento locale: prua verso -Z, dritta verso +X,
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
-import { rad, clamp, dirVec, mainReefs, stormJib } from './physics.js';
+import { rad, clamp, dirVec, mainReefs, stormJib, Spec } from './physics.js';
 import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -721,6 +721,9 @@ export class BoatModel {
     this.root.position.set(x, sm.heave, z);
     this.root.rotation.set(0, -rad(s.heading), 0);
     this.tilt.rotation.set(sm.pitch, 0, -(rad(s.heel) + sm.roll));
+    // scuffiata: sdraiata galleggia alta su un fianco (le casse d'aria), rovesciata un po' meno
+    const over = Math.abs(s.heel), lie = clamp((over - 50) / 35, 0, 1);
+    this.tilt.position.y = lie * lie * (3 - 2 * lie) * (0.45 - 0.2 * clamp((over - 95) / 70, 0, 1));
     this.root.updateMatrixWorld(true);
 
     this.rudderPivot.rotation.y = rad(s.rudder);
@@ -756,7 +759,7 @@ export class BoatModel {
     // equipaggio sopravento, sporto fuori quando la barca sbanda
     // seduti sul passavanti dalla parte opposta al boma (anche in poppa, quando la barca non sbanda); in virata e in
     // abbattuta passano dall'altra parte in mezzo secondo, mentre il terzo uomo va al winch del fiocco
-    if (this.shape === 'd470') { this.dinghyCrew(s, dt, car); this.lastMainSheet = s.mainSheet; this.updateSpray(s, waves, dt); return; }
+    if (this.shape === 'd470') { if (s.cap) this.capsizedCrew(s, dt); else { this.dinghyCrew(s, dt, car); this.climbAboard(s); } this.lastMainSheet = s.mainSheet; this.updateSpray(s, waves, dt); return; }
     this.jibJobUpdate(s);
     const target = -s.mainSide || 1;
     this.crewVis = this.crewVis === undefined ? target : this.crewVis + (target - this.crewVis) * Math.min(1, dt * 4);
@@ -884,6 +887,71 @@ export class BoatModel {
       this.setLine(this.jibLead, car, g);
     }
     this.updateTrapeze(bow, sd, ext, hand, show);
+  }
+
+  /** Scuffia: i due in acqua attaccati alla barca; per raddrizzarla chi timona nuota intorno alla poppa, sale sulla deriva e
+   *  si butta indietro tirando una cima, chi e' a prua va in acqua a prua e la tiene verso il vento. I posti sono dati
+   *  rispetto all'acqua (sistema di root: y = 0 e' la superficie) e poi portati nella barca, che e' sdraiata. */
+  capsizedCrew(s, dt) {
+    const [helm, bow] = this.crew, sd = s.capSide, a = Math.abs(s.heel);
+    this.tilt.updateMatrix();
+    const inv = this.tilt.matrix.clone().invert(), turn = this.tilt.quaternion.clone().invert();
+    for (const m of [...this.jibTail, this.winchHandle, this.hookPole, this.hookTip, this.extension, this.extGrip, this.extJoint, ...this.mainTail]) m.visible = false;
+    // dove eravamo un attimo fa: ci si sposta con dolcezza, senza salti
+    this.wet ??= this.crew.map((p) => ({ pos: p.root.position.clone().applyMatrix4(this.tilt.matrix), q: this.tilt.quaternion.clone().multiply(p.root.quaternion) }));
+    const swim = s.cap === 2 ? s.swim : 0, path = [V(sd * 0.85, 0, 1.0), V(sd * 0.7, 0, 2.95), V(-sd * 0.7, 0, 2.95), V(-sd * 1.25, 0, -0.05)];
+    const k = Math.min(1, swim / 0.75) * 3, i = Math.min(2, Math.floor(k)), up = clamp((swim - 0.75) / 0.25, 0, 1);
+    const going = swim > 0 && swim < 0.75, bob = Math.sin(s.time * 2.2) * 0.03;
+    const place = (n, pos, yaw, lean) => {
+      const w = this.wet[n], q = new THREE.Quaternion().setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), lean)), g = 1 - Math.exp(-dt * 5);
+      w.pos.lerp(pos, g); w.q.slerp(q, g);
+      const r = this.crew[n].root;
+      r.visible = true; r.position.copy(w.pos).applyMatrix4(inv); r.quaternion.copy(turn).multiply(w.q);
+    };
+    // chi timona
+    const hull = sd * -Math.PI / 2;
+    helm.stand(0.9); bow.stand(0.9);
+    if (up <= 0) {
+      const p = path[i].clone().lerp(path[i + 1], k - i), d = path[i + 1].clone().sub(path[i]);
+      p.y = (going ? -0.22 : -0.36) + bob;
+      place(0, p, going ? Math.atan2(-d.x, -d.z) : -hull, going ? -0.9 : 0.1);
+      for (const [n, e] of helm.shoulders.entries()) e.rotation.x = going ? 1.6 + Math.sin(s.time * 5 + n * Math.PI) * 0.9 : 1.5;
+      for (const [n, e] of helm.hips.entries()) e.rotation.x += going ? Math.sin(s.time * 8 + n * Math.PI) * 0.35 : 0;
+    } else {
+      // in piedi sulla deriva vicino allo scafo, sempre piu' appeso all'indietro
+      const feet = V(0, -0.62, -0.08).applyMatrix4(this.tilt.matrix), lean = 0.15 + 0.6 * clamp((swim >= 1 ? s.capT - Spec.swimTime : 0) / 2, 0, 1);
+      feet.y = Math.max(feet.y, -0.75);
+      const p = path[3].clone().setY(-0.3).lerp(feet.clone().add(V(-sd * Math.sin(lean) * 0.93, Math.cos(lean) * 0.93, 0)), up);
+      place(0, p, hull, lean * up);
+    }
+    // chi e' a prua
+    const front = clamp(swim * 1.6, 0, 1), at = V(sd * 0.8, 0, 0.1).lerp(V(sd * 0.75, 0, -1.6), Math.min(1, front * 2)).lerp(V(sd * 0.1, 0, -2.85), clamp(front * 2 - 1, 0, 1));
+    at.y = -0.36 - bob;
+    place(1, at, -hull + (Math.PI - -hull) * front, 0.1);
+    for (const h of bow.shoulders) h.rotation.x = 1.5;
+    // la cima per tirarla su: dalla falchetta alta alle mani
+    this.jibLead.visible = up > 0.3;
+    if (this.jibLead.visible) {
+      const rail = V(-sd * (halfBeam(tAt(-0.1)) - 0.03), sheer(tAt(-0.1)), -0.1), chest = V(0, 0.4, -0.1).applyMatrix4(helm.chain(helm.torso));
+      const grip = chest.clone().addScaledVector(rail.clone().sub(chest).normalize(), 0.42);
+      const h = [0, 1].map((n) => helm.reach(n, grip));
+      this.setLine(this.jibLead, rail, h[0]);
+    }
+    this.updateTrapeze(bow, sd, 0, 0, false);
+    if (s.cap === 1 && s.capT < 2.2 && a > 45) this.splash = 1;
+  }
+
+  /** Raddrizzata la barca, dall'acqua si risale: ognuno passa dal posto in cui era a quello di navigazione. */
+  climbAboard(s) {
+    if (!(s.board > 0) || !this.wet) { this.wet = undefined; return; }
+    this.tilt.updateMatrix();
+    const inv = this.tilt.matrix.clone().invert(), turn = this.tilt.quaternion.clone().invert(), k = clamp(s.board * 1.25 - 0.1, 0, 1), e = k * k * (3 - 2 * k);
+    this.crew.forEach((p, n) => {
+      const w = this.wet[n], from = w.pos.clone().applyMatrix4(inv);
+      p.root.position.lerp(from, e).add(V(0, 0.55 * Math.sin(Math.PI * e), 0));       // scavalcando il bordo
+      p.root.quaternion.slerp(turn.clone().multiply(w.q), e);
+    });
+    if (s.board > 0.25) for (const m of [this.extension, this.extGrip, this.extJoint, this.jibLead, ...this.mainTail]) m.visible = false;
   }
 
   /** I due cavi del trapezio: quello in uso va alla cintura di chi e' fuori (l'altra mano sulla maniglia finche' esce),
@@ -1250,6 +1318,17 @@ export class BoatModel {
       sp.vel[k * 3 + 1] = 1.5 + Math.random() * 2;
       sp.vel[k * 3 + 2] = -fw.y * 1.5 + Math.sin(rad(s.heading)) * sideways;
       sp.life[k] = 0.6 + Math.random() * 0.5;
+    }
+    // il tonfo della scuffia: schizzi lungo l'albero e intorno a chi cade in acqua
+    if (this.splash) {
+      this.splash = 0;
+      for (let n = Math.min(12, Math.round(260 * dt)); n > 0; n--) {
+        const k = sp.next, p = V((Math.random() - 0.5) * 0.8, Math.random() * 4.5, MAST_Z + Math.random() * 2).applyMatrix4(this.tilt.matrixWorld);
+        sp.next = (k + 1) % sp.n;
+        arr[k * 3] = p.x; arr[k * 3 + 1] = Math.max(0.05, Math.min(p.y, 0.4)); arr[k * 3 + 2] = p.z;
+        sp.vel[k * 3] = (Math.random() - 0.5) * 3; sp.vel[k * 3 + 1] = 1.5 + Math.random() * 3; sp.vel[k * 3 + 2] = (Math.random() - 0.5) * 3;
+        sp.life[k] = 0.5 + Math.random() * 0.6;
+      }
     }
     for (let k = 0; k < sp.n; k++) {
       if (sp.life[k] <= 0) { arr[k * 3 + 1] = -9999; continue; }

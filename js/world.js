@@ -412,7 +412,7 @@ export class World {
     const s = sim.shown, waves = sim.waves;
     this.setSun(sim.settings.windFrom === 1);
     this.boat.wheel = sim.settings.steering === 2;
-    this.boat.crewHidden = this.mode === 1;
+    this.boat.crewHidden = this.mode === 1 && !s.cap && !(s.board > 0);
     // gavitello sulle onde; avvicinandosi, chi e' a prua lo cerca col mezzo marinaio
     const gp = sim.gavShown, gs = waves.sample(gp.x, -gp.y), moored = sim.mooredShown;
     this.gav.position.set(gp.x, gs.h, -gp.y);
@@ -526,9 +526,11 @@ export class World {
     if (!Number.isFinite(this.camYaw)) this.camYaw = Number.isFinite(s.heading) ? s.heading : 0;
     const x = s.pos.x, z = -s.pos.y, cam = this.camera;
     this.camYaw = norm360(this.camYaw + norm180(s.heading - this.camYaw) * Math.min(1, dt * 0.9));
-    cam.fov = this.mode === 1 ? 68 : 52;
+    // da scuffiati la vista dal timone finirebbe sott'acqua: si guarda da fuori finche' non si e' di nuovo a bordo
+    const mode = this.mode === 1 && (s.cap || s.board > 0) ? 0 : this.mode;
+    cam.fov = mode === 1 ? 68 : 52;
     cam.updateProjectionMatrix();
-    if (this.mode === 0) {
+    if (mode === 0) {
       const dist = 16 * this.zoom, elev = rad(clamp(13 + this.orbitPitch, -5, 80)), yaw = this.camYaw + this.orbitYaw;
       const back = dirVec(yaw);
       const px = x - back.x * dist * Math.cos(elev), pz = z + back.y * dist * Math.cos(elev);
@@ -536,13 +538,13 @@ export class World {
       cam.position.set(px, this.liftOverLand(px, pz, py, dt), pz);
       cam.up.set(0, 1, 0);
       cam.lookAt(x + back.x * 3, 1.2, z - back.y * 3);
-    } else if (this.mode === 1) {
+    } else if (mode === 1) {
       const m = this.helmMount;
       if (this.boat.wheel) m.position.set(s.crew * 0.12, 1.95, 3.45); else { const [ex, ey, ez] = SHAPE.HELM_EYE ?? [1, 1.55, 2.45]; m.position.set((SHAPE.HELM_EYE ? -s.mainSide * (0.6 + 0.4 * Math.abs(s.crew)) : s.crew) * ex, ey, ez); }
       m.rotation.set((this.boat.wheel ? -0.34 : -0.07) + rad(this.orbitPitch) * 0.5, rad(-this.orbitYaw), rad(s.heel) * 0.55, 'YXZ');
       m.updateMatrixWorld(true);
       m.matrixWorld.decompose(cam.position, cam.quaternion, new THREE.Vector3());
-    } else if (this.mode === 2) {
+    } else if (mode === 2) {
       const windward = twaOf(s) >= 0 ? 1 : -1;
       const side = dirVec(s.heading + 90 * windward + this.orbitYaw), fwd = dirVec(s.heading), dist = 17 * this.zoom;
       const px = x + side.x * dist + fwd.x * 2, pz = z - side.y * dist - fwd.y * 2;

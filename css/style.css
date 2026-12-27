@@ -333,6 +333,7 @@ body.nokeys #sheets button { pointer-events: none; }
   body.touch .overlay { padding: 6px var(--sr) var(--sb) var(--sl); }
   body.touch .overlay > .card { max-width: 100%; max-height: 100%; }
   body.touch #menuRows { width: 100%; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 4px 8px; padding: 6px; }
+  body.touch #menuRows.six { grid-template-rows: repeat(6, auto); gap: 3px 8px; }
   body.touch #menuRows .row { align-items: center; min-height: var(--row, 34px); padding: 0 2px 0 8px; font-size: 11px; background: rgba(255, 255, 255, .06); border-radius: 7px; }
   body.touch #menuRows .row span:last-child { display: flex; align-items: center; text-align: right; }
   body.touch #menuRows b { padding: var(--rowpad, 9px) 10px; min-width: 34px; text-align: center; }
@@ -354,6 +355,11 @@ body.nokeys #sheets button { pointer-events: none; }
   body.touch .lessonsCard > .sub { margin-right: 110px; margin-left: 110px; }
   body.touch .help #helpNav { justify-content: flex-start; padding-right: 84px; }
   body.touch .help #helpNav button { min-height: 32px; }
+}
+/* col 470 il menu ha una riga in piu': sugli schermi bassi il titolo lascia il posto, cosi' i tasti restano grandi */
+@media (max-height: 345px) {
+  body.touch #menu .card:has(#menuRows.six) :is(h1, .sub) { display: none; }
+  body.touch #menuRows.six { gap: 2px 8px; padding: 3px 6px; }
 }
 
 /* in verticale si chiede di girare il dispositivo */

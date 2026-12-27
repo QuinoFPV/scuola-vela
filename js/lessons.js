@@ -12,7 +12,7 @@ const tack = (sim) => (twaOf(sim.boat) > 0 ? 'mure a dritta' : 'mure a sinistra'
 /** Gli errori che contano nel voto: chiave di sim.stats e come si dice. */
 export const ERRORS = [
   ['unannounced', 'manovre senza avvisare'], ['early', 'manovre prima del «pronti!»'], ['wrongCall', 'manovre diverse da quella chiamata'],
-  ['involuntary', 'abbattute involontarie'], ['irons', 'fermi prua al vento'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'], ['kiteAtMark', 'boa di poppa girata con lo spi ancora su'],
+  ['involuntary', 'abbattute involontarie'], ['irons', 'fermi prua al vento'], ['capsizes', 'scuffie'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'], ['kiteAtMark', 'boa di poppa girata con lo spi ancora su'],
   ['boatHits', 'barche urtate'], ['mobHits', 'salvagente investito'], ['gavHits', 'gavitello urtato'], ['dockHits', 'pontile urtato'], ['stationHits', "boe dell'Università sfiorate"],
 ];
 

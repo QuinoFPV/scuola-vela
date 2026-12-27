@@ -12,7 +12,7 @@ import { renderHelp } from './help.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
 import { loadSailLogo } from './textures.js';
 import { currentPlace, choosePlace, PLACE_IDS } from './places.js';
-import { clamp, norm180, twaOf, speedKn, Spec, useSpec, kiteText } from './physics.js';
+import { clamp, norm180, twaOf, speedKn, Spec, useSpec, clearCapsize, kiteText } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -67,6 +67,7 @@ async function main() {
     const st = sim.settings, B = BOATS[i];
     st.boat = i;
     useSpec(B.spec);
+    clearCapsize(sim.boat);
     world.setBoat(B.sails);
     if (B.spec && st.steering === 2) st.steering = 0;
     if (Spec.dinghy) sim.boat.reef = 0;
@@ -116,6 +117,7 @@ async function main() {
       case 'pier': if (!sim.pier) sim.docking(); break;
       case 'pierOff': if (sim.pier?.phase === 'moored') sim.docking(); break;
       case 'gavOff': if (sim.gav?.moored) sim.mooring(); break;
+      case 'right': sim.right(); break;
       case 'reefIn': sim.reef(1); break;
       case 'reefOut': sim.reef(-1); break;
       case 'auto': if (!sim.autoTrim) command('KeyT'); break;
@@ -183,6 +185,7 @@ async function main() {
     if (row === 5) st.aids = !st.aids;
     if (row === 6) st.triangle = !st.triangle;
     if (row === 7) st.dirtyAir = !st.dirtyAir;
+    if (row === 9) st.capsize = !st.capsize;
     if (row === 8) setVoiceMode((voice.mode + (d > 0 ? 1 : 2)) % 3);
     show('menu');
   }

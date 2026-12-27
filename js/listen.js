@@ -27,6 +27,7 @@ const PHRASES = [
   ['gavOff', / molla (?:il )?gavitello/g],
   ['gav', / (?:prendi (?:il )?)?gavitello| rientr(?:iamo|o)(?: alla base| in porto)?(?= )/g],
   ['reefOut', / (?:sciogli\S*|togli|leva|molla) (?:i |una |la |le )?(?:terzarol\S*|mano|mani)(?= )| (?:aumenta (?:la )?|più )tela/g],
+  ['right', / (?:raddrizz\S*|tira(?:mo|te)? su la barca)(?= )/g],
   ['reefIn', / (?:(?:prendi\S*|fai|facciamo) )?(?:una |la )?mano di terzarol\S*| (?:prendi\S*|fai|facciamo) (?:una |la )?mano(?= )| terzarol\S*| riduc\S* (?:la )?tela| meno tela/g],
   ['manual', / vele manuali| regolo io| manuale(?= )/g],
   ['auto', / vele automatiche| automatic\S*/g],
