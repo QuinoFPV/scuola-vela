@@ -244,7 +244,7 @@ function r4000Sail(main) {
     });
     if (main) {
       at(0.79, 0.5, back, () => word4000(g, 0.2 * pxH));
-      put('ITA', 0.655, !back); put('ITA', 0.6, back); put('4637', 0.455, !back); put('4637', 0.4, back);
+      put('ITA', 0.655, !back); put('ITA', 0.6, back); put('4713', 0.455, !back); put('4713', 0.4, back);
     } else {
       at(0.27, 0.5, false, () => word4000(g, 0.2 * pxH));
       g.fillStyle = 'rgba(110,125,140,0.6)'; rect(0.25, 0.72, yOf(0.175), H * 0.03);
@@ -518,7 +518,7 @@ export function hullTexture(style) {
     g.fillStyle = '#f4f5f4'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#c8142a'; g.fillRect(0, 0, W, yPx(0.2));
     put('4000', 0.17, 0.33, 'italic 900 78px "Helvetica Neue", Arial, sans-serif', '#ffffff');
-    put('ITA 4637', 0.82, 0.285, 'bold 32px "Helvetica Neue", Arial, sans-serif', '#ffffff');
+    put('ITA 4713', 0.82, 0.285, 'bold 32px "Helvetica Neue", Arial, sans-serif', '#ffffff');
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);
