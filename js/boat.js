@@ -2,7 +2,7 @@
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib, Spec } from './physics.js';
-import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W } from './textures.js';
+import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W, R4000_MAIN_W } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -89,9 +89,11 @@ const L4000 = {
   // mezza sezione, dal bordo alla chiglia: [larghezza, profondita'] in frazione; lo spigolo e' a meta' altezza
   SECTION: [[1, 0], [0.985, 0.14], [0.965, 0.3], [0.94, 0.46], [0.915, 0.56], [0.84, 0.68], [0.72, 0.79], [0.55, 0.89], [0.35, 0.955], [0.17, 0.99], [0, 1]],
 };
+// lo stesso scafo con le vele nuove della classe 4000: coperta bianca e randa con la penna squadrata
+const R4000 = { ...L4000, MAIN_W: R4000_MAIN_W, HEAD_Y: 7.14, DECK_C: 0xf0f1ef, PIT_C: 0xe9ebea };
 // spinnaker della Protagonist: tangone, quota, base, bugna, penna, quanto sta davanti, grasso, distanze dalla randa in poppa
 const SPI = { pole: 3.25, y: 1.25, foot: 6.0, clewY: 2.3, from: 1.6, head: 9.39, ahead: [1.1, 0.6], depth: 2.7, headZ: 1.0, clear: [2.2, 1.2, 3], out: 0.6, lee: 1.6, end: [1.15, 0.75, 3.3] };
-const SHAPES = { protagonist: PROTAGONIST, j70: J70, d470: D470, l4000: L4000 };
+const SHAPES = { protagonist: PROTAGONIST, j70: J70, d470: D470, l4000: L4000, r4000: R4000 };
 
 // Le misure della barca in uso: chi le importa vede sempre quelle attuali. useShape le cambia tutte insieme.
 export let D;
@@ -313,10 +315,10 @@ export class BoatModel {
     this.jibMat.map = k('jib', () => sailTexture(style, false));
     this.hullMat.map = k('hull', () => hullTexture(style));
     this.spiMat.map = k('spi', () => spiTexture(style));
-    const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'l4000' ? 'LASER 4000' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
+    const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'l4000' ? 'LASER 4000' : style === 'r4000' ? '4000' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
     this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70)); m.needsUpdate = true; });
-    // la randa del Laser 4000 e' di pellicola: ci si vede un po' attraverso
-    this.mainMat.transparent = style === 'l4000'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
+    // la randa del Laser 4000 e' di pellicola: ci si vede un po' attraverso; nella versione nuova l'alfa e' gia' nel disegno
+    this.mainMat.transparent = style === 'l4000' || style === 'r4000'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
     for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
 
@@ -470,7 +472,7 @@ export class BoatModel {
     }
     if (this.shape === 'j70') { this.buildJ70Deck(); return; }
     if (this.shape === 'd470') { this.build470Deck(); return; }
-    if (this.shape === 'l4000') { this.build4000Deck(); return; }
+    if (D.RACK) { this.build4000Deck(); return; }
     // tuga bassa e arrotondata
     const shape = new THREE.Shape(), w = 1.45 / 2, h = 0.25, r = 0.15;
     shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r);
@@ -681,7 +683,7 @@ export class BoatModel {
     boom.position.z = D.BOOM_L / 2 - 0.005;
     this.boomPivot.add(boom);
     // vang sotto il boma; sul Laser 4000 e' un puntone sopra il boma, che lascia libero il pozzetto
-    if (this.shape === 'l4000') this.boomPivot.add(rod(V(0.035, 0.62, 0.05), V(0.035, 0.05, 0.85), 0.014, std(0x262626, 0.4)));
+    if (D.RACK) this.boomPivot.add(rod(V(0.035, 0.62, 0.05), V(0.035, 0.05, 0.85), 0.014, std(0x262626, 0.4)));
     else this.boomPivot.add(rod(V(0, -0.03, 0.95), V(0, -0.6, 0.12), 0.018, std(0x262626, 0.4)));
     const boomBlock = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), std(0x151515, 0.4));
     boomBlock.rotation.z = Math.PI / 2; boomBlock.position.set(0, d470 ? -0.07 : -0.17, MS_BOOM); this.boomPivot.add(boomBlock);

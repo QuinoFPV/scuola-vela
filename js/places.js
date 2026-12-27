@@ -9,20 +9,21 @@ const SPORTACTION = [{ name: 'SPORTACTION NERA', sails: 'black' }, { name: 'SPOR
 const J70 = { name: 'J/70 · GENNAKER', sails: 'j70', spec: 'j70' };
 const D470 = { name: '470 · DERIVA COL TRAPEZIO', sails: 'd470', spec: 'd470' };
 const L4000 = { name: 'LASER 4000 · GENNAKER', sails: 'l4000', spec: 'l4000' };
+const R4000 = { name: '4000 · VELE ROOSTER', sails: 'r4000', spec: 'l4000' };       // stessa barca, vele nuove della classe
 export const PLACES = {
   iseo: {
     id: 'iseo', data: 'data/', name: "ISEO · CASTRO", lake: "LAGO D'ISEO", base: 'castro',
     where: "Lago d'Iseo, base Sportaction di Castro", loading: "Carico il lago d'Iseo…",
     photos: 'Sentinel-2 cloudless 2016 di EOX IT Services, s2maps.eu (CC BY 4.0, dati Copernicus)',
     winds: [['ORA', 'da sud, pomeriggio', 180], ['SOVER', 'da nord, mattina', 0]],
-    boats: [...SPORTACTION, J70, D470, L4000],
+    boats: [...SPORTACTION, J70, D470, L4000, R4000],
   },
   dongo: {
     id: 'dongo', data: 'data/dongo/', name: 'COMO · DONGO', lake: 'LAGO DI COMO', base: 'dongo',
     where: 'Lago di Como, centro Marvèlia di Dongo', loading: 'Carico il Lago di Como…',
     photos: 'contiene dati Copernicus Sentinel-2 modificati (2022-2025)',
     winds: [['BREVA', 'da sud, pomeriggio', 180], ['TIVANO', 'da nord, mattina', 0]],
-    boats: [{ name: 'MARVÈLIA', sails: 'marvelia' }, ...SPORTACTION, J70, D470, L4000],
+    boats: [{ name: 'MARVÈLIA', sails: 'marvelia' }, ...SPORTACTION, J70, D470, L4000, R4000],
   },
 };
 export const PLACE_IDS = Object.keys(PLACES);

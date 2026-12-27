@@ -66,6 +66,8 @@ export const J70_MAIN_W = [[0, 2.876], [0.25, 2.57], [0.5, 2.13], [0.75, 1.43], 
 /** Randa del 470, dai limiti del regolamento di classe: 9,12 m². */
 export const D470_MAIN_W = [[0, 2.6], [0.25, 2.33], [0.5, 1.79], [0.75, 1.05], [0.875, 0.61], [1, 0.14]];
 /** Randa del Laser 4000: 10,8 m² su 6 m d'inferitura, molto allunata, con la testa a punta (proporzioni dal piano velico). */
+/** La stessa randa nel taglio nuovo della classe 4000: penna squadrata. */
+export const R4000_MAIN_W = [[0, 2.6], [0.25, 2.3], [0.5, 1.94], [0.75, 1.42], [0.9, 0.98], [1, 0.56]];
 export const L4000_MAIN_W = [[0, 2.6], [0.25, 2.27], [0.5, 1.89], [0.75, 1.37], [0.9, 0.93], [1, 0.08]];
 export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
@@ -196,6 +198,78 @@ function l4000Kite() {
   return tex(c);
 }
 
+/** La scritta 4000 della classe: 4 rosso e tre zeri larghi e squadrati, tutto inclinato. h = altezza in unita' del disegno, centrata. */
+function word4000(g, h, four = '#e0182d', zeros = '#17181b') {
+  g.save(); g.transform(1, 0, -0.22, 1, 0, 0); g.translate(-2.05 * h, -h / 2);
+  g.lineWidth = 0.24 * h; g.lineJoin = 'round'; g.lineCap = 'butt';
+  g.strokeStyle = four; g.beginPath(); g.moveTo(0.62 * h, 0.08 * h); g.lineTo(0.12 * h, 0.66 * h); g.lineTo(0.98 * h, 0.66 * h); g.moveTo(0.68 * h, 0); g.lineTo(0.68 * h, h); g.stroke();
+  g.strokeStyle = zeros;
+  for (let k = 0; k < 3; k++) { g.beginPath(); g.roundRect((1.2 + k * 1.0) * h, 0.12 * h, 0.76 * h, 0.76 * h, 0.2 * h); g.stroke(); }
+  g.restore();
+}
+
+/** Vele nuove della classe 4000 (taglio Rooster): randa di pellicola trasparente coi ferzi a raggiera dalla bugna e dalla penna
+ *  e quattro stecche; il numero e' leggibile da un lato e rovesciato dall'altro, uno sotto l'altro. Fiocco bianco a ferzi
+ *  orizzontali. La trasparenza sta nella tela (alfa), cosi' stecche, rinforzi e scritte restano pieni. */
+function r4000Sail(main) {
+  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), RED = '#e0182d', INK = '#17181b';
+  g.clearRect(0, 0, W * 2, H); g.fillStyle = main ? 'rgba(214,226,234,0.3)' : '#f7f8f7'; g.fillRect(0, 0, W * 2, H);
+  for (const back of [false, true]) {
+    const X = (x) => back ? W * 2 - W * x : W * x, rect = (x0, x1, y, h) => g.fillRect(Math.min(X(x0), X(x1)), y, W * (x1 - x0), h);
+    const line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
+    g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
+    if (main) {
+      // ferzi: dalla bugna fin sotto la terza stecca, poi dalla penna; la striscia lungo l'inferitura e' a parte
+      g.strokeStyle = 'rgba(40,50,60,0.6)'; g.lineWidth = 2;
+      for (const f of [0.04, 0.12, 0.22, 0.34, 0.48, 0.64]) line(1, 0.02, 0.12, f);
+      for (const x of [0.3, 0.52, 0.76]) { line(1, 0.02, x, 0.71); line(x, 0.71, 0.1 + x * 0.5, 1); }
+      line(0.12, 0, 0.12, 0.64); line(0.12, 0.64, 0.2, 0.71); line(0.2, 0.71, 0.1, 1);
+      g.fillStyle = 'rgba(70,80,90,0.55)'; g.beginPath(); g.moveTo(X(1), H); g.lineTo(X(0.84), H); g.quadraticCurveTo(X(0.86), yOf(0.1), X(1), yOf(0.11)); g.fill();
+      g.beginPath(); g.moveTo(X(0), H); g.lineTo(X(0.12), H); g.lineTo(X(0.12), yOf(0.055)); g.lineTo(X(0), yOf(0.065)); g.fill();
+      g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(1), 0); g.lineTo(X(0), yOf(0.9)); g.fill();
+      g.strokeStyle = '#2a2f35'; g.lineWidth = 9;
+      for (const [a, b] of [[0.235, 0.265], [0.49, 0.515], [0.7, 0.725], [0.855, 0.885]]) line(0, a, 1, b);
+    } else {
+      g.strokeStyle = 'rgba(120,125,130,0.55)'; g.lineWidth = 2;
+      for (const f of [0.06, 0.13, 0.2, 0.39, 0.6, 0.81]) line(0, f, 1, f + 0.012);
+    }
+    g.restore();
+    g.fillStyle = main ? 'rgba(60,68,76,0.9)' : '#d9dcde'; rect(0.985, 1, 0, H); rect(0, 1, H - 8, 8);
+    g.fillStyle = main ? 'rgba(235,238,240,0.95)' : '#d9dcde'; rect(0, 0.025, 0, H);
+    // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
+    const tall = main ? 6.05 : 4.6, pxH = H / tall, wide = (f) => main ? mainChord(f, R4000_MAIN_W) : 1.72 * (1 - f) + 0.05;
+    const at = (f, x, flip, draw) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / wide(f)) / pxH * (flip ? -1 : 1), 1); draw(); g.restore(); };
+    const put = (text, f, flip) => at(f, 0.55, flip, () => {
+      g.font = `bold ${0.3 * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0);
+    });
+    if (main) {
+      at(0.79, 0.5, back, () => word4000(g, 0.2 * pxH));
+      put('ITA', 0.655, !back); put('ITA', 0.6, back); put('4637', 0.455, !back); put('4637', 0.4, back);
+    } else {
+      at(0.27, 0.5, false, () => word4000(g, 0.2 * pxH));
+      g.fillStyle = 'rgba(110,125,140,0.6)'; rect(0.25, 0.72, yOf(0.175), H * 0.03);
+      g.fillStyle = RED; rect(0.1, 0.17, yOf(0.075), H * 0.026);
+    }
+  }
+  return tex(c);
+}
+
+/** Gennaker della versione 4000: blu in tinta unita, tre raggiere di ferzi e un quadratino rosso vicino alla mura. */
+function r4000Kite() {
+  const W = 1024, H = 1024, [c, g] = canvas(W, H);
+  const sh = g.createRadialGradient(W / 2, H * 0.4, 60, W / 2, H * 0.5, 720); sh.addColorStop(0, '#3c52d6'); sh.addColorStop(1, '#1f2da6');
+  g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(8,12,60,0.5)'; g.lineWidth = 3;
+  const line = (a, b, p, q) => { g.beginPath(); g.moveTo(W * a, H * b); g.lineTo(W * p, H * q); g.stroke(); };
+  for (let k = 0; k <= 7; k++) line(k / 7, 0, k / 7, 0.48);
+  line(0, 0.48, 1, 0.48); line(0.5, 0.48, 0.5, 1);
+  for (const x of [0.12, 0.25, 0.38]) { line(0, 1, x, 0.48); line(1, 1, 1 - x, 0.48); }
+  for (const y of [0.6, 0.72, 0.84]) { line(0, 1, 0.5, y); line(1, 1, 0.5, y); }
+  g.fillStyle = '#e0182d'; g.fillRect(W * 0.07, H * 0.9, 44, 44);
+  g.fillStyle = '#17207a'; g.fillRect(0, 0, 8, H); g.fillRect(W - 8, 0, 8, H); g.fillRect(0, H - 10, W, 10);
+  return tex(c);
+}
+
 /** Spinnaker del 470: spalle rosse, pancia bianca con l'insegna, piede blu. */
 function d470Kite() {
   const W = 1024, H = 1024, [c, g] = canvas(W, H);
@@ -232,6 +306,7 @@ export function sailTexture(style, main) {
   if (style === 'j70') return j70Sail(main);
   if (style === 'd470') return d470Sail(main);
   if (style === 'l4000') return l4000Sail(main);
+  if (style === 'r4000') return r4000Sail(main);
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
   const black = style === 'black', marv = style === 'marvelia';
@@ -348,6 +423,7 @@ export function spiTexture(style = 'black') {
   if (style === 'j70') return j70Kite();
   if (style === 'd470') return d470Kite();
   if (style === 'l4000') return l4000Kite();
+  if (style === 'r4000') return r4000Kite();
   const W = 1024, H = 1024;
   const [c, g] = canvas(W, H);
   if (style === 'marvelia') {
@@ -437,6 +513,12 @@ export function hullTexture(style) {
     g.fillStyle = '#f2c21c'; g.fillRect(0, 0, W, H);
     put('LASER 4000', 0.2, 0.3, 'italic 900 52px "Helvetica Neue", Arial, sans-serif', '#d3202e');
     put('ITA 4470', 0.8, 0.26, 'bold 34px "Helvetica Neue", Arial, sans-serif', '#20242a');
+  } else if (style === 'r4000') {
+    // bianco sotto, rosso sopra lo spigolo, col 4000 bianco verso prua
+    g.fillStyle = '#f4f5f4'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#c8142a'; g.fillRect(0, 0, W, yPx(0.2));
+    put('4000', 0.17, 0.33, 'italic 900 78px "Helvetica Neue", Arial, sans-serif', '#ffffff');
+    put('ITA 4637', 0.82, 0.285, 'bold 32px "Helvetica Neue", Arial, sans-serif', '#ffffff');
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);
