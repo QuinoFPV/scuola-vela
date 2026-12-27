@@ -5,6 +5,7 @@ import { twaOf } from './physics.js';
 const $ = (id) => document.getElementById(id);
 /** [codice, tasto scritto, nome, tipo]: hold = vale finche' si tiene premuto, man = solo con le vele manuali. */
 const KEYS = [
+  ['KeyH', 'H', 'ISTRUZIONI'], ['Tab', 'TAB', 'NASCONDI TASTI'],
   ['ArrowLeft', '←', 'TIMONE', 'hold'], ['ArrowRight', '→', 'TIMONE', 'hold'],
   ['Digit9', '9', 'PRONTI A VIRARE?'], ['Digit8', '8', 'PRONTI AD ABBATTERE?'],
   ['KeyQ', 'Q', 'CAZZA RANDA', 'hold man'], ['KeyA', 'A', 'LASCA RANDA', 'hold man'],
@@ -14,12 +15,11 @@ const KEYS = [
   ['KeyE', 'E', 'ISSA SPI'], ['KeyC', 'C', 'CAMBIA VISTA'],
   ['Enter', 'INVIO', 'UOMO A MARE'], ['Digit0', '0', 'GAVITELLO'],
   ['Period', '.', 'PONTILE'], ['KeyR', 'R', 'MOVIOLA'],
-  ['KeyP', 'P', 'PAUSA'], ['KeyH', 'H', 'TUTTI I COMANDI'],
-  ['Escape', 'ESC', 'MENU'], ['Tab', 'TAB', 'NASCONDI TASTI'],
+  ['KeyP', 'P', 'PAUSA'], ['Escape', 'ESC', 'MENU'],
 ];
-/** Se la finestra e' bassa spariscono in quest'ordine: restano sulla tastiera e nell'aiuto. */
-const DROP = ['KeyR', 'KeyP', 'KeyX', 'KeyZ', 'KeyE', 'KeyC', 'Period', 'Digit0', 'KeyT', 'Escape', 'Enter', 'KeyH',
-  'Space', 'Digit9', 'Digit8', 'KeyS', 'KeyW', 'KeyA', 'KeyQ'];
+/** Se la finestra e' bassa spariscono in quest'ordine: restano sulla tastiera e nelle istruzioni (H), che non spariscono mai. */
+const DROP = ['KeyR', 'KeyP', 'KeyX', 'KeyZ', 'KeyE', 'KeyC', 'Period', 'Digit0', 'KeyT', 'Escape', 'Enter',
+  'Space', 'Digit9', 'Digit8', 'KeyS', 'KeyW', 'KeyA', 'KeyQ', 'ArrowLeft', 'ArrowRight'];
 const ROW = 29, STORE = 'scuolaVela.tasti';
 
 export class KeyPanel {

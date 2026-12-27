@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Scuola di Vela · Sportaction</title>
 <meta name="description" content="Simulatore di vela della scuola Sportaction sul Lago d'Iseo: timone, scotte, vento vero, consigli dell'istruttore.">
-<link rel="stylesheet" href="css/style.css?v=bec16ac2">
+<link rel="stylesheet" href="css/style.css?v=a95851bd">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -25,6 +25,7 @@
     <button id="sound" title="Audio acceso o spento (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
     <button id="talk" title="Modalità vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10h-9l-5 4v-4H4z"/><path class="on" d="M8 9h8M8 12h5"/><path class="off" d="M3 3l18 18"/></svg></button>
     <button id="mic" title="Chiama le manovre a voce: tocca per accendere il microfono"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="cap" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/><path class="off" d="M4 4l16 16"/></svg></button>
+    <button id="ask" title="Istruzioni (H)">H</button>
     <div id="spd" class="big">0.0 nodi</div>
     <div id="posail"></div>
     <div id="lines"></div>
@@ -82,7 +83,7 @@
       <button id="startBtn"><span class="desk">INVIO PER USCIRE IN MARE</span><span class="tch">USCIRE IN MARE</span></button>
       <button id="lessonsBtn"><span class="desk">L </span>LEZIONI GUIDATE</button>
     </div>
-    <p class="hint"><span class="desk">↑ ↓ scegli · ← → cambia · </span><a href="#" id="helpBtn"><span class="desk">H per tutti i comandi</span><span class="tch">Come si gioca col telefono</span></a></p>
+    <p class="hint"><a href="#" id="helpBtn"><kbd>H</kbd><span><b>ISTRUZIONI</b><small class="desk">Premi H, adesso o mentre navighi: come si gioca e tutti i comandi</small><small class="tch">Tocca H, qui o in alto a sinistra mentre navighi</small></span></a><span class="desk arrows">↑ ↓ scegli · ← → cambia</span></p>
   </div>
 </div>
 
@@ -129,36 +130,36 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/audio.js": "./js/audio.js?v=bec16ac2",
-    "./js/base.js": "./js/base.js?v=bec16ac2",
-    "./js/boat.js": "./js/boat.js?v=bec16ac2",
-    "./js/help.js": "./js/help.js?v=bec16ac2",
-    "./js/horizon.js": "./js/horizon.js?v=bec16ac2",
-    "./js/hud.js": "./js/hud.js?v=bec16ac2",
-    "./js/keys.js": "./js/keys.js?v=bec16ac2",
-    "./js/lake.js": "./js/lake.js?v=bec16ac2",
-    "./js/land.js": "./js/land.js?v=bec16ac2",
-    "./js/lessons.js": "./js/lessons.js?v=bec16ac2",
-    "./js/listen.js": "./js/listen.js?v=bec16ac2",
-    "./js/main.js": "./js/main.js?v=bec16ac2",
-    "./js/overlays.js": "./js/overlays.js?v=bec16ac2",
-    "./js/physics.js": "./js/physics.js?v=bec16ac2",
-    "./js/pier.js": "./js/pier.js?v=bec16ac2",
-    "./js/places.js": "./js/places.js?v=bec16ac2",
-    "./js/shrine.js": "./js/shrine.js?v=bec16ac2",
-    "./js/sim.js": "./js/sim.js?v=bec16ac2",
-    "./js/sites.js": "./js/sites.js?v=bec16ac2",
-    "./js/textures.js": "./js/textures.js?v=bec16ac2",
-    "./js/toline.js": "./js/toline.js?v=bec16ac2",
-    "./js/trees.js": "./js/trees.js?v=bec16ac2",
-    "./js/vendor/three.module.min.js": "./js/vendor/three.module.min.js?v=bec16ac2",
-    "./js/voice.js": "./js/voice.js?v=bec16ac2",
-    "./js/wake.js": "./js/wake.js?v=bec16ac2",
-    "./js/water.js": "./js/water.js?v=bec16ac2",
-    "./js/world.js": "./js/world.js?v=bec16ac2"
+    "./js/audio.js": "./js/audio.js?v=a95851bd",
+    "./js/base.js": "./js/base.js?v=a95851bd",
+    "./js/boat.js": "./js/boat.js?v=a95851bd",
+    "./js/help.js": "./js/help.js?v=a95851bd",
+    "./js/horizon.js": "./js/horizon.js?v=a95851bd",
+    "./js/hud.js": "./js/hud.js?v=a95851bd",
+    "./js/keys.js": "./js/keys.js?v=a95851bd",
+    "./js/lake.js": "./js/lake.js?v=a95851bd",
+    "./js/land.js": "./js/land.js?v=a95851bd",
+    "./js/lessons.js": "./js/lessons.js?v=a95851bd",
+    "./js/listen.js": "./js/listen.js?v=a95851bd",
+    "./js/main.js": "./js/main.js?v=a95851bd",
+    "./js/overlays.js": "./js/overlays.js?v=a95851bd",
+    "./js/physics.js": "./js/physics.js?v=a95851bd",
+    "./js/pier.js": "./js/pier.js?v=a95851bd",
+    "./js/places.js": "./js/places.js?v=a95851bd",
+    "./js/shrine.js": "./js/shrine.js?v=a95851bd",
+    "./js/sim.js": "./js/sim.js?v=a95851bd",
+    "./js/sites.js": "./js/sites.js?v=a95851bd",
+    "./js/textures.js": "./js/textures.js?v=a95851bd",
+    "./js/toline.js": "./js/toline.js?v=a95851bd",
+    "./js/trees.js": "./js/trees.js?v=a95851bd",
+    "./js/vendor/three.module.min.js": "./js/vendor/three.module.min.js?v=a95851bd",
+    "./js/voice.js": "./js/voice.js?v=a95851bd",
+    "./js/wake.js": "./js/wake.js?v=a95851bd",
+    "./js/water.js": "./js/water.js?v=a95851bd",
+    "./js/world.js": "./js/world.js?v=a95851bd"
   }
 }
 </script>
-<script type="module" src="js/main.js?v=bec16ac2"></script>
+<script type="module" src="js/main.js?v=a95851bd"></script>
 </body>
 </html>

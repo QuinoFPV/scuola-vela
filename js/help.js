@@ -88,7 +88,7 @@ const SECTIONS = [
     { t: 'Lago', k: [['ESC', 'menu, prima riga']], b: MENU, d: 'Il Lago d\'Iseo con la base Sportaction di Castro, o il Lago di Como col centro Marvèlia di Dongo: nel menu, la prima riga.' },
     { t: 'Timone e barca', k: [['B', 'timone'], ['V', 'barca']], b: MENU, d: 'Barra semplice, barra reale o ruota; barca nera SPORTACTION o bianca ITA 09, a Dongo quella di Marvèlia.' },
     { t: 'Ricomincia', k: [['N']], b: MENU, d: 'Di nuovo davanti alla base.', dt: 'Dal menu, uscendo di nuovo in mare.' },
-    { t: 'Menu e aiuto', k: [['ESC', 'menu'], ['H', 'aiuto']], b: [['☰', 'in alto a sinistra']], d: 'Nel menu si scelgono vento, barca, aiuti e voci.' },
+    { t: 'Menu e istruzioni', k: [['ESC', 'menu'], ['H', 'istruzioni']], b: [['☰', 'menu'], ['H', 'istruzioni', 'icon']], d: 'Nel menu si scelgono vento, barca, aiuti e voci. Con H queste istruzioni si aprono anche mentre navighi: il gioco si ferma e riparte quando le chiudi.' },
     { t: 'Gamepad', desk: true, k: [['levetta', 'barra'], ['grilletti', 'randa'], ['dorsali', 'fiocco']], d: 'Se ne colleghi uno.' },
     { t: 'Come un\'app', touch: true, b: [['Condividi', 'nel browser']], d: 'Scegli «Aggiungi a schermata Home»: il gioco si apre a tutto schermo.' },
   ]],

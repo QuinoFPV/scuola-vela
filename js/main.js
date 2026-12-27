@@ -433,6 +433,7 @@ async function main() {
   tap($('sound'), () => command('KeyM'));    // senza aprire gli strumenti
   // se il browser ha spento il microfono e vuole un tocco per riaccenderlo, va bene qualunque tocco o tasto
   for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { if (ear.blocked) ear.start(true); }, true);
+  tap($('ask'), () => command('KeyH'));      // telefono e tablet: istruzioni anche in mare
   $('talk').addEventListener('mousedown', (e) => e.preventDefault());
   tap($('talk'), () => command('Digit7'));
   $('mic').addEventListener('mousedown', (e) => e.preventDefault());
