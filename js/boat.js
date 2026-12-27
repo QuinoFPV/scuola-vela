@@ -65,27 +65,29 @@ const D470 = {
   sheer: (t) => 0.32 + 0.14 * (1 - t) ** 2,
   keelLine: (t) => alongKeel(K470, t),
 };
-// Laser 4000 (4,64 x 1,50 m; con le terrazze 2,30): prua fine, poppa larga e piatta, pozzetto aperto a poppa; albero di 7,1 m,
-// bompresso che rientra, lama che si sfila in su. Sulle terrazze ci si siede, dal loro bordo si esce al trapezio.
-// Disegno nostro sulle misure note: posizione dell'albero, forma dello scafo e della lama sono stimate dalle foto.
-const W4000 = even([0.01, 0.2, 0.36, 0.5, 0.605, 0.68, 0.725, 0.745, 0.75, 0.74, 0.715]);
-const K4000 = [[0, 0.12], [0.02, -0.02], [0.08, -0.09], [0.2, -0.135], [0.35, -0.155], [0.5, -0.15], [0.65, -0.125], [0.8, -0.085], [1, -0.02]];
+// Laser 4000 (4,64 x 1,50 m; con le terrazze 2,30), ridisegnato guardando le foto e il piano velico: prua dritta e piena, scafo
+// con lo spigolo, pozzetto coi fianchi inclinati e poppa aperta a U. Le terrazze sono tubi staccati dallo scafo: due bracci
+// escono dal centro del pozzetto, passano sopra la falchetta e reggono fuori bordo un tubo imbottito, con un telo solo dietro.
+const W4000 = even([0.05, 0.27, 0.43, 0.55, 0.64, 0.7, 0.735, 0.75, 0.75, 0.74, 0.72]);
+const K4000 = [[0, 0.1], [0.012, -0.03], [0.08, -0.09], [0.2, -0.13], [0.35, -0.15], [0.5, -0.145], [0.65, -0.12], [0.8, -0.08], [1, -0.02]];
 const L4000 = {
-  LOA: 4.64, BEAM: 1.5, MAST_Z: -0.72, BOOM_Y: 1.05, HEAD_Y: 7.05, MAST_TOP: 7.15, BOOM_L: 2.62, MAIN_W: L4000_MAIN_W, MAST_R: 0.034,
-  STAY0: V(0, 0.45, -2.2), STAY1: V(0, 5.35, -0.72), TACK: V(0, 0.52, -2.16), JIB_FOOT: 1.78, JIB_HEAD: 0.95,
+  LOA: 4.64, BEAM: 1.5, MAST_Z: -0.7, BOOM_Y: 1.12, HEAD_Y: 7.17, MAST_TOP: 7.22, BOOM_L: 2.68, MAIN_W: L4000_MAIN_W, MAST_R: 0.034,
+  STAY0: V(0, 0.5, -2.22), STAY1: V(0, 5.1, -0.7), TACK: V(0, 0.58, -2.18), JIB_FOOT: 1.72, JIB_HEAD: 0.96,
   DINGHY: true, BOARD_UP: 0.5,
-  COCKPIT_Z: -0.62, FLOOR_Y: 0.12, SIDE_DECK: 0.24, CAMBER: 0.07, sideDeck: (t) => 0.24 - 0.06 * clamp((t - 0.75) / 0.25, 0, 1),
-  RUDDER_Z: 2.42, TILLER_L: 1.1, TILLER_Y: 0.36, EXT_L: 1.2,
-  MS_BOOM: 1.4, MS_Z: 0.68, MS_Y: 0.16,
-  WINCH_Z: 0.1, WINCH_IN: 0.3, CAR_Z: -0.02, CAR_IN: 0.2, CAR_UP: 0.08,
-  HELM_Z: 1.2, TRIM_Z: 0.35, BOW_Z: -1.3, BOW_X: 0.1, TRAPEZE_Y: 5.3, THWART_Y: 0.3,
-  // terrazze: mezza larghezza al bordo, da prua a poppa
-  RACK: { x: 1.15, z0: -0.2, z1: 1.85 },
+  COCKPIT_Z: -0.95, FLOOR_Y: 0.1, SIDE_DECK: 0.07, CAMBER: 0.05, FLOOR_K: 0.6, DECK_C: 0xf2c21c, PIT_C: 0xf3cb3c,
+  RUDDER_Z: 2.42, TILLER_L: 1.1, TILLER_Y: 0.4, EXT_L: 1.2,
+  MS_BOOM: 1.3, MS_Z: 0.6, MS_Y: 0.14,
+  WINCH_Z: 0.1, WINCH_IN: 0.3, CAR_Z: -0.12, CAR_IN: 0.2, CAR_UP: 0.03,
+  HELM_Z: 1.2, TRIM_Z: 0.35, BOW_Z: -1.3, BOW_X: 0.1, TRAPEZE_Y: 5.05, THWART_Y: 0.26,
+  // terrazze: tubo a x m dal centro e up sopra la falchetta, da z0 a z1; bracci alle quote arms; telo tra cloth
+  RACK: { x: 1.13, up: 0.2, z0: -0.12, z1: 2.2, arms: [-0.04, 1.86], cloth: [0.72, 1.8] },
   WAVE: [1.9, 0.8], HELM_EYE: [0.75, 1.2, 1.5],
-  SPRIT_Z: -3.75, SPRIT_X: 0.07, SPRIT_Y: 0.44, KITE_Y: 6.15, KITE: { k: 0.63, end: 1.5 },
+  SPRIT_Z: -3.85, SPRIT_X: 0.09, SPRIT_Y: 0.46, KITE_Y: 5.85, KITE: { k: 0.63, end: 1.5 },
   halfBeam: (t) => Math.max(0.01, mainChord(t, W4000)),
-  sheer: (t) => 0.34 + 0.09 * (1 - t) ** 2,
+  sheer: (t) => 0.37 + 0.12 * (1 - t) ** 1.6,
   keelLine: (t) => alongKeel(K4000, t),
+  // mezza sezione, dal bordo alla chiglia: [larghezza, profondita'] in frazione; lo spigolo e' a meta' altezza
+  SECTION: [[1, 0], [0.985, 0.14], [0.965, 0.3], [0.94, 0.46], [0.915, 0.56], [0.84, 0.68], [0.72, 0.79], [0.55, 0.89], [0.35, 0.955], [0.17, 0.99], [0, 1]],
 };
 // spinnaker della Protagonist: tangone, quota, base, bugna, penna, quanto sta davanti, grasso, distanze dalla randa in poppa
 const SPI = { pole: 3.25, y: 1.25, foot: 6.0, clewY: 2.3, from: 1.6, head: 9.39, ahead: [1.1, 0.6], depth: 2.7, headZ: 1.0, clear: [2.2, 1.2, 3], out: 0.6, lee: 1.6, end: [1.15, 0.75, 3.3] };
@@ -113,15 +115,19 @@ export function deckY(t, x) {
   return sheer(t) + (D.CAMBER ?? 0.06) * (1 - u * u) * Math.min(1, b / 0.6);
 }
 /** Bordo dove ci si siede e da dove si esce al trapezio, alla quota z: la falchetta o, se ci sono, la terrazza. */
-const railAt = (z) => { const t = tAt(z); return D.RACK ? { x: D.RACK.x, y: sheer(t) + 0.13 } : { x: halfBeam(t), y: sheer(t) }; };
+const railAt = (z) => { const t = tAt(z); return D.RACK ? { x: D.RACK.x, y: sheer(t) + D.RACK.up + 0.025 } : { x: halfBeam(t), y: sheer(t) }; };
 /** Quota del piano dove si sta a x metri dal centro: coperta, poi la terrazza che sale un poco verso il bordo. */
 const seatY = (z, x) => {
   const t = tAt(z), h = halfBeam(t), e = Math.abs(x);
-  return !D.RACK || e <= h ? deckY(t, clamp(x, -h, h)) : sheer(t) + 0.03 + 0.1 * clamp((e - h) / (D.RACK.x - h), 0, 1);
+  return !D.RACK || e <= h ? deckY(t, clamp(x, -h, h)) : sheer(t) + 0.01 + (D.RACK.up + 0.02) * clamp((e - h) / (D.RACK.x - h), 0, 1);
 };
 export function waterlineHalf(t) {
   const top = sheer(t), bot = keelLine(t);
   if (bot >= 0) return 0.05;
+  if (D.SECTION) {
+    const f = top / (top - bot), i = Math.max(1, D.SECTION.findIndex(([, y]) => y >= f)), [xa, ya] = D.SECTION[i - 1], [xb, yb] = D.SECTION[i];
+    return halfBeam(t) * (xa + (xb - xa) * (f - ya) / (yb - ya));
+  }
   const sn = Math.pow(top / (top - bot), 1 / 0.85);
   return halfBeam(t) * Math.pow(Math.sqrt(Math.max(0, 1 - Math.min(1, sn * sn))), 0.62);
 }
@@ -244,7 +250,10 @@ export function hullGeometry() {
     const b = Math.max(0.01, halfBeam(t)), top = sheer(t), bot = keelLine(t);
     for (let m = 0; m <= M; m++) {
       const th = m / M * Math.PI, c = Math.cos(th), s = Math.sin(th);
-      pos.push(b * Math.sign(c || 1) * Math.pow(Math.abs(c), 0.62), top - (top - bot) * Math.pow(s, 0.85), z);
+      if (D.SECTION) {
+        const n = D.SECTION.length - 1, h = Math.min(m, M - m) / (M / 2) * n, i = Math.min(n - 1, Math.floor(h)), [xa, ya] = D.SECTION[i], [xb, yb] = D.SECTION[i + 1];
+        pos.push(b * (m <= M / 2 ? 1 : -1) * (xa + (xb - xa) * (h - i)), top - (top - bot) * (ya + (yb - ya) * (h - i)), z);
+      } else pos.push(b * Math.sign(c || 1) * Math.pow(Math.abs(c), 0.62), top - (top - bot) * Math.pow(s, 0.85), z);
       uv.push(m <= M / 2 ? 0.5 * (1 - t) : 0.5 + 0.5 * t, (pos[pos.length - 2] + 0.45) / 1.6);
     }
   }
@@ -306,6 +315,8 @@ export class BoatModel {
     this.spiMat.map = k('spi', () => spiTexture(style));
     const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'l4000' ? 'LASER 4000' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
     this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70)); m.needsUpdate = true; });
+    // la randa del Laser 4000 e' di pellicola: ci si vede un po' attraverso
+    this.mainMat.transparent = style === 'l4000'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
     for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
 
@@ -314,7 +325,24 @@ export class BoatModel {
     this.buildTransom();
   }
 
+  /** Poppa del Laser 4000: aperta a U, coi due corni che scendono curvi dalla falchetta al fondo del pozzetto. */
+  buildOpenTransom() {
+    const b = halfBeam(1), top = sheer(1), bot = keelLine(1), sh = new THREE.Shape(), out = D.SECTION.map(([x, y]) => [b * x, top - (top - bot) * y]);
+    sh.moveTo(-out[0][0], out[0][1]);
+    for (const [x, y] of out.slice(1)) sh.lineTo(-x, y);
+    for (const [x, y] of out.slice(0, -1).reverse()) sh.lineTo(x, y);
+    const w = b - deckIn(1), f = w * D.FLOOR_K;
+    // i fianchi seguono quelli del pozzetto, con un raccordo tondo sul fondo
+    const lx = f + (w - f) * 0.35, ly = FLOOR_Y + (top - FLOOR_Y) * 0.35;
+    sh.lineTo(w, top); sh.lineTo(lx, ly); sh.quadraticCurveTo(f, FLOOR_Y, f * 0.75, FLOOR_Y);
+    sh.lineTo(-f * 0.75, FLOOR_Y); sh.quadraticCurveTo(-f, FLOOR_Y, -lx, ly); sh.lineTo(-w, top); sh.lineTo(-out[0][0], out[0][1]);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 12 }), m = mesh(g, new THREE.MeshStandardMaterial({ color: D.DECK_C, roughness: 0.3, side: THREE.DoubleSide }));
+    m.position.z = HL - 0.03; this.tilt.add(m);
+    this.build470Foils(); this.buildHelm();
+  }
+
   buildTransom() {
+    if (D.SECTION) { this.buildOpenTransom(); return; }
     // specchio di poppa aperto sul pozzetto
     const tb = halfBeam(1), ttop = sheer(1), tbot = keelLine(1), inner = tb - deckIn(1), cell = 0.035;
     const tp = [], ti = [];
@@ -419,20 +447,27 @@ export class BoatModel {
         idx.push(a, cc, b, b, cc, d);
       }
     }
-    this.tilt.add(mesh(geometry(pos, idx), std(0xd9d9d3, 0.75)));
+    this.tilt.add(mesh(geometry(pos, idx), std(D.DECK_C ?? 0xd9d9d3, D.DECK_C ? 0.35 : 0.75)));
     // pozzetto: pagliolo, fianchi e paratia
     const cp = [], ci = [];
     const czs = zs.filter((z) => z >= COCKPIT_Z - 0.001);
     czs.forEach((z, k) => {
       const t = tAt(z), inner = halfBeam(t) * 0.995 - deckIn(t), top = deckY(t, inner);
-      cp.push(-inner, top, z, -inner, FLOOR_Y, z, inner, FLOOR_Y, z, inner, top, z);
+      const low = inner * (D.FLOOR_K ?? 1);                    // i fianchi del pozzetto: dritti, o inclinati sul Laser 4000
+      cp.push(-inner, top, z, -low, FLOOR_Y, z, low, FLOOR_Y, z, inner, top, z);
       if (k > 0) {
         const a = (k - 1) * 4, b = k * 4;
         ci.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3);
       }
     });
     ci.push(0, 1, 3, 1, 2, 3);
-    this.tilt.add(mesh(geometry(cp, ci), new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.6, side: THREE.DoubleSide })));
+    this.tilt.add(mesh(geometry(cp, ci), new THREE.MeshStandardMaterial({ color: D.PIT_C ?? 0xe6e6e6, roughness: 0.6, side: THREE.DoubleSide, flatShading: !!D.FLOOR_K })));
+    if (D.RACK) {
+      // coperchio invisibile: scrive solo la profondita', cosi' l'acqua e la schiuma non si vedono dentro il pozzetto basso
+      const lp = [], li = [];
+      czs.forEach((z, k) => { const x = halfBeam(tAt(z)) - 0.02, y = sheer(tAt(z)) - 0.01; lp.push(-x, y, z, x, y, z); if (k) { const q = k * 2; li.push(q - 2, q, q - 1, q - 1, q, q + 1); } });
+      this.lid = new THREE.Mesh(geometry(lp, li), new THREE.MeshBasicMaterial({ colorWrite: false })); this.lid.renderOrder = 1; this.tilt.add(this.lid);
+    }
     if (this.shape === 'j70') { this.buildJ70Deck(); return; }
     if (this.shape === 'd470') { this.build470Deck(); return; }
     if (this.shape === 'l4000') { this.build4000Deck(); return; }
@@ -551,43 +586,55 @@ export class BoatModel {
     box(2 * innerAt(MS_Z) + 0.02, 0.05, 0.17, 0, MS_Y - 0.03, MS_Z, white);
   }
 
-  /** Laser 4000: terrazze di tubo e rete ai lati, antiscivolo, scassa corta della lama, cinghie, tubo del gennaker a prua. */
+  /** Laser 4000: le terrazze, il fondo antiscivolo, la scassa corta della lama, le cinghie, la bocca ad arco del gennaker. */
   build4000Deck() {
-    const white = std(0xf4f4f2, 0.3), grey = std(0x9aa3ab, 0.9), black = std(0x1b1c1f, 0.7), alu = std(0xc4c9ce, 0.3, 0.8), add = (m) => { this.tilt.add(m); return m; };
-    const net = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.95, side: THREE.DoubleSide }), { x: rx, z0, z1 } = D.RACK, N = 12;
-    const strip = (from, to, za, zb, mat, up) => {
-      // striscia tra due linee (x in funzione di z), appoggiata su coperta o terrazza
-      const pos = [], idx = [];
-      for (let k = 0; k <= N; k++) {
-        const z = za + (zb - za) * k / N;
-        for (const x of [from(z), to(z)]) pos.push(x, seatY(z, x) + up, z);
-        if (k) { const q = (k - 1) * 2; if (to(z) > from(z)) idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
-      }
-      return add(mesh(geometry(pos, idx), mat));
-    };
-    const hb = (z) => halfBeam(tAt(z)), rail = (z, sd) => V(sd * rx, seatY(z, rx) + 0.01, z);
+    const black = std(0x17181b, 0.55), foam = std(0x3a3f46, 0.85), grey = std(0x6d747b, 0.9), hullC = std(D.DECK_C, 0.35), add = (m) => { this.tilt.add(m); return m; };
+    const cloth = new THREE.MeshStandardMaterial({ color: 0x8b9095, roughness: 0.95, side: THREE.DoubleSide }), K = D.RACK;
+    const hb = (z) => halfBeam(tAt(z)), sh = (z) => sheer(tAt(z)), box = (w, h, l, x, y, z, mat) => { const m = mesh(new THREE.BoxGeometry(w, h, l), mat); m.position.set(x, y, z); return add(m); };
+    const tube = (z) => V(K.x, sh(z) + K.up, z);
     for (const sd of [-1, 1]) {
-      strip((z) => sd * (hb(z) + 0.001), (z) => sd * rx, z0, z1, net, 0.005);
-      // tubo del bordo con gli angoli tondi, tre traverse che entrano nello scafo e la fascia imbottita dove ci si siede
-      const inn = (z) => V(sd * (hb(z) - 0.12), seatY(z, hb(z) - 0.12) + 0.02, z);
-      const path = new THREE.CatmullRomCurve3([inn(z0 + 0.02), V(sd * (rx - 0.12), seatY(z0, rx - 0.12) + 0.01, z0 + 0.01), rail(z0 + 0.14, sd), rail((z0 + z1) / 2, sd), rail(z1 - 0.14, sd), V(sd * (rx - 0.12), seatY(z1, rx - 0.12) + 0.01, z1 - 0.01), inn(z1 - 0.02)], false, 'catmullrom', 0.25);
-      add(mesh(new THREE.TubeGeometry(path, 60, 0.021, 8), alu));
-      const mid = (z0 + z1) / 2; add(rod(inn(mid), rail(mid, sd).add(V(0, -0.03, 0)), 0.017, alu));
-      strip((z) => sd * (rx - 0.2), (z) => sd * (rx - 0.015), z0 + 0.12, z1 - 0.12, grey, 0.022);
-      // antiscivolo sui passavanti, cinghie nel pozzetto, bottazzo, passascotte
-      strip((z) => sd * (hb(z) - deckIn(tAt(z)) + 0.04), (z) => sd * (hb(z) - 0.03), -0.55, 2.15, grey, 0.005);
-      add(rod(V(sd * 0.16, 0.26, 0.5), V(sd * 0.2, 0.22, 2.1), 0.014, black, 6));
-      const line = []; for (let k = 0; k <= 30; k++) { const t = k / 30; line.push(V(sd * (halfBeam(t) + 0.003), sheer(t) - 0.01, -HL + LOA * t)); }
-      add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 60, 0.013, 6), std(0x2b2f86, 0.5)));
+      const at = (v) => V(sd * v.x, v.y, v.z), r = 0.027, a = at(tube(K.z0)), b = at(tube(K.z1));
+      // tubo fuori bordo: imbottito dove ci si siede, nudo alle estremita', coi tappi
+      add(rod(a, b, r, black, 12)); add(rod(a.clone().lerp(b, 0.07), a.clone().lerp(b, 0.9), r + 0.009, foam, 12));
+      for (const [e, f] of [[a, b], [b, a]]) add(rod(e, e.clone().lerp(f, 0.015), r + 0.006, std(0x0c0d0f, 0.5), 12));
+      for (const z of K.arms) {
+        // braccio: dal centro del pozzetto, sopra la falchetta, fino al tubo; il pezzo di dentro e' la guida in cui scorre
+        const end = at(tube(z)), root = V(sd * 0.1, FLOOR_Y + 0.07, z);
+        add(rod(root, end, 0.021, black, 10)); add(rod(root, root.clone().lerp(end, 0.42), 0.028, std(0xb9bec3, 0.35, 0.7), 10));
+        const cuff = end.clone().lerp(root, 0.05); add(rod(end, cuff, 0.034, black, 10));
+      }
+      // telo: gira sul tubo e scende verso l'interno, un po' in bando, fino al fianco del pozzetto
+      const [z0, z1] = K.cloth, N = 10, M = 9, pos = [], idx = [];
+      for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) {
+        const z = z0 + (z1 - z0) * k / N, u = m / M, o = tube(z), xi = hb(z) - 0.1, yi = sh(z) - 0.03;
+        pos.push(sd * (o.x + 0.02 + (xi - o.x - 0.02) * u), o.y + 0.04 + (yi - o.y - 0.04) * u - 0.05 * Math.sin(Math.PI * u) * (1 + 0.25 * Math.sin(k * 1.9)), z);
+        if (k && m) { const q = k * (M + 1) + m, w = q - M - 1; idx.push(w - 1, w, q, w - 1, q, q - 1); }
+      }
+      add(mesh(geometry(pos, idx), cloth));
+      // cimette che tengono teso il telo
+      for (const z of [z0 + 0.06, (z0 + z1) / 2, z1 - 0.06]) add(rod(V(sd * (hb(z) - 0.1), sh(z) - 0.03, z), V(sd * (hb(z) - 0.2), sh(z) - 0.13, z), 0.005, black, 5));
+      // falchetta tonda, cinghie, passascotte del fiocco
+      const line = []; for (let k = 0; k <= 30; k++) { const t = k / 30; line.push(V(sd * (halfBeam(t) - 0.008), sheer(t) + 0.004, -HL + LOA * t)); }
+      add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 60, 0.02, 8), hullC));
+      add(rod(V(sd * 0.12, 0.23, 0.35), V(sd * 0.16, 0.2, 2.1), 0.014, black, 6));
       const tl = tAt(D.CAR_Z), blk = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.025, 12), black);
       blk.rotation.z = Math.PI / 2; blk.position.set(sd * (halfBeam(tl) - D.CAR_IN), sheer(tl) + D.CAR_UP - 0.01, D.CAR_Z); add(blk);
+      add(rod(V(blk.position.x, sheer(tl) - 0.12, D.CAR_Z), blk.position.clone(), 0.012, black, 6));
     }
-    const box = (w, h, l, x, y, z, mat) => { const m = mesh(new THREE.BoxGeometry(w, h, l), mat); m.position.set(x, y, z); return add(m); };
-    box(0.09, 0.2, 0.52, 0, FLOOR_Y + 0.1, -0.17, white); box(0.15, 0.02, 0.44, 0, FLOOR_Y + 0.004, D.MS_Z, grey);
-    // bocca del calzino da cui esce il gennaker, sulla coperta di prua
-    const zc = -1.55, mouth = mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 20), black); mouth.scale.set(1.5, 0.75, 1); mouth.position.set(-0.17, deckY(tAt(zc), 0.17) + 0.07, zc); add(mouth);
-    const sock = mesh(new THREE.CylinderGeometry(0.1, 0.06, 0.8, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x2b2f86, roughness: 0.9, side: THREE.DoubleSide }));
-    sock.rotation.x = -Math.PI / 2; sock.scale.set(1.5, 1, 0.6); sock.position.set(-0.17, deckY(tAt(-1.15), 0.17) + 0.05, -1.15); add(sock);
+    // pagliolo antiscivolo, scassa della lama, trave dell'albero
+    box(0.5, 0.008, 2.7, 0, FLOOR_Y + 0.006, 0.85, grey); box(0.1, 0.24, 0.52, 0, FLOOR_Y + 0.12, -0.17, hullC); box(0.11, 0.02, 0.54, 0, FLOOR_Y + 0.25, -0.17, black);
+    box(2 * hb(MAST_Z) - 0.16, 0.06, 0.12, 0, sh(MAST_Z) - 0.06, MAST_Z, hullC);
+    // bocca del gennaker: un arco sulla prua, buia dentro, e la calza nera che va verso il pozzetto
+    const zm = -1.86, ym = deckY(tAt(zm), 0) - 0.02, prof = [];
+    for (let k = 0; k <= 10; k++) { const q = Math.PI * k / 10; prof.push([0.17 * Math.cos(q), 0.13 * Math.sin(q)]); }
+    const hp = [], hi = [];
+    for (let j = 0; j <= 6; j++) for (const [x, y] of prof) { const u = j / 6, k = 1 - 0.85 * u * u; hp.push(x * (1 + 0.15 * u), ym + y * k + (deckY(tAt(zm + 0.55 * u), 0) - 0.02 - ym) * u, zm + 0.55 * u); }
+    for (let j = 1; j <= 6; j++) for (let k = 1; k <= 10; k++) { const q = j * 11 + k, w = q - 11; hi.push(w - 1, q - 1, q, w - 1, q, w); }
+    const hood = new THREE.MeshStandardMaterial({ color: D.DECK_C, roughness: 0.35, side: THREE.DoubleSide }); add(mesh(geometry(hp, hi), hood));
+    add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(prof.map(([x, y]) => V(x, ym + y, zm))), 24, 0.018, 8), hullC));
+    const dark = mesh(new THREE.CircleGeometry(0.16, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x08090a })); dark.scale.y = 0.78; dark.rotation.y = Math.PI; dark.position.set(0, ym, zm + 0.02); add(dark);
+    const sock = [], si = []; for (let k = 0; k <= 8; k++) { const z = -1.38 + 0.42 * k / 8, t = tAt(z); for (const x of [-0.2, 0, 0.2]) sock.push(x, deckY(t, x) + (x ? 0.006 : 0.035), z); if (k) for (const m of [0, 1]) { const q = k * 3 + m, w = q - 3; si.push(w, q, q + 1, w, q + 1, w + 1); } }
+    add(mesh(geometry(sock, si), new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: 0.95, side: THREE.DoubleSide })));
   }
 
   buildRig() {
@@ -801,6 +848,7 @@ export class BoatModel {
     if (D.BOARD_UP) this.board.position.y = D.BOARD_UP * (s.cb || 0); else if (D.DINGHY) this.board.rotation.x = -rad(78) * (s.cb || 0);
     // scuffiata: sdraiata galleggia alta su un fianco (le casse d'aria), rovesciata un po' meno
     const over = Math.abs(s.heel), lie = clamp((over - 50) / 35, 0, 1);
+    if (this.lid) this.lid.visible = over < 45;
     this.tilt.position.y = lie * lie * (3 - 2 * lie) * (0.45 - 0.2 * clamp((over - 95) / 70, 0, 1));
     this.root.updateMatrixWorld(true);
 
@@ -968,7 +1016,7 @@ export class BoatModel {
   }
 
   /** Mezza larghezza utile per sedersi: con le terrazze ci si sposta in fuori man mano che serve peso. */
-  seatX(z, q) { const h = halfBeam(tAt(z)); return D.RACK ? h + (D.RACK.x - h) * clamp((q - 0.1) / 0.35, 0, 1) : h; }
+  seatX(z, q) { const h = halfBeam(tAt(z)); return D.RACK ? h + 0.1 + (D.RACK.x + 0.03 - h) * clamp((q - 0.1) / 0.35, 0, 1) : h; }
 
   /** Scuffia: i due in acqua attaccati alla barca; per raddrizzarla chi timona nuota intorno alla poppa, sale sulla deriva e
    *  si butta indietro tirando una cima, chi e' a prua va in acqua a prua e la tiene verso il vento. I posti sono dati

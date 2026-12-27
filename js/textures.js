@@ -65,8 +65,8 @@ const MAIN_W = [[0, 3.40], [0.25, 2.98], [0.5, 2.35], [0.75, 1.40], [0.875, 0.82
 export const J70_MAIN_W = [[0, 2.876], [0.25, 2.57], [0.5, 2.13], [0.75, 1.43], [0.875, 0.88], [1, 0.37]];
 /** Randa del 470, dai limiti del regolamento di classe: 9,12 m². */
 export const D470_MAIN_W = [[0, 2.6], [0.25, 2.33], [0.5, 1.79], [0.75, 1.05], [0.875, 0.61], [1, 0.14]];
-/** Randa del Laser 4000: 10,8 m² su 6 m d'inferitura, molto allunata, tutta steccata (larghezze stimate dalla superficie). */
-export const L4000_MAIN_W = [[0, 2.55], [0.25, 2.32], [0.5, 1.93], [0.75, 1.42], [0.875, 1.02], [1, 0.5]];
+/** Randa del Laser 4000: 10,8 m² su 6 m d'inferitura, molto allunata, con la testa a punta (proporzioni dal piano velico). */
+export const L4000_MAIN_W = [[0, 2.6], [0.25, 2.27], [0.5, 1.89], [0.75, 1.37], [0.9, 0.93], [1, 0.08]];
 export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
   let i = 0;
@@ -141,44 +141,58 @@ function d470Sail(main) {
   return tex(c);
 }
 
-/** Vele del Laser 4000: laminato chiaro quasi trasparente, stecche a tutta larghezza, fibre verso la bugna. */
+/** Vele del Laser 4000: randa di pellicola con la trama di fibre e i ferzi a raggiera dalla bugna, cinque stecche a tutta
+ *  larghezza e nastro rosso sulla balumina; fiocco bianco col nome in rosso e la finestra in basso. */
 function l4000Sail(main) {
-  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f);
-  g.fillStyle = '#dfe6ea'; g.fillRect(0, 0, W * 2, H);
+  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), RED = '#d3202e';
+  g.fillStyle = main ? '#dfe5e8' : '#f6f6f3'; g.fillRect(0, 0, W * 2, H);
   for (const back of [false, true]) {
     const X = (x) => back ? W * 2 - W * x : W * x, rect = (x0, x1, y, h) => g.fillRect(Math.min(X(x0), X(x1)), y, W * (x1 - x0), h);
+    const line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
     g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
-    g.strokeStyle = 'rgba(90,105,125,0.2)'; g.lineWidth = 1.5;
-    for (let k = 0; k <= 14; k++) { g.beginPath(); g.moveTo(X(1), H); g.lineTo(X(k / 14), 0); g.stroke(); g.beginPath(); g.moveTo(X(1), H); g.lineTo(X(0), H * k / 14); g.stroke(); }
+    if (main) {
+      g.strokeStyle = 'rgba(85,95,105,0.22)'; g.lineWidth = 1;
+      for (let k = -20; k < 40; k++) { line(k / 20, 0, k / 20 + 0.9, 1); line(k / 20, 0, k / 20 - 0.9, 1); }
+      g.strokeStyle = 'rgba(70,80,90,0.5)'; g.lineWidth = 2;
+      for (const f of [0.08, 0.2, 0.33, 0.47, 0.6]) line(1, 0, 0, f);
+      for (const x of [0.2, 0.5, 0.8]) { line(x, 0.6, 0.5, 1); line(1, 0, x, 0.6); }
+      g.fillStyle = 'rgba(150,160,168,0.55)'; rect(0, 0.12, 0, H);
+      g.fillStyle = 'rgba(200,206,210,0.9)'; g.beginPath(); g.moveTo(X(1), H); g.lineTo(X(0.82), H); g.quadraticCurveTo(X(0.84), yOf(0.09), X(1), yOf(0.1)); g.fill();
+    } else {
+      g.strokeStyle = 'rgba(120,120,115,0.45)'; g.lineWidth = 2;
+      for (let k = 1; k < 8; k++) line(0, k / 8, 1, k / 8 - 0.02);
+    }
     g.restore();
-    g.fillStyle = '#5b6570';
-    for (const f of main ? [0.12, 0.27, 0.42, 0.57, 0.72, 0.87] : [0.3, 0.55, 0.78]) rect(0, 1, yOf(f), 6);
-    g.fillStyle = '#2b2f86'; rect(0, 0.025, 0, H); rect(0.985, 1, 0, H); rect(0, 1, H - 12, 12);
-    if (!main) continue;
-    // testa viola e, sotto, il nome: la tela segue la corda, si allarga il disegno per restare proporzionato
-    g.fillStyle = '#2b2f86'; rect(0, 1, 0, yOf(0.9));
-    const pxH = H / 6, put = (text, f, size, color, font) => {
-      g.save(); g.translate(X(0.52), yOf(f)); g.scale((W / mainChord(f, L4000_MAIN_W)) / pxH, 1);
+    g.fillStyle = '#4a525a';
+    if (main) for (const f of [0.17, 0.36, 0.55, 0.73, 0.9]) rect(0, 1, yOf(f), 6); else for (const f of [0.42, 0.62, 0.8]) rect(0.55, 1, yOf(f), 4);
+    g.fillStyle = main ? RED : '#dadad5'; rect(0.982, 1, 0, H); g.fillStyle = '#d5d8da'; rect(0, 1, H - 12, 12); rect(0, 0.02, 0, H);
+    // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
+    const tall = main ? 6.05 : 4.6, pxH = H / tall, wide = (f) => main ? mainChord(f, L4000_MAIN_W) : 1.72 * (1 - f) + 0.05;
+    const put = (text, f, size, color, font, x = 0.52) => {
+      g.save(); g.translate(X(x), yOf(f)); g.scale((W / wide(f)) / pxH, 1);
       g.font = `${font} ${size * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(text, 0, 0); g.restore();
     };
-    put('4000', 0.645, 0.46, '#2b2f86', 'italic 900'); put('ITA', 0.5, 0.26, '#16181c', 'bold');
+    if (main) { put('4000', 0.815, 0.3, '#20242a', 'italic 900'); put('ITA', 0.655, 0.3, '#20242a', 'bold'); put('4470', 0.6, 0.3, '#20242a', 'bold'); } else {
+      put('LASER', 0.29, 0.2, RED, 'italic 900', 0.5); put('4000', 0.243, 0.2, RED, 'italic 900', 0.5);
+      g.fillStyle = 'rgba(95,110,125,0.6)'; rect(0.25, 0.75, yOf(0.155), H * 0.028);
+    }
   }
   return tex(c);
 }
 
-/** Gennaker del Laser 4000: giallo, spalla viola, ferzi a raggiera e la scritta. */
+/** Gennaker del Laser 4000: turchese in tinta unita, coi ferzi a raggiera che si vedono in trasparenza. */
 function l4000Kite() {
   const W = 1024, H = 1024, [c, g] = canvas(W, H);
-  g.fillStyle = '#f7c21a'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#2b2f86'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.24); g.quadraticCurveTo(W * 0.45, H * 0.3, 0, H * 0.46); g.fill();
-  g.fillStyle = '#e8472b'; g.beginPath(); g.moveTo(0, H * 0.46); g.quadraticCurveTo(W * 0.45, H * 0.3, W, H * 0.24); g.lineTo(W, H * 0.31); g.quadraticCurveTo(W * 0.45, H * 0.38, 0, H * 0.55); g.fill();
-  g.strokeStyle = 'rgba(70,40,0,0.25)'; g.lineWidth = 3;
+  const sh = g.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, '#1fa3c4'); sh.addColorStop(0.5, '#35bfdc'); sh.addColorStop(1, '#23abcb');
+  g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(4,70,95,0.4)'; g.lineWidth = 3;
   const ray = (x, y, pts) => { for (const [a, b] of pts) { g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); g.stroke(); } };
-  for (let k = 0; k <= 8; k++) ray(W * k / 8, 0, [[W * k / 8, H * 0.62]]);
-  for (let k = 1; k < 6; k++) { ray(0, H, [[W * k / 6, H * 0.62]]); ray(W, H, [[W * k / 6, H * 0.62]]); }
-  g.fillStyle = '#2b2f86'; g.font = 'italic 900 170px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('4000', W * 0.54, H * 0.6);
-  g.fillRect(0, 0, 9, H); g.fillRect(W - 9, 0, 9, H); g.fillRect(0, H - 12, W, 12);
+  for (let k = 0; k <= 8; k++) ray(W * k / 8, 0, [[W * k / 8, H * 0.55]]);
+  for (let k = 1; k < 6; k++) { ray(0, H, [[W * k / 6, H * 0.55]]); ray(W, H, [[W * k / 6, H * 0.55]]); }
+  for (const y of [0.3, 0.55]) { g.beginPath(); g.moveTo(0, H * y); g.lineTo(W, H * y); g.stroke(); }
+  g.fillStyle = '#0f6f8c'; for (const [x, y, r] of [[0, H, 120], [W, H, 120]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#f7f9fa'; g.fillRect(0, 0, 9, H); g.fillRect(W - 9, 0, 9, H); g.fillRect(0, H - 12, W, 12);
   return tex(c);
 }
 
@@ -419,13 +433,10 @@ export function hullTexture(style) {
     }
     put('J/70', 0.86, 0.3, `bold 74px ${SERIF}`, J70_BLUE);
   } else if (style === 'l4000') {
-    // bianco, con una freccia gialla e viola che parte da prua e la scritta verso poppa
-    g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);
-    for (const half of [0, 1]) {
-      const u = (t) => W * (half === 0 ? 0.5 * (1 - t) : 0.5 + 0.5 * t);
-      for (const [a, b, len, col] of [[0.4, 0.2, 0.62, '#2b2f86'], [0.2, 0.12, 0.45, '#f7c21a']]) { g.fillStyle = col; g.beginPath(); g.moveTo(u(0), yPx(a)); g.lineTo(u(len), yPx(0.3)); g.lineTo(u(0), yPx(b)); g.fill(); }
-    }
-    put('LASER 4000', 0.78, 0.2, 'italic 900 40px "Helvetica Neue", Arial, sans-serif', '#2b2f86');
+    // tutto giallo, come se ne vedono tanti, col nome in rosso verso prua e il numero verso poppa
+    g.fillStyle = '#f2c21c'; g.fillRect(0, 0, W, H);
+    put('LASER 4000', 0.2, 0.3, 'italic 900 52px "Helvetica Neue", Arial, sans-serif', '#d3202e');
+    put('ITA 4470', 0.8, 0.26, 'bold 34px "Helvetica Neue", Arial, sans-serif', '#20242a');
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);

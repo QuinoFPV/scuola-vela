@@ -44,7 +44,7 @@ export class World {
 
     // acqua
     this.waterMat = waterMaterial(light);
-    this.water = new THREE.Mesh(waterGeometry(light ? 200 : 300), this.waterMat);
+    this.water = new THREE.Mesh(waterGeometry(light ? 200 : 300), this.waterMat); this.water.renderOrder = 2;   // dopo la barca e il coperchio del pozzetto
     this.water.frustumCulled = false;
     this.scene.add(this.water);
 
