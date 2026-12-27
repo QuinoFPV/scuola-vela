@@ -8,7 +8,6 @@ import { gavStop } from './sim.js';
  *  pontile bastano i parabordi; per quanti secondi l'equipaggio spinge la barca in partenza (di fianco, di prua); a
  *  quanti metri la partenza e' finita. */
 export const PIER = { slow: 1.3, reach: 2, soft: 0.6, push: [5, 3], clear: 30 };
-const BOW = 3.75, HALF = 1.25;                      // lo scafo: prua dal centro, mezza larghezza
 
 /** Dove cominciare l'orzata, in metri dal posto d'ormeggio (misurate col pilota delle prove), per il vento che c'e'. */
 export function pierLuff(tws) {
@@ -31,7 +30,7 @@ export function pierPlan(lake, windDir) {
   const n = mul(nn, dot(nn, side ? out : mul(up, -1)) > 0 ? 1 : -1);
   const heading = side ? norm360(Math.abs(off) < 90 ? axis : axis + 180) : norm360(windDir), h = dirVec(heading);
   const edge = add(mid, mul(n, L.w / 2));
-  const at = (gap) => side ? add(edge, mul(n, gap + HALF)) : sub(edge, mul(h, gap + BOW));
+  const at = (gap) => side ? add(edge, mul(n, gap + Spec.halfBeam)) : sub(edge, mul(h, gap + Spec.bowAt));
   const best = (f) => (f(1) > f(-1) ? 1 : -1);
   const cleat = (k) => add(sub(edge, mul(n, 0.3)), mul(t, k));
   const fore = dot(t, h) >= 0 ? 1 : -1;
@@ -51,10 +50,17 @@ export function pierLanes(lake) {
 }
 
 /** Lo scafo contro un pontile: il punto che entra di piu', o null. Ritorna { n verso l'acqua, pen, along, across }. */
-const OUTLINE = [];
-for (let a = -3.6; a <= BOW + 0.01; a += 0.49) {
-  const w = a > 0.5 ? HALF * (BOW - a) / (BOW - 0.5) : HALF * (1 + Math.min(0, a) * 0.04);
-  OUTLINE.push([a, w], [a, -w]);
+const outlines = new Map();
+function outline() {
+  const B = Spec.bowAt, H = Spec.halfBeam;
+  if (outlines.has(B)) return outlines.get(B);
+  const list = [];
+  for (let i = 0; i <= 15; i++) {
+    const a = 0.15 - B + i * (2 * B - 0.15) / 15, w = a > 0.5 ? H * (B - a) / (B - 0.5) : H * (1 + Math.min(0, a) * 0.04);
+    list.push([a, w], [a, -w]);
+  }
+  outlines.set(B, list);
+  return list;
 }
 export function hullTouch(b, docks) {
   const f = dirVec(b.heading), s = dirVec(b.heading + 90);
@@ -62,7 +68,7 @@ export function hullTouch(b, docks) {
   for (const d of docks) for (let i = 1; i < d.pts.length; i++) {
     const p = { x: d.pts[i - 1][0], y: d.pts[i - 1][1] }, q = { x: d.pts[i][0] - p.x, y: d.pts[i][1] - p.y }, l2 = q.x * q.x + q.y * q.y;
     if (len(sub(b.pos, add(p, mul(q, 0.5)))) > Math.sqrt(l2) / 2 + 7) continue;
-    for (const [along, across] of OUTLINE) {
+    for (const [along, across] of outline()) {
       const c = add(b.pos, add(mul(f, along), mul(s, across))), r = sub(c, p), k = clamp((r.x * q.x + r.y * q.y) / l2, 0, 1);
       const away = sub(r, mul(q, k)), dist = len(away), pen = d.w / 2 + 0.12 - dist;
       if (pen > 0 && dist > 1e-6 && (!hit || pen > hit.pen)) hit = { n: mul(away, 1 / dist), pen, along, across };
@@ -74,9 +80,9 @@ export function hullTouch(b, docks) {
 /** Dove sta la barca rispetto al posto: gap (m) tra scafo e pontile, over di quanto e' fuori dal tratto buono, turn quanto
  *  e' storta, ahead i metri che mancano lungo la rotta d'arrivo, lat quanto e' di lato (positivo: il posto e' a dritta). */
 export function pierFix(s, p) {
-  const f = dirVec(s.heading), end = p.side ? s.pos : add(s.pos, mul(f, BOW)), r = sub(end, p.mid), h = dirVec(p.heading), rel = sub(p.aim, s.pos);
+  const f = dirVec(s.heading), end = p.side ? s.pos : add(s.pos, mul(f, Spec.bowAt)), r = sub(end, p.mid), h = dirVec(p.heading), rel = sub(p.aim, s.pos);
   return {
-    gap: r.x * p.n.x + r.y * p.n.y - p.w / 2 - (p.side ? HALF : 0), over: Math.abs(r.x * p.t.x + r.y * p.t.y) - p.size / 2 + (p.side ? 2 : 0),
+    gap: r.x * p.n.x + r.y * p.n.y - p.w / 2 - (p.side ? Spec.halfBeam : 0), over: Math.abs(r.x * p.t.x + r.y * p.t.y) - p.size / 2 + (p.side ? 2 : 0),
     turn: Math.abs(norm180(s.heading - p.heading)), ahead: rel.x * h.x + rel.y * h.y, lat: rel.x * h.y - rel.y * h.x,
   };
 }

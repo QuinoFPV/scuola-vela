@@ -1,6 +1,6 @@
 // Computer: i comandi principali come pulsanti a sinistra, ognuno col tasto della tastiera che fa la stessa cosa. Chi gioca
 // per la prima volta puo' usare il mouse e intanto impara i tasti. Sui telefoni ci sono gia' i pulsanti a dito.
-import { twaOf, kiteText } from './physics.js';
+import { twaOf, kiteText, Spec } from './physics.js';
 import { WINDS } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
@@ -93,6 +93,7 @@ export class KeyPanel {
     this.set('Digit9', c?.kind === 'tack' ? (c.ready ? 'ORA VIRA!' : 'ASPETTA…') : 'PRONTI A VIRARE?', c?.kind === 'tack', busy || quiet);
     this.set('Digit8', c?.kind === 'gybe' ? (c.ready ? 'ORA ABBATTI!' : 'ASPETTA…') : quiet ? 'RANDA AL CENTRO' : 'PRONTI AD ABBATTERE?', c?.kind === 'gybe', busy || (quiet && !sim.autoTrim));
     this.set('Space', s.bando ? 'RIPRENDI SCOTTE' : 'VELE IN BANDO', !!s.bando);
+    for (const [code, name] of [['KeyZ', 'RIDUCI VELE'], ['KeyX', 'AUMENTA VELE']]) this.set(code, name, false, !!Spec.dinghy);       // il 470 non ha terzaroli
     this.set('KeyT', sim.autoTrim ? 'VELE AUTO' : 'VELE MANUALI', !sim.autoTrim);
     this.set('KeyE', kiteText(s.spi ? 'AMMAINA SPI' : 'ISSA SPI'), !!s.spi, !s.spi && twa <= 75);
     const ex = exerciseKey(sim, lesson);

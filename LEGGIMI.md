@@ -208,6 +208,18 @@ Simulatore e, tra parentesi, ORC (nodi):
 | 16 nodi | 35° · 4.74 (37.9° · 4.58) | 6.9 (6.9) | 7.3 (7.6) | 8.8 (8.8) | 9.1 (9.5) | 9.0 (9.2) | 157° · 6.96 (143.5° · 6.77) |
 | 20 nodi | 35° · 4.82 (39° · 4.54) | 7.2 (7.0) | 7.8 (7.8) | 9.5 (9.9) | 10.9 (11.0) | 13.5 (12.9) | 139° · 9.77 (138.3° · 9.38) |
 
+## Terza barca: 470
+Deriva olimpica in due, col trapezio. Si sceglie alla riga BARCA (o col tasto V), su tutti e due i laghi. Come per il J/70 cambiano insieme disegno (`js/boat.js`, scheda `D470`), fisica (`js/physics.js`, `useSpec('d470')`) e testi; `Spec.dinghy` dice che è una deriva.
+- **Misure:** 4,70 × 1,69 m, scafo 120 kg, circa 250 kg con le due persone; randa 9,12 m², fiocco 3,58 m², spinnaker tondo di circa 13 m² col tangone.
+- **Equipaggio:** si sposta da solo. Seduto al centro con poco vento, poi sulla falchetta con le gambe sotto le cinghie, poi chi è a prua esce al trapezio, agganciato al cavo. Con 15 nodi di bolina è tutto fuori. Se non basta, le vele automatiche lascano la randa per tenere la barca piatta.
+- **Velocità:** entro il 10% dello studio usato per la taratura (vento da 5 a 10 m/s). Al traverso plana da circa 8 nodi di velocità.
+- **Manovre:** leggera com'è, prua al vento si ferma in 2-3 lunghezze: al gavitello si orza a 11/11/10/8 m con 6/10/15/20 nodi, al pontile a 11/10/8/7 m; per l'uomo a mare le vele vanno in bando a 15 m con 10 nodi. La virata dura circa 4-5 secondi.
+- **Spinnaker (E):** il fiocco resta su, quasi cazzato. Se la barca sdraiata supera i 30° si straorza.
+- **Niente terzaroli né tormentina** (Z e X spiegano perché): si lasca e ci si sporge.
+- **Non ancora:** la scuffia (per ora lo sbandamento si ferma a 55°) e la deriva mobile.
+- **Prove:** la polare del 470 è nella serie principale; `node test/selftest.mjs d470` rifà manovre, esercizi e lezioni col 470. Le tre serie (senza nome, `j70`, `d470`) si possono lanciare insieme.
+- **Fonti:** misure dalla classe (https://en.wikipedia.org/wiki/470_(dinghy) e regole World Sailing); resistenza, raddrizzamento e velocità da Masuyama e Ogihara, "Science of the 470 Sailing Performance", Journal of Sailing Technology, 2020.
+
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.

@@ -36,8 +36,9 @@ const PROTAGONIST = {
   spiArea: 47.1, spiCe: 4.6, spiX: 2.4, spiK: 1.75, spiHoist: 8, spiDouse: 6, spiGybeTime: 4,
   // in poppa piena la randa copre lo spi (spiBlanket); con poco vento apparente lo spi si regge a fatica (spiLight, nodi)
   spiBlanket: 0.36, spiLight: 7.75,
-  // stabilita': braccio raddrizzante (m), peso dell'equipaggio che si sporge (kg); inerzie di rollio e d'imbardata
-  gzArm: 3.37, crewWeight: 260, heelInertia: 6000, heelDamping: 4000, yawInertia: 7050,
+  // stabilita': braccio raddrizzante (m), peso dell'equipaggio per metro fuori (kg). Qui e' negativo, cioe' al contrario del
+  // vero: gzArm e' stato tarato cosi' sulla polare e lo compensa; per rimetterlo a posto vanno tarati di nuovo insieme; inerzie di rollio e d'imbardata
+  gzArm: 3.37, crewWeight: -260, heelInertia: 6000, heelDamping: 4000, yawInertia: 7050,
   // freno alla rotazione: per la velocita', quadratico, lineare
   yawDamp: [3800, 4000, 900],
   // randa scontrata: angolo a cui l'equipaggio tiene il boma spingendolo fuori; distanza del centro velico dall'albero lungo il boma
@@ -56,9 +57,17 @@ const PROTAGONIST = {
   // in piu' sulla sua superficie, che cresce col quadrato del vento apparente. Con la scotta cazzata la bugna e' tenuta
   // e la vela fileggia soltanto: frena poco
   flogDrag: 0.15,
+  // scafo visto dal centro: prua e mezza larghezza (urti, gavitello, pontile); resistenza al vento di scafo, albero ed equipaggio
+  bowAt: 3.75, halfBeam: 1.25, windage: 1.2,
+  // pala del timone (m2) e suo braccio (m); quanto la fa orzare lo scafo sdraiato oltre broachHeel gradi
+  rudderArea: 0.45, rudderArm: 3.4, broachYaw: 11000, broachHeel: 36,
+  // equipaggio: quanto in fretta si sposta (1/s) e a quanti gradi e' tutto fuori; gradi a cui comincia a lascare per
+  // tenere la barca dritta, e di quanto lasca per ogni grado in piu'
+  // (crewLead: secondi di anticipo sul rollio)
+  crewRate: 0.6, crewHeel: 10, crewLead: 0, easeHeel: 22, easeRate: 1.2,
   // manovre prua al vento, misurate col pilota delle prove: frenata a + b v^2 con le vele regolate e con le scotte libere
   // ([a, esponente del vento, b]), dove orzare per il gavitello e per il pontile ([vento, metri])
-  coast: [0.00101, 1.69, 0.024], coastFree: [0.00238, 1.76, 0.036],
+  mobStop: 36, coast: [0.00101, 1.69, 0.024], coastFree: [0.00238, 1.76, 0.036],
   gavLuff: [[6, 33], [10, 24], [15, 10], [20, 9], [30, 7]], pierLuff: [[6, 27], [10, 20], [15, 9], [20, 6], [30, 5]],
 };
 
@@ -79,7 +88,28 @@ const J70 = {
   coast: [0.00236, 1.4, 0.016], coastFree: [0.00224, 1.7, 0.03],
   gavLuff: [[6, 33], [10, 28], [15, 22], [20, 18], [30, 12]], pierLuff: [[6, 27], [10, 22], [15, 13], [20, 10], [30, 7]],
 };
-const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 } };
+/** Il 470, deriva da regata: 120 kg, 4,70 x 1,69 m, randa 9,12 m2, fiocco 3,58, spi 13; in due, uno al trapezio.
+ *  Misure dal regolamento di classe; resistenza misurata al traino, raddrizzamento e polare da Masuyama e Ogihara, «The
+ *  Science of the 470 Sailing Performance», Journal of Sailing Technology 2020. Non ha chiglia: la tiene su il peso di chi
+ *  e' a bordo, e oltre i 25 gradi si raddrizza sempre meno. Niente terzaroli ne' tormentina. */
+const D470 = {
+  dinghy: true, length: 4.7, mass: 250, mainArea: 9.12, jibArea: 3.58,
+  ceHeight: 2.367, clrDepth: 0.45, mainX: -0.25, jibX: 1, jibMin: 14, mainCeAlong: 0.8,
+  bowAt: 2.35, halfBeam: 0.85, windage: 0.75, rudderArea: 0.2, rudderArm: 2.35, broachYaw: 700, broachHeel: 26,
+  hullSpeed: 3.412, hullQuad: 7.895, hullLin: 0, hullWall: 200.4, hullWallExp: 4, hullTop: 5, planeRatio: 1.16, planeK: -0.1022,
+  keelLift: [920, 900, 60], keelInduced: 0.00063, asternQuad: 45, asternLin: 20,
+  // braccio raddrizzante dello scafo (gradi, metri); equipaggio: 180 kg per metro, 70 kg al trapezio a 2 m e 60 alle cinghie
+  gzCurve: [[0, 0], [10, 0.15], [20, 0.22], [30, 0.24], [40, 0.21], [50, 0.16], [60, 0.09], [70, 0], [90, -0.15]],
+  crewWeight: 180, crewRate: 2.5, crewHeel: 9, crewLead: 0.6, easeHeel: 12.51, easeRate: 1.109, heelInertia: 600, heelDamping: 1200,
+  yawInertia: 600, yawDamp: [150, 150, 40],
+  flatStart: 9.99, flatRate: 0.02889,
+  spiArea: 13, spiCe: 2.9, spiX: 1.5, spiHoist: 6, spiDouse: 5, spiGybeTime: 3.5, spiK: 0.7, spiBlanket: 0.5663, spiLight: 5.86,
+  backHold: 350, mainMin: 1.351,
+  // leggera com'e', prua al vento si ferma in due o tre lunghezze: misurato come per le altre
+  mobStop: 15, coast: [0.000374, 2.3, 0.081], coastFree: [0.0028, 1.9, 0.0847],
+  gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]], pierLuff: [[6, 11], [10, 10], [15, 8], [20, 7], [30, 6]],
+};
+const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
 export const Spec = { ...PROTAGONIST };
 export function useSpec(id) {
@@ -94,8 +124,8 @@ export function kiteText(t) {
 }
 /** Riduzioni possibili: 0 randa piena, 1 e 2 mani di terzaroli, 3 = due mani + tormentina. */
 export const SAIL_PLANS = ['randa piena', '1 mano di terzaroli', '2 mani di terzaroli', '2 mani + tormentina'];
-export const mainReefs = (s) => clamp(s.reef, 0, 2);
-export const stormJib = (s) => s.reef >= 3;
+export const mainReefs = (s) => Spec.dinghy ? 0 : clamp(s.reef, 0, 2);
+export const stormJib = (s) => !Spec.dinghy && s.reef >= 3;
 
 /** Generatore pseudo-casuale ripetibile (mulberry32). */
 export class Rng {
@@ -202,6 +232,13 @@ export const byLee = (s) => {
 };
 
 const RHO_AIR = 1.225, RHO_WATER = 1025;
+/** Valore in x di una tabella [[x, y], ...], in linea retta fra i punti. */
+const along = (T, x) => {
+  let i = 0;
+  while (i < T.length - 2 && x > T[i + 1][0]) i++;
+  const [a, ya] = T[i], [b, yb] = T[i + 1];
+  return ya + (yb - ya) * clamp((x - a) / (b - a), 0, 1);
+};
 
 /** Portanza e resistenza di una vela per angolo d'incidenza (gradi). */
 export function coefficients(alpha) {
@@ -227,7 +264,7 @@ export const sheetFor = (main, angle) => main
 /** Regolazione giusta delle scotte: incidenza di circa 15°, si lasca se sbanda troppo. */
 export function idealSheets(s) {
   const a = Math.abs(s.awa);
-  const depower = Math.max(0, Math.abs(s.heel) - 22) * 1.2;
+  const depower = Math.max(0, Math.abs(s.heel) - Spec.easeHeel) * Spec.easeRate;
   return { main: sheetFor(true, a - 16 + depower), jib: sheetFor(false, a - 14 + depower * 0.5) };
 }
 
@@ -371,7 +408,7 @@ export function step(s, wind, dt) {
   s.jibBacked = !!s.cappa && j.backed;
   let fx = m.fx + j.fx + spi.fx, fy = m.fy + j.fy + spi.fy, yaw = 0;
   // resistenza aerodinamica di scafo, albero ed equipaggio
-  const wk = q / heelK * 1.2;
+  const wk = q / heelK * Spec.windage;
   fx += flow.x * wk; fy += flow.y * wk;
   yaw += 0.8 * flow.y * wk;
   s.drive = fx;
@@ -386,7 +423,7 @@ export function step(s, wind, dt) {
   yaw += -ceAll * Math.sin(rad(s.heel)) * fx * 0.9;
   // straorzata (al lasco o con lo spi): troppo sbandata, lo scafo sdraiato e le vele fuori bordo la fanno girare
   // verso il vento e il timone non basta; di bolina orzare vuol dire solo sventare le vele
-  if (absAwa > 70 || s.spiUp > 0.3) yaw += windSide * 11000 * clamp((Math.abs(s.heel) - 36) / 10, 0, 1.5);
+  if (absAwa > 70 || s.spiUp > 0.3) yaw += windSide * Spec.broachYaw * clamp((Math.abs(s.heel) - Spec.broachHeel) / 10, 0, 1.5);
 
   // scafo e chiglia
   const u = s.u, v = s.v;
@@ -412,9 +449,9 @@ export function step(s, wind, dt) {
   let rcl = ra < 25 ? ra * 0.055 : Math.max(0.45, 1.375 - (ra - 25) * 0.04);
   rcl *= rudderAlpha >= 0 ? 1 : -1;
   const grip = Math.cos(rad(Math.min(70, Math.abs(s.heel)))) ** 2;
-  const rq = 0.5 * RHO_WATER * 0.45 * u * Math.abs(u) * grip;
+  const rq = 0.5 * RHO_WATER * Spec.rudderArea * u * Math.abs(u) * grip;
   const rudderLift = rcl * rq;
-  yaw += rudderLift * 3.4;
+  yaw += rudderLift * Spec.rudderArm;
   hullX -= Math.abs(rcl) * 0.08 * rq;                    // rq ha il segno della velocita': frena sempre il moto
   const rr = rad(s.r);
   const [d1, d2, d3] = Spec.yawDamp;
@@ -432,18 +469,19 @@ export function step(s, wind, dt) {
   s.pos = { x: s.pos.x + (f2.x * s.u + s2.x * s.v) * dt, y: s.pos.y + (f2.y * s.u + s2.y * s.v) * dt };
 
   // sbandamento, con l'equipaggio che si sposta sopravento
-  const want = clamp(-s.heel / 10, -1, 1);
-  s.crew += (want - s.crew) * Math.min(1, 0.6 * dt);
+  const want = clamp(-(s.heel + s.heelRate * Spec.crewLead) / Spec.crewHeel, -1, 1);
+  s.crew += (want - s.crew) * Math.min(1, Spec.crewRate * dt);
   const heelMoment = ((fy - spi.fy) * (ce + Spec.clrDepth) + spi.fy * (Spec.spiCe + Spec.clrDepth)) * Math.cos(rad(s.heel));
   const h = rad(s.heel);
-  const gz = Spec.gzArm * Math.sin(h) * (1 - Math.min(1, Math.abs(h) / rad(120)) ** 2 * 0.6);
-  const righting = -Spec.mass * 9.81 * gz - s.crew * Spec.crewWeight * 9.81 * Math.cos(h);
+  const gz = Spec.gzCurve ? Math.sign(h) * along(Spec.gzCurve, Math.abs(s.heel))
+    : Spec.gzArm * Math.sin(h) * (1 - Math.min(1, Math.abs(h) / rad(120)) ** 2 * 0.6);
+  const righting = -Spec.mass * 9.81 * gz + s.crew * Spec.crewWeight * 9.81 * Math.cos(h);
   const damping = -Spec.heelDamping * rad(s.heelRate);
   s.heelRate += deg((heelMoment + righting + damping) / Spec.heelInertia * dt);
   s.heel += s.heelRate * dt;
   // straorzata: con lo spi e troppo sbandata il timone non tiene piu' e la barca va all'orza da sola
-  if (s.spiUp > 0.5 && Math.abs(s.heel) > 40 && !s.broaching) { s.broaching = true; events.push({ type: 'broach' }); }
-  else if (Math.abs(s.heel) < 25) s.broaching = false;
+  if (s.spiUp > 0.5 && Math.abs(s.heel) > Spec.broachHeel + 4 && !s.broaching) { s.broaching = true; events.push({ type: 'broach' }); }
+  else if (Math.abs(s.heel) < Spec.broachHeel - 11) s.broaching = false;
   if (Math.abs(s.heel) > 55) { s.heel = 55 * Math.sign(s.heel); s.heelRate = 0; }
   return events;
 }

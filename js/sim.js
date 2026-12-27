@@ -42,13 +42,15 @@ export const MARK_NAMES = ['BOA DI BOLINA', 'BOA DI POPPA', 'BOA DI TRAVERSO'];
 export const MARK_NEAR = 50, MARK_FAR = 70;
 /** Uomo a mare: secondi di volo del salvagente lanciato; frazione del vento a cui scarroccia; velocita' massima (nodi)
  *  e distanza dal bordo (m) a cui lo si afferra col mezzo marinaio; meta' larghezza dello scafo. */
-export const MOB = { fly: 0.8, drift: 0.03, slow: 1.5, reach: 2.0, halfBeam: 1.25 };
+/** Mezza larghezza dello scafo ad along metri dal centro: stretto a prua, poi largo quasi uguale fino a poppa. */
+const halfWidth = (along) => Spec.halfBeam * (along > 0.5 ? clamp((Spec.bowAt - along) / (Spec.bowAt - 0.5), 0, 1) : 1);
+export const MOB = { fly: 0.8, drift: 0.03, slow: 1.5, reach: 2.0 };
 /** Le distanze dell'uomo a mare per il vento che c'e'. Di bolina larga, con le vele in bando, la barca si ferma in 35 m
  *  con 6 nodi di vento, 26 con 10, 14 con 20 (le vele che sbattono frenano di piu' col vento forte): stop e' dove
  *  metterle in bando, con un po' di margine; start da dove partire di bolina larga verso il salvagente; away quanto
  *  allontanarsi al traverso prima di virare, perche' poi scendendo al gran lasco si arrivi a start. */
 export function mobPlan(tws) {
-  const stop = Math.round(36 * Math.pow(10 / Math.max(4, tws), 0.7) / 5) * 5;
+  const stop = Math.round(Spec.mobStop * Math.pow(10 / Math.max(4, tws), 0.7) / 5) * 5;
   return { stop, start: stop + 20, away: Math.max(60, stop + 35) };
 }
 /** Gavitello della scuola: velocita' massima (nodi) a cui chi e' a prua lo prende col mezzo marinaio; fin dove arriva
@@ -192,6 +194,7 @@ export class Simulation {
   reef(d) {
     const b = this.boat;
     if (this.replay !== null) return;
+    if (Spec.dinghy) { this.say('SUL 470 NIENTE TERZAROLI: SI LASCA E CI SI SPORGE', 'info'); return; }
     if (b.reefTimer > 0 || b.jibTimer > 0) { this.say('MANOVRA DELLA TELA IN CORSO: ASPETTA CHE FINISCA', 'info'); return; }
     const r = b.reef + d;
     if (r < 0 || r > 3) { this.say(d > 0 ? 'TELA GIÀ AL MINIMO: DUE MANI DI TERZAROLI E TORMENTINA' : 'LA TELA È GIÀ TUTTA A RIVA', 'info'); return; }
@@ -287,10 +290,10 @@ export class Simulation {
   /** Spinnaker: si issa dal traverso in giu' (il fiocco si avvolge, il tangone va sopravento) o si ammaina. */
   toggleSpi() {
     const b = this.boat;
-    if (b.spi) { b.spi = 0; this.say('SI AMMAINA LO SPI E SI SROTOLA IL FIOCCO', 'info'); return; }
+    if (b.spi) { b.spi = 0; this.say(Spec.dinghy ? 'SI AMMAINA LO SPI E SI TOGLIE IL TANGONE' : 'SI AMMAINA LO SPI E SI SROTOLA IL FIOCCO', 'info'); return; }
     if (Math.abs(twaOf(b)) < 80) { this.say('LO SPI SI ISSA DAL TRAVERSO IN GIÙ: PRIMA POGGIA', 'warn', true); return; }
     b.spi = 1; b.spiSide = b.awa >= 0 ? 1 : -1; b.farfalla = false;
-    this.say(Spec.gennaker ? 'SI ISSA IL GENNAKER: FUORI IL BOMPRESSO, FIOCCO AVVOLTO' : 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO SI AVVOLGE', 'good');
+    this.say(Spec.gennaker ? 'SI ISSA IL GENNAKER: FUORI IL BOMPRESSO, FIOCCO AVVOLTO' : Spec.dinghy ? 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO RESTA SU' : 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO SI AVVOLGE', 'good');
   }
 
   /** Andatura a farfalla: in poppa il fiocco va dalla parte opposta alla randa, sul tangone; di nuovo per riportarlo. */
@@ -596,8 +599,8 @@ export class Simulation {
     if (len(rel) > 25) mob.away = true;                  // la barca si e' allontanata: ora si torna indietro
     if (len(rel) > mobPlan(w.speed).away - 5) mob.far = true;   // abbastanza da virare e tornare
     // la prua e' stretta, da meta' barca in giu' lo scafo e' largo quasi uguale fino allo specchio di poppa
-    const half = along > 0.5 ? MOB.halfBeam * clamp((3.75 - along) / 3.25, 0, 1) : MOB.halfBeam;
-    if (Math.abs(along) < 3.75 && Math.abs(across) < half + 0.35) {
+    const half = halfWidth(along);
+    if (Math.abs(along) < Spec.bowAt && Math.abs(across) < half + 0.35) {
       mob.pos = add(mob.pos, mul(stb, (across >= 0 ? 1 : -1) * (half + 0.35) - across));
       if (kn > 2 && this.time - mob.hit > 5) {
         mob.hit = this.time;
@@ -606,7 +609,7 @@ export class Simulation {
       }
       if (kn > MOB.slow) return;
     }
-    if (along < -3.4 || along > 2.6 || Math.abs(across) > half + MOB.reach) return;
+    if (along < 0.35 - Spec.bowAt || along > Spec.bowAt - 1.15 || Math.abs(across) > half + MOB.reach) return;
     if (kn > MOB.slow) {
       if (this.time - mob.miss > 6 && this.time - mob.hit > 3) {
         mob.miss = this.time;
@@ -633,8 +636,8 @@ export class Simulation {
     if (Math.abs(along) > 12 || Math.abs(across) > 8) return;
     const kn = Math.hypot(b.u, b.v) / KNOT, gav = this.gav;
     // come per il salvagente: la prua e' stretta, da meta' barca in giu' lo scafo e' largo quasi uguale
-    const half = along > 0.5 ? MOB.halfBeam * clamp((3.75 - along) / 3.25, 0, 1) : MOB.halfBeam;
-    if (Math.abs(along) < 3.75 && Math.abs(across) < half + 0.3) {
+    const half = halfWidth(along);
+    if (Math.abs(along) < Spec.bowAt && Math.abs(across) < half + 0.3) {
       const push = mul(stb, (across >= 0 ? 1 : -1) * (half + 0.3) - across), off = sub(add(g, push), A), o = len(off);
       const p = o > GAV.swing ? add(A, mul(off, GAV.swing / o)) : add(g, push);
       g.x = p.x; g.y = p.y;
@@ -647,10 +650,10 @@ export class Simulation {
     }
     if (!gav || gav.moored) return;
     // il mezzo marinaio arriva un paio di metri oltre la prua, o di fianco sulla parte di prua
-    const bow = len(sub(rel, mul(fwd, 3.6)));
-    const atBow = bow < GAV.reach || (along > 1.5 && along < 3.75 && Math.abs(across) < half + 1.4);
+    const bow = len(sub(rel, mul(fwd, Spec.bowAt - 0.15)));
+    const atBow = bow < GAV.reach || (along > Spec.bowAt * 0.4 && along < Spec.bowAt && Math.abs(across) < half + 1.4);
     if (!atBow) {
-      if (along > -3.75 && along <= 1.5 && Math.abs(across) < half + 1.5 && kn <= GAV.slow && this.time - gav.aft > 6) {
+      if (along > -Spec.bowAt && along <= Spec.bowAt * 0.4 && Math.abs(across) < half + 1.5 && kn <= GAV.slow && this.time - gav.aft > 6) {
         gav.aft = this.time;
         this.say('IL GAVITELLO SI PRENDE A PRUA: COSÌ LA BARCA RESTA PRUA AL VENTO', 'warn', true);
       }
@@ -675,7 +678,7 @@ export class Simulation {
    *  vento la barca si mette prua al vento. */
   holdMooring(dt) {
     const b = this.boat, g = this.gavPos, fwd = dirVec(b.heading), stb = dirVec(b.heading + 90);
-    const rel = sub(add(b.pos, mul(fwd, 3.6)), g), d = len(rel);
+    const rel = sub(add(b.pos, mul(fwd, Spec.bowAt - 0.15)), g), d = len(rel);
     if (d <= GAV.line) return;
     const n = mul(rel, 1 / d);
     b.pos = sub(b.pos, mul(n, d - GAV.line));
@@ -699,7 +702,7 @@ export class Simulation {
     let gap = Infinity;
     for (const p of list) {
       const r = sub(p, b.pos), a = r.x * f.x + r.y * f.y, c = r.x * s.x + r.y * s.y;
-      const da = a - clamp(a, -3.75, 3.75), half = a > 0.5 ? 1.25 * Math.max(0, 3.75 - a) / 3.25 : 1.2, dc = c - clamp(c, -half, half);
+      const da = a - clamp(a, -Spec.bowAt, Spec.bowAt), half = a > 0.5 ? halfWidth(a) : Spec.halfBeam - 0.05, dc = c - clamp(c, -half, half);
       const d = Math.hypot(da, dc) - STATION.r;
       gap = Math.min(gap, d);
       if (d >= 0) continue;
@@ -731,7 +734,7 @@ export class Simulation {
   /** Chiglia (1,9 m) sul fondo o prua sulla riva: la barca si ferma. */
   checkGround() {
     const b = this.boat, lake = this.lake, fwd = dirVec(b.heading);
-    const keel = lake.depth(b.pos), bow = lake.depth(add(b.pos, mul(fwd, 3.6))), stern = lake.depth(sub(b.pos, mul(fwd, 3.6)));
+    const keel = lake.depth(b.pos), bow = lake.depth(add(b.pos, mul(fwd, Spec.bowAt - 0.15))), stern = lake.depth(sub(b.pos, mul(fwd, Spec.bowAt - 0.15)));
     const hit = keel < 1.9 || (b.u > 0 && bow < 0.6) || (b.u < 0 && stern < 0.6);
     if (hit) {
       if (!this.aground) { this.say('IN SECCA! LA CHIGLIA HA TOCCATO IL FONDO', 'bad', true); this.events.push({ type: 'ground' }); this.stats.aground++; }
@@ -807,7 +810,7 @@ export const Coach = {
     if (s.cappa) return ['Fiocco in cappa: preso dal vento dalla parte di fuori', 'info'];
     if (s.jibAback) return ['Fiocco a collo: il vento lo prende di fuori e spinge la prua', 'info'];
     if (s.freed) return ['Fermi prua al vento: le scotte sono mollate', 'info'];
-    if (s.jibFurl > 0.5) return [kiteText('Fiocco avvolto: con lo spi i filetti non servono'), 'info'];
+    if (s.jibFurl > 0.5) return [Spec.dinghy ? 'Con lo spi il fiocco è coperto: i filetti non servono' : kiteText('Fiocco avvolto: con lo spi i filetti non servono'), 'info'];
     if (s.bando) return ['Vele in bando: i filetti non lavorano', 'info'];
     if (s.jibTimer > 0) return ['Cambio del fiocco in corso', 'info'];
     if (Math.abs(s.awa) > 120) return ['In poppa i filetti non lavorano: guarda il fiocco', 'info'];
@@ -840,7 +843,7 @@ export const Coach = {
     const coming = mob.away && closing > -0.2;
     if (coming && (s.bando || kn <= 3) && d < plan.start) {
       if (kn < 0.8) return ['La barca si è fermata prima: riprendi un attimo le scotte (SPAZIO) per avvicinarti, poi di nuovo in bando', 'info'];
-      return kn > 3 && d < 25 ? ["Vai ancora forte: all'ultimo orza un po' per fermarti", 'warn']
+      return kn > 3 && d < (Spec.dinghy ? 10 : 25) ? ["Vai ancora forte: all'ultimo orza un po' per fermarti", 'warn']
         : ["Arrivi piano: portalo sul fianco, all'altezza delle sartie", 'good'];
     }
     // ...o ancora veloce, dentro lo spazio che serve per fermarsi
@@ -854,7 +857,7 @@ export const Coach = {
       if (s.bando) return [`Vele in bando troppo presto: riprendi le scotte (SPAZIO) e mettile in bando a ${plan.stop} m`, 'info'];
       return [`Bolina larga verso il salvagente, puntandolo un paio di metri di lato: a ${plan.stop} m metti le vele in bando (SPAZIO)`, 'good'];
     }
-    if (!mob.far) return [`Uomo a mare: chi è a prua indica il salvagente col braccio. Poggia al traverso e allontanati di ${plan.away} m (${Math.round(plan.away / 7.5)} lunghezze)`, 'info'];
+    if (!mob.far) return [`Uomo a mare: chi è a prua indica il salvagente col braccio. Poggia al traverso e allontanati di ${plan.away} m (${Math.round(plan.away / Spec.length)} lunghezze)`, 'info'];
     return [`Ora vira e scendi al gran lasco sotto al salvagente; a 50-60° dal vento e ad almeno ${plan.start} m orza in bolina larga verso di lui`, 'info'];
   },
   /** Gavitello: si scende sottovento, si risale di bolina stretta finche' e' dritto sopravento e a gavPlan().luff metri si
@@ -866,17 +869,18 @@ export const Coach = {
     const twa = Math.abs(twaOf(s)), plan = gavPlan(s.tws);
     if (s.spi) return ['Rientro con lo spi: ammainalo (E), al gavitello si arriva di bolina', 'warn'];
     if (d > 350) return ['Rientro alla base: vai verso il gavitello della scuola, il freccione lo indica', 'info'];
-    // lat < 12: il gavitello e' davvero sopravento, non e' una virata che passa vicino
-    if (twa < 30 && along > -1 && d < plan.luff + 15 && lat < 12) {
+    // lat < 12: il gavitello e' davvero sopravento, non e' una virata che passa vicino (il 470 si ferma in meta' spazio)
+    if (twa < 30 && along > -1 && d < plan.luff + (Spec.dinghy ? 5 : 15) && lat < 12) {
       // prua al vento, per abbrivio: quanto manca alla prua e quanto scorre ancora la barca, con le scotte come sono e
       // libere (le vele che sbattono libere frenano quasi il doppio)
-      const ahead = along - 3.6, stop = gavStop(s), loose = s.bando ? stop : gavStop({ ...s, bando: true });
+      const ahead = along - (Spec.bowAt - 0.15), stop = gavStop(s), loose = s.bando ? stop : gavStop({ ...s, bando: true });
       if (kn < 0.5 && ahead > 3) return ['Fermi prima del gavitello: lascia cadere la prua, allontanati e riprova orzando più vicino', 'warn'];
       if (across > 3 && along > 3 && Math.abs(s.r) < 10) return ['Il gavitello è di lato: finché hai abbrivio porta la prua su di lui col timone', 'warn'];
       if (stop < ahead - 2.5 && ahead > 6) return ['Così ti fermi prima del gavitello: poggia, allontanati e riprova orzando più vicino', 'warn'];
       if (loose > ahead + 3 && ahead < 8) return ['Arrivi troppo forte: poggia, allontanati e riprova orzando più lontano', 'warn'];
       // il momento di liberarle: da qui con le scotte libere la barca si ferma proprio sul gavitello
-      if (stop > ahead + 3 && loose >= ahead - 1.5 && loose <= ahead + 1) return ['Ora lascia andare le scotte (SPAZIO): così ti fermi sul gavitello', 'warn'];
+      // (il 470 frena anche solo girando: si aspetta che la prua sia nel vento)
+      if (stop > ahead + (Spec.dinghy ? 1.5 : 3) && loose >= ahead - (Spec.dinghy ? 0 : 1.5) && loose <= ahead + 1 && (!Spec.dinghy || twa < 15)) return ['Ora lascia andare le scotte (SPAZIO): così ti fermi sul gavitello', 'warn'];
       return ['Prua al vento, arrivi per abbrivio: chi è a prua prende il gavitello col mezzo marinaio', 'good'];
     }
     if (above < 5) return [`Scendi sottovento al gavitello: ci si arriva risalendo il vento, da almeno ${plan.start} m sotto`, 'info'];
@@ -933,7 +937,9 @@ export const Coach = {
     const busy = s.reefTimer > 0 || s.jibTimer > 0;
     if (s.reefTimer > 0) out.push(['Terzarolo in corso: tieni la barca dritta finché la randa è ridotta', 'info']);
     if (s.jibTimer > 0) out.push(['Cambio del fiocco in corso: prua stabile, il fiocco sbatte finché non è issato', 'info']);
-    if (Math.abs(s.heel) > 24 && s.reef < 3 && s.tws > 13 && !busy) {
+    // la deriva va portata piatta: senza terzaroli si lasca la randa, col peso tutto fuori
+    if (Spec.dinghy) { if (Math.abs(s.heel) > 13 && !s.bando) out.push(['Una deriva va portata piatta: lasca la randa e orza un po\'', Math.abs(s.heel) > 20 ? 'bad' : 'warn']); }
+    else if (Math.abs(s.heel) > 24 && s.reef < 3 && s.tws > 13 && !busy) {
       out.push([s.reef < 2 ? 'Vento forte: prendi una mano di terzaroli (Z)' : 'Ancora troppo vento: metti la tormentina al posto del fiocco (Z)', 'warn']);
     } else if (stormJib(s) && s.tws < 16 && !busy) out.push(['Il vento è calato: togli la tormentina e rimetti il fiocco (X)', 'info']);
     else if (s.reef > 0 && s.reef < 3 && s.tws < 9 && !busy) out.push(['Poco vento: sciogli i terzaroli per avere più tela (X)', 'info']);
@@ -942,7 +948,7 @@ export const Coach = {
     else if (s.spi && s.tws > 21 && twa < 125) out.push(['Vento forte al lasco con lo spi: rischio di straorzata, poggia o ammaina (E)', 'warn']);
     else if (!s.spi && twa > 105 && s.tws < 21 && !s.bando && !s.backMain && !mob && !gav && !pier) out.push(['Andatura portante: issa lo spi (E)', 'info']);
     if (s.bando) { /* niente consigli sulle scotte: sono libere apposta */ }
-    else if (Math.abs(s.heel) > 26) out.push(['Troppo sbandata: lasca la randa per scaricare', 'bad']);
+    else if (!Spec.dinghy && Math.abs(s.heel) > 26) out.push(['Troppo sbandata: lasca la randa per scaricare', 'bad']);
     else if (Math.abs(s.rudder) > 9 && Math.abs(s.r) < 2 && Math.abs(s.heel) > 15) out.push(["Barca ardente (tira all'orza): lasca un po' di randa", 'warn']);
     if (mob) out.unshift(Coach.mobTip(s, mob));
     if (lake.station && len(sub(s.pos, lake.station[0])) < 60) out.unshift(["Vicino ci sono le boe dell'Università: non si toccano e non si sfiorano, passa ad almeno 10 m", 'warn']);

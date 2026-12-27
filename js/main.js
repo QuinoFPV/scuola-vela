@@ -62,15 +62,16 @@ async function main() {
   sim.applyWind(); sim.reset();
   sim.autoTrim = true;                         // si parte sempre con le vele regolate in automatico
   const world = new World(renderer, lake, { light: TOUCH });
-  // cambia barca: disegno e fisica insieme. Il J/70 ha solo la barra
+  // cambia barca: disegno e fisica insieme. J/70 e 470 hanno solo la barra, e il 470 non ha terzaroli
   function setBoat(i) {
     const st = sim.settings, B = BOATS[i];
     st.boat = i;
     useSpec(B.spec);
     world.setBoat(B.sails);
-    if (B.spec === 'j70' && st.steering === 2) st.steering = 0;
+    if (B.spec && st.steering === 2) st.steering = 0;
+    if (Spec.dinghy) sim.boat.reef = 0;
   }
-  const steerings = () => BOATS[sim.settings.boat].spec === 'j70' ? 2 : 3;
+  const steerings = () => BOATS[sim.settings.boat].spec ? 2 : 3;
   setBoat(0);                                    // a Dongo si parte con la barca di Marvelia
   const hud = new HUD(lake, TOUCH);
   const audio = new Audio();
@@ -552,7 +553,7 @@ async function main() {
     if (sim.events.some((e) => e.type === 'shrine')) audio.bell();
     for (const e of sim.events) if (e.type === 'gybe' || e.type === 'tack') audio.boom(e.type === 'gybe' && e.violent);
     const s = sim.shown, quiet = sim.paused || sim.replay !== null;
-    audio.set({ aws: quiet ? 0 : s.aws, speed: quiet ? 0 : speedKn(s), luff: quiet ? 0 : Math.max(s.mainLuff, s.jibLuff * (1 - s.jibFurl), s.spiLuff * s.spiUp), winching: (c.main || 0) > 0 || (c.jib || 0) > 0 }, dt);
+    audio.set({ aws: quiet ? 0 : s.aws, speed: quiet ? 0 : speedKn(s), luff: quiet ? 0 : Math.max(s.mainLuff, s.jibLuff * (1 - s.jibFurl), s.spiLuff * s.spiUp), winching: !Spec.dinghy && ((c.main || 0) > 0 || (c.jib || 0) > 0) }, dt);
     hud.refresh(sim, world, now / 1000);
     keyPanel?.refresh(sim, lesson);
     renderer.render(world.scene, world.camera);

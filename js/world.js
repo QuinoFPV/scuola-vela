@@ -1,7 +1,7 @@
 // La scena 3D: cielo, lago con riflessi, montagne con la foto satellitare, alberi, case,
 // base Sportaction, boe, gommone dell'istruttore, scia e telecamere.
 import * as THREE from './vendor/three.module.min.js';
-import { BoatModel, rod, LOA } from './boat.js';
+import { BoatModel, rod, LOA, HL, BEAM, D as SHAPE } from './boat.js';
 import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
 import { buildHorizon } from './horizon.js';
@@ -374,13 +374,13 @@ export class World {
     this.fenders.forEach((f, i) => {
       f.visible = show && (p.side || i < 2);
       if (!f.visible) return;
-      if (p.side) f.position.set(k * [1.17, 1.33, 1.24][i], 0.38, [-1.5, 0.4, 2.3][i]); else f.position.set(i ? 0.42 : -0.42, 0.5, -3.1);
+      if (p.side) f.position.set(k * [0.97, 1.1, 1.02][i] * BEAM / 2, SHAPE.CAMBER ? 0.2 : 0.38, [-0.4, 0.107, 0.613][i] * HL); else f.position.set(i ? 0.42 : -0.42, SHAPE.CAMBER ? 0.25 : 0.5, -0.827 * HL);
     });
     this.pierLines.forEach((m, i) => {
       m.visible = docked && !!p;
       if (!m.visible) return;
       const c = p.cleats[i], end = new THREE.Vector3(c.x, 0.78, -c.y);
-      this.boat.setLine(m, p.side && i ? this.boat.tilt.localToWorld(new THREE.Vector3(k * 0.9, 1.0, 3.45)) : this.boat.bowEye(), end);
+      this.boat.setLine(m, p.side && i ? this.boat.tilt.localToWorld(new THREE.Vector3(k * 0.74 * BEAM / 2, SHAPE.CAMBER ? 0.36 : 1.0, 0.92 * HL)) : this.boat.bowEye(), end);
     });
   }
 
@@ -538,7 +538,7 @@ export class World {
       cam.lookAt(x + back.x * 3, 1.2, z - back.y * 3);
     } else if (this.mode === 1) {
       const m = this.helmMount;
-      if (this.boat.wheel) m.position.set(s.crew * 0.12, 1.95, 3.45); else m.position.set(s.crew * 1.0, 1.55, 2.45);
+      if (this.boat.wheel) m.position.set(s.crew * 0.12, 1.95, 3.45); else { const [ex, ey, ez] = SHAPE.HELM_EYE ?? [1, 1.55, 2.45]; m.position.set((SHAPE.HELM_EYE ? -s.mainSide * (0.6 + 0.4 * Math.abs(s.crew)) : s.crew) * ex, ey, ez); }
       m.rotation.set((this.boat.wheel ? -0.34 : -0.07) + rad(this.orbitPitch) * 0.5, rad(-this.orbitYaw), rad(s.heel) * 0.55, 'YXZ');
       m.updateMatrixWorld(true);
       m.matrixWorld.decompose(cam.position, cam.quaternion, new THREE.Vector3());

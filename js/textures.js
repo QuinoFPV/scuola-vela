@@ -63,6 +63,8 @@ const JIB_FOOT = 3.83, LUFF = 8.7;
 const MAIN_W = [[0, 3.40], [0.25, 2.98], [0.5, 2.35], [0.75, 1.40], [0.875, 0.82], [1, 0.20]];
 /** Randa del J/70, dallo stesso certificato di classe: 15,44 m². */
 export const J70_MAIN_W = [[0, 2.876], [0.25, 2.57], [0.5, 2.13], [0.75, 1.43], [0.875, 0.88], [1, 0.37]];
+/** Randa del 470, dai limiti del regolamento di classe: 9,12 m². */
+export const D470_MAIN_W = [[0, 2.6], [0.25, 2.33], [0.5, 1.79], [0.75, 1.05], [0.875, 0.61], [1, 0.14]];
 export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
   let i = 0;
@@ -110,6 +112,47 @@ function j70Sail(main) {
   return tex(c);
 }
 
+/** Vele del 470: tela bianca coi ferzi orizzontali, tre stecche corte (quella in alto a tutta larghezza), finestra in basso
+ *  e l'insegna di classe sotto la stecca alta. */
+function d470Sail(main) {
+  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f);
+  g.fillStyle = '#f5f5f2'; g.fillRect(0, 0, W * 2, H);
+  g.fillStyle = '#dcdcd6'; for (let k = 1; k < 8; k++) g.fillRect(0, H * k / 8, W * 2, 3);
+  for (const back of [false, true]) {
+    // a sinistra la faccia di sopravento, a destra l'altra: x = distanza dall'inferitura (0...1)
+    const X = (x) => back ? W * 2 - W * x : W * x, rect = (x0, x1, y, h) => g.fillRect(Math.min(X(x0), X(x1)), y, W * (x1 - x0), h);
+    g.fillStyle = '#b9bcbd';
+    if (main) for (const [f, from] of [[0.28, 0.66], [0.53, 0.6], [0.77, 0]]) rect(from, 1, yOf(f), 8);
+    g.fillStyle = '#dedfdd'; rect(0, 0.02, 0, H); rect(0.985, 1, 0, H); rect(0, 1, H - 14, 14);
+    g.fillStyle = 'rgba(120,150,170,0.55)';
+    if (main) rect(0.12, 0.54, yOf(0.1), H * 0.065); else rect(0.28, 0.72, yOf(0.17), H * 0.08);
+    if (!main) continue;
+    // la tela segue la corda: si allarga il disegno per restare proporzionato
+    const pxH = H / 5.7, put = (text, f, size, color, font) => {
+      g.save(); g.translate(X(0.52), yOf(f)); g.scale((W / mainChord(f, D470_MAIN_W)) / pxH, 1);
+      g.font = `${font} ${size * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, 0, 0); g.restore();
+    };
+    put('470', 0.695, 0.42, '#16181c', 'italic 900');
+    put('ITA', 0.6, 0.28, '#1c2f7a', 'bold');
+  }
+  return tex(c);
+}
+
+/** Spinnaker del 470: spalle rosse, pancia bianca con l'insegna, piede blu. */
+function d470Kite() {
+  const W = 1024, H = 1024, [c, g] = canvas(W, H);
+  g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#d8262c'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.42); g.quadraticCurveTo(W / 2, H * 0.3, 0, H * 0.42); g.fill();
+  g.fillStyle = '#1c3f94'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.8); g.quadraticCurveTo(W / 2, H * 0.72, W, H * 0.8); g.lineTo(W, H); g.fill();
+  g.strokeStyle = 'rgba(20,20,40,0.2)'; g.lineWidth = 3;
+  for (let k = 1; k < 10; k++) { g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W * k / 10, H * 0.4); g.stroke(); }
+  for (const y of [0.42, 0.55, 0.68, 0.8]) { g.beginPath(); g.moveTo(0, H * y); g.quadraticCurveTo(W / 2, H * (y - 0.1), W, H * y); g.stroke(); }
+  g.fillStyle = '#16181c'; g.font = 'italic 900 170px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('470', W / 2, H * 0.55);
+  g.fillStyle = '#16181c'; g.fillRect(0, 0, 9, H); g.fillRect(W - 9, 0, 9, H); g.fillRect(0, H - 12, W, 12);
+  return tex(c);
+}
+
 /** Gennaker del J/70: blu, ferzi che partono da penna, mura e bugna, due bande bianche e la scritta. */
 function j70Kite() {
   const W = 1024, H = 1024, [c, g] = canvas(W, H);
@@ -130,6 +173,7 @@ function j70Kite() {
 /** Tela delle vele: ferzi, strisce, scritte. main = randa, altrimenti fiocco. */
 export function sailTexture(style, main) {
   if (style === 'j70') return j70Sail(main);
+  if (style === 'd470') return d470Sail(main);
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
   const black = style === 'black', marv = style === 'marvelia';
@@ -244,6 +288,7 @@ export function sailTexture(style, main) {
  *  fascia blu, MARVELIA.IT e il guidone (u = dall'inferitura alla balumina, v = dalla base alla penna). */
 export function spiTexture(style = 'black') {
   if (style === 'j70') return j70Kite();
+  if (style === 'd470') return d470Kite();
   const W = 1024, H = 1024;
   const [c, g] = canvas(W, H);
   if (style === 'marvelia') {
@@ -328,6 +373,16 @@ export function hullTexture(style) {
       g.fillStyle = J70_BLUE; g.beginPath(); g.moveTo(u(0), yPx(0.66)); g.lineTo(u(0), yPx(0.56)); g.lineTo(u(0.95), yPx(0.45)); g.lineTo(u(0), yPx(0.66)); g.fill();
     }
     put('J/70', 0.86, 0.3, `bold 74px ${SERIF}`, J70_BLUE);
+  } else if (style === 'd470') {
+    // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
+    g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);
+    for (const half of [0, 1]) {
+      const u = (t) => W * (half === 0 ? 0.5 * (1 - t) : 0.5 + 0.5 * t);
+      for (const [y, col] of [[0.265, '#d8262c'], [0.235, '#1c3f94']]) {
+        g.fillStyle = col; g.beginPath(); g.moveTo(u(0.02), yPx(y + 0.12)); g.quadraticCurveTo(u(0.4), yPx(y), u(1), yPx(y)); g.lineTo(u(1), yPx(y - 0.018)); g.quadraticCurveTo(u(0.4), yPx(y - 0.018), u(0.02), yPx(y + 0.102)); g.fill();
+      }
+    }
+    put('470', 0.84, 0.14, 'italic 900 48px "Helvetica Neue", Arial, sans-serif', '#16181c');
   } else if (style === 'marvelia') {
     // carena blu, MARVÈLIA a prua con l'onda azzurra del logo sotto, la scuola verso poppa
     g.fillStyle = MV.navy; g.fillRect(0, yPx(0.05), W, H);
