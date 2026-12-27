@@ -229,6 +229,16 @@ Deriva olimpica in due, col trapezio. Si sceglie alla riga BARCA (o col tasto V)
 - **Prove:** la polare del 470 è nella serie principale; `node test/selftest.mjs d470` rifà manovre, esercizi e lezioni col 470. Le tre serie (senza nome, `j70`, `d470`) si possono lanciare insieme.
 - **Fonti:** misure dalla classe (https://en.wikipedia.org/wiki/470_(dinghy) e regole World Sailing); resistenza, raddrizzamento e velocità da Masuyama e Ogihara, "Science of the 470 Sailing Performance", Journal of Sailing Technology, 2020.
 
+## Quarta barca: Laser 4000 (per ora solo la fisica)
+Deriva in due col gennaker, un trapezio e le terrazze. Ci sono misure, velocità e manovre (`useSpec('l4000')` in `js/physics.js`); disegno e scelta nel menu arrivano dopo, quindi nel gioco non si vede ancora.
+- **Misure:** 4,64 × 1,50 m, 2,30 con le terrazze fuori, scafo allestito 107 kg, circa 265 kg con le due persone; randa 10,8 m², fiocco 3,9 m², gennaker 17,1 m² sul bompresso. Il fiocco resta su anche col gennaker.
+- **Velocità, stimata:** una polare pubblicata non c'è. Si parte dalla fisica del 470 con le misure vere del Laser 4000, e il risultato si controlla coi compensi di regata inglesi (Portsmouth Yardstick: 973 il 470, 911 e poi 926 il Laser 4000, cioè dal 5 al 7% più veloce). Qui è più veloce del 6,6% con 6 nodi e del 6,7% con 10; con 15, quando plana, del 12%.
+- **In poppa si scende a zig-zag:** l'angolo migliore è intorno a 140° dal vento, non la poppa piena. Con 15 nodi a 138° plana a 11 nodi.
+- **Manovre:** al gavitello si orza a 11/11/10/8 m con 6/10/15/20 nodi, al pontile come il 470; per l'uomo a mare le vele vanno in bando a 20 m con 10 nodi e a 15 con 20.
+- **Scuffia:** oltre 48°; si rovescia del tutto dopo 12 secondi invece di 40 (un tempo scelto da noi: le prove in acqua dicono solo che succede in fretta).
+- **Prove:** la velocità è nella serie principale; `node test/selftest.mjs l4000` rifà manovre, esercizi e lezioni.
+- **Fonti:** https://en.wikipedia.org/wiki/Laser_4000, boat-specs.com, boats.com (prova del 2002), regole di classe 2009, elenchi Portsmouth Yardstick della RYA.
+
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.

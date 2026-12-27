@@ -219,7 +219,7 @@ export class Simulation {
   reef(d) {
     const b = this.boat;
     if (this.replay !== null) return;
-    if (Spec.dinghy) { this.say('SUL 470 NIENTE TERZAROLI: SI LASCA E CI SI SPORGE', 'info'); return; }
+    if (Spec.dinghy) { this.say('NIENTE TERZAROLI: SI LASCA E CI SI SPORGE', 'info'); return; }
     if (b.reefTimer > 0 || b.jibTimer > 0) { this.say('MANOVRA DELLA TELA IN CORSO: ASPETTA CHE FINISCA', 'info'); return; }
     const r = b.reef + d;
     if (r < 0 || r > 3) { this.say(d > 0 ? 'TELA GIÀ AL MINIMO: DUE MANI DI TERZAROLI E TORMENTINA' : 'LA TELA È GIÀ TUTTA A RIVA', 'info'); return; }
@@ -319,10 +319,10 @@ export class Simulation {
   toggleSpi() {
     const b = this.boat;
     if (this.capsized()) return;
-    if (b.spi) { b.spi = 0; this.say(Spec.dinghy ? 'SI AMMAINA LO SPI E SI TOGLIE IL TANGONE' : 'SI AMMAINA LO SPI E SI SROTOLA IL FIOCCO', 'info'); return; }
+    if (b.spi) { b.spi = 0; this.say(Spec.dinghy ? (Spec.gennaker ? 'SI AMMAINA IL GENNAKER E RIENTRA IL BOMPRESSO' : 'SI AMMAINA LO SPI E SI TOGLIE IL TANGONE') : 'SI AMMAINA LO SPI E SI SROTOLA IL FIOCCO', 'info'); return; }
     if (Math.abs(twaOf(b)) < 80) { this.say('LO SPI SI ISSA DAL TRAVERSO IN GIÙ: PRIMA POGGIA', 'warn', true); return; }
     b.spi = 1; b.spiSide = b.awa >= 0 ? 1 : -1; b.farfalla = false;
-    this.say(Spec.gennaker ? 'SI ISSA IL GENNAKER: FUORI IL BOMPRESSO, FIOCCO AVVOLTO' : Spec.dinghy ? 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO RESTA SU' : 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO SI AVVOLGE', 'good');
+    this.say(Spec.gennaker ? `SI ISSA IL GENNAKER: FUORI IL BOMPRESSO, ${Spec.dinghy ? 'IL FIOCCO RESTA SU' : 'FIOCCO AVVOLTO'}` : Spec.dinghy ? 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO RESTA SU' : 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO SI AVVOLGE', 'good');
   }
 
   /** Andatura a farfalla: in poppa il fiocco va dalla parte opposta alla randa, sul tangone; di nuovo per riportarlo. */

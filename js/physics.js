@@ -116,7 +116,25 @@ const D470 = {
   gybeKick: 0.4, capAt: 50, turtleAfter: 40, swimTime: 7,
   gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]], pierLuff: [[6, 11], [10, 10], [15, 8], [20, 6], [30, 5]],
 };
-const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 } };
+/** Laser 4000 (Phil Morrison, 1994), deriva col gennaker: 4,64 x 1,50 m, 2,30 con le terrazze fuori; 107 kg allestita; randa
+ *  10,8 m2, fiocco 3,9, gennaker 17,1 sul bompresso; in due, uno al trapezio. Non c'e' una polare pubblicata: si parte dalla
+ *  fisica del 470 e si cambiano solo le misure vere. Il guadagno sul 470 (6-7% da 6 a 10 nodi, di piu' quando plana) si
+ *  controlla coi compensi di regata inglesi (973 il 470, 911-926 il Laser 4000). In poppa conviene scendere a zig-zag, a 140 gradi. */
+const L4000 = {
+  length: 4.64, mass: 265, mainArea: 10.8, jibArea: 3.9, ceHeight: 2.5, windage: 0.75, flatRate: 0.045, bowAt: 2.32, halfBeam: 1.05,
+  hullTop: 12,                                   // sopra i 15 nodi lo scafo frena: non e' uno skiff vero
+  // equipaggio: 72 kg al trapezio a 2,05 m dall'asse, dal bordo della terrazza, e 75 alle cinghie a 1,25
+  crewWeight: 240, crewRate: 2.3,
+  // galleggiamento stretto: da sola sta su un po' meno del 470
+  gzCurve: [[0, 0], [10, 0.13], [20, 0.19], [30, 0.21], [40, 0.18], [50, 0.13], [60, 0.05], [70, -0.05], [90, -0.2]],
+  heelInertia: 660,
+  gennaker: true, spiArea: 17.1, spiCe: 3.1, spiX: 1.7, spiHoist: 5, spiDouse: 5, spiGybeTime: 2.5, spiK: 1, spiBlanket: 0.56, spiLight: 8,
+  // si rovescia in fretta (prova in acqua del 2002)
+  gybeKick: 0.42, capAt: 48, turtleAfter: 12,
+  mobStop: 22, coast: [0.000409, 2.3, 0.0811], coastFree: [0.00303, 1.9, 0.0865],
+  gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]],
+};
+const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 }, l4000: { ...PROTAGONIST, ...D470, ...L4000 } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
 export const Spec = { ...PROTAGONIST };
 /** Rimette dritta una barca scuffiata senza manovra (cambio di barca). */

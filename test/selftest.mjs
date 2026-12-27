@@ -13,9 +13,11 @@ import { PLACES, currentPlace } from '../js/places.js';
 
 const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
 let failures = 0;
-// `node test/selftest.mjs j70` (o d470) rifa' tutte le manovre, gli esercizi e le lezioni col J/70 o col 470 (le polari le guarda
-// la prova normale)
-const BOAT = process.argv[2] ?? 'protagonist', J70 = BOAT === 'j70', D470 = BOAT === 'd470', OTHER = J70 || D470;
+// `node test/selftest.mjs j70` (o d470, l4000) rifa' tutte le manovre, gli esercizi e le lezioni con quella barca (le polari le
+// guarda la prova normale)
+const BOAT = process.argv[2] ?? 'protagonist', J70 = BOAT === 'j70', L4000 = BOAT === 'l4000', D470 = BOAT === 'd470' || L4000, OTHER = J70 || D470;      // D470: una deriva
+// uomo a mare: a quanti metri si da' l'ultima orzata (il Laser 4000, piu' veloce, la anticipa se arriva ancora forte)
+const last = (kn) => L4000 && kn > 4 ? 8 : D470 ? 5 : 10;
 let polars = true;
 const check = (ok, what) => { if (OTHER && polars) return; console.log((ok ? '  ok   ' : '  ERRORE ') + what); if (!ok) failures++; };
 const f1 = (x) => x.toFixed(1), f0 = (x) => x.toFixed(0);
@@ -54,6 +56,7 @@ for (const [tws, twa, ref] of [[6, 60, 5.65], [10, 60, 6.45], [10, 90, 6.83], [1
   check(near(r.kn, ref, 0.07), `${tws} nodi a ${twa}°: ${r.kn.toFixed(2)} kn (ORC ${ref})`);
 }
 // con lo spinnaker: lasco e poppa
+const vmgBest = (from, to, st, f) => { let b = { vmg: 0 }; for (let a = from; a <= to; a += st) { const v = Math.abs(f(a) * Math.cos(a * Math.PI / 180)); if (v > b.vmg) b = { a, vmg: v }; } return b; };
 const spiAt = (tws, twa) => {
   const w = steady(tws), b = newBoat(); b.heading = norm360(-twa); b.u = 3.5;
   Object.assign(b, { spi: 1, spiUp: 1, jibFurl: 1, spiSide: 1 });
@@ -75,7 +78,6 @@ check(speed(6, 45).heel < speed(15, 45).heel, "piu' vento, piu' sbandamento");
 {
   const school = JSON.stringify(Spec), p105 = speed(10, 60).kn;
   useSpec('j70');
-  const vmgBest = (from, to, st, f) => { let b = { vmg: 0 }; for (let a = from; a <= to; a += st) { const v = Math.abs(f(a) * Math.cos(a * Math.PI / 180)); if (v > b.vmg) b = { a, vmg: v }; } return b; };
   for (const [tws, ang, ref] of [[6, 42.8, 3.04], [10, 40.1, 4.2], [14, 37.5, 4.58]]) {
     const b = vmgBest(34, 46, 2, (a) => speed(tws, a).kn);
     check(near(b.vmg, ref, 0.07) && Math.abs(b.a - ang) <= 4, `J/70 di bolina, ${tws} nodi: VMG ${b.vmg.toFixed(2)} a ${b.a}° (ORC ${ref} a ${ang}°)`);
@@ -109,6 +111,23 @@ check(speed(6, 45).heel < speed(15, 45).heel, "piu' vento, piu' sbandamento");
   const crewAt = (tws) => { const b = newBoat(), ww = steady(tws); b.heading = 315; b.u = 2; run(b, ww, 30, true, (x) => hold(x, 45)); let lo = 99, hi = -99; run(b, ww, 10, true, (x) => { hold(x, 45); lo = Math.min(lo, x.heel); hi = Math.max(hi, x.heel); }); return { out: b.crew * -Math.sign(b.heel), swing: hi - lo }; };
   const c6 = crewAt(6), c15 = crewAt(15);
   check(c6.out > 0.1 && c6.out < 0.5 && c15.out > 0.95 && c6.swing < 1 && c15.swing < 1, `470: di bolina peso fuori ${f0(c6.out * 100)}% con 6 nodi, ${f0(c15.out * 100)}% con 15 (al trapezio), senza dondolare`);
+  useSpec('protagonist');
+}
+// Laser 4000: una polare pubblicata non c'e'. I compensi inglesi (Portsmouth Yardstick) lo danno dal 5 al 7% piu' veloce del 470
+// su un percorso: qui 45% di bolina, 40% in poppa e 15% al lasco, in distanza
+{
+  const lap = (id, tws) => {
+    useSpec(id);
+    const up = vmgBest(40, 52, 2, (a) => speed(tws, a).kn), down = vmgBest(126, 176, 5, (a) => spiAt(tws, a));
+    return { up, down, t: 0.45 / up.vmg + 0.4 / down.vmg + 0.15 / spiAt(tws, 120) };
+  };
+  for (const [tws, lo, hi] of [[6, 4, 9], [10, 4, 9], [15, 8, 16]]) {
+    const a = lap('d470', tws), b = lap('l4000', tws), gain = (a.t / b.t - 1) * 100;
+    check(gain > lo && gain < hi && b.up.vmg > a.up.vmg && b.down.a >= 130 && b.down.a <= 150,
+      `Laser 4000, ${tws} nodi: ${f1(gain)}% piu' veloce del 470; bolina VMG ${b.up.vmg.toFixed(2)} (470 ${a.up.vmg.toFixed(2)}), poppa ${b.down.vmg.toFixed(2)} a ${b.down.a}° (470 ${a.down.vmg.toFixed(2)} a ${a.down.a}°)`);
+  }
+  const r = speed(15, 45), plane = spiAt(15, 138);
+  check(r.heel < 14 && plane > 9.5 && plane < 13, `Laser 4000, 15 nodi: di bolina sbandata ${f0(r.heel)}°, col gennaker a 138° plana a ${f1(plane)} kn`);
   useSpec('protagonist');
 }
 polars = false;
@@ -529,7 +548,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
         const aim = add(fm.mob.pos, mul(up, d > 15 ? 2 : 1));
         c = { tillerTarget: clamp(norm180(bearing(sub(aim, b.pos)) - b.heading) * 1.2 - b.r * 0.8, -25, 25) };
         if (d < plan.stop && !b.bando) fm.toggleBando();
-        if (d < (D470 ? 5 : 10) && speedKn(b) > 2) c = to(30 * Math.sign(twaOf(b)));
+        if (d < last(speedKn(b)) && speedKn(b) > 2) c = to(30 * Math.sign(twaOf(b)));
       }
       fm.update(1 / 60, c); t += 1 / 60;
     }
@@ -550,7 +569,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       if (said && d < +said && !b.bando) ap.toggleBando();
       const aim = add(ap.mob.pos, mul(up, d > 15 ? 2 : 1));
       let c = { tillerTarget: clamp(norm180(bearing(sub(aim, b.pos)) - b.heading) * 1.2 - b.r * 0.8, -25, 25) };
-      if (d < (D470 ? 5 : 10) && speedKn(b) > 2) c = { tillerTarget: clamp(norm180(twaOf(b) - 30 * Math.sign(twaOf(b))) * 1.2 - b.r * 0.8, -25, 25) };   // all'ultimo orza
+      if (d < last(speedKn(b)) && speedKn(b) > 2) c = { tillerTarget: clamp(norm180(twaOf(b) - 30 * Math.sign(twaOf(b))) * 1.2 - b.r * 0.8, -25, 25) };   // all'ultimo orza
       ap.update(1 / 60, c); t += 1 / 60;
     }
     check(advised && !ap.mob && ap.message.includes('RECUPERATO'), `${kn} nodi: di bolina larga, vele in bando a ${said} m, recuperato in ${f0(t)} s`);
@@ -596,7 +615,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       const above = rel.x * U.x + rel.y * U.y, lat = rel.x * P.x + rel.y * P.y, coming = twa0 > 0 ? lat < 0 : lat > 0;
       const tip = Coach.gavTip(b, sm.gav)[0];
       if (phase === 'bolina' && t - tTack > 8) {
-        if (tip.startsWith('Ora orza') && coming && Math.abs(lat) < 3.5) { phase = 'orza'; luffAt = len(rel); }
+        if (tip.startsWith('Ora orza') && (coming || (L4000 && Math.abs(lat) < 2)) && Math.abs(lat) < 3.5) { phase = 'orza'; luffAt = len(rel); }
         else if (!coming && Math.abs(lat) > Math.max(6, (above - plan.luff) / 1.9)) { twa0 = -twa0; tTack = t; }
       }
       if (phase === 'orza' && tip.includes('lascia andare le scotte') && !b.bando) { sm.toggleBando(); released = true; }
@@ -947,7 +966,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       if (!sm.mob) return {};
       const d = len(sub(sm.mob.pos, b.pos)), aim = add(sm.mob.pos, mul(dirVec(b.twd), d > 15 ? 2 : 1));
       if (d < mobPlan(sm.windKn).stop && !b.bando) sm.toggleBando();
-      return helm(sm, d < (D470 ? 5 : 10) && speedKn(b) > 2 ? 30 * Math.sign(twaOf(b)) : norm180(b.twd - bearing(sub(aim, b.pos))));
+      return helm(sm, d < last(speedKn(b)) && speedKn(b) > 2 ? 30 * Math.sign(twaOf(b)) : norm180(b.twd - bearing(sub(aim, b.pos))));
     },
     // come il pilota del gavitello: bolina stretta fino alla linea del vento del gavitello, virando (chiamato) se la
     // incrocia troppo sotto; orza quando lo dice l'istruttore e libera le scotte quando lo dice
@@ -957,7 +976,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       m.twa0 ??= twaOf(b) > 0 ? 42 : -42; m.tTack ??= -100; m.phase ??= 'bolina';
       const coming = m.twa0 > 0 ? lat < 0 : lat > 0, tip = sm.gav ? Coach.gavTip(b, sm.gav)[0] : '';
       if (m.phase === 'bolina' && sm.time - m.tTack > 8 && !m.tacking) {
-        if (tip.startsWith('Ora orza') && coming && Math.abs(lat) < 3.5) m.phase = 'orza';
+        if (tip.startsWith('Ora orza') && (coming || (L4000 && Math.abs(lat) < 2)) && Math.abs(lat) < 3.5) m.phase = 'orza';
         else if (!coming && Math.abs(lat) > Math.max(6, (above - plan.luff) / 1.9)) m.tacking = true;
       }
       if (m.tacking) {
