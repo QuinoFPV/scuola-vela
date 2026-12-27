@@ -1,6 +1,6 @@
 // Computer: i comandi principali come pulsanti a sinistra, ognuno col tasto della tastiera che fa la stessa cosa. Chi gioca
 // per la prima volta puo' usare il mouse e intanto impara i tasti. Sui telefoni ci sono gia' i pulsanti a dito.
-import { twaOf } from './physics.js';
+import { twaOf, kiteText } from './physics.js';
 import { WINDS } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +94,7 @@ export class KeyPanel {
     this.set('Digit8', c?.kind === 'gybe' ? (c.ready ? 'ORA ABBATTI!' : 'ASPETTA…') : quiet ? 'RANDA AL CENTRO' : 'PRONTI AD ABBATTERE?', c?.kind === 'gybe', busy || (quiet && !sim.autoTrim));
     this.set('Space', s.bando ? 'RIPRENDI SCOTTE' : 'VELE IN BANDO', !!s.bando);
     this.set('KeyT', sim.autoTrim ? 'VELE AUTO' : 'VELE MANUALI', !sim.autoTrim);
-    this.set('KeyE', s.spi ? 'AMMAINA SPI' : 'ISSA SPI', !!s.spi, !s.spi && twa <= 75);
+    this.set('KeyE', kiteText(s.spi ? 'AMMAINA SPI' : 'ISSA SPI'), !!s.spi, !s.spi && twa <= 75);
     const ex = exerciseKey(sim, lesson);
     this.set('KeyL', ex ? ex[1] : 'LEZIONI GUIDATE', !!ex);
     this.set('KeyB', ['BARRA SEMPLICE', 'BARRA REALE', 'RUOTA'][sim.settings.steering]);

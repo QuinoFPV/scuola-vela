@@ -1,7 +1,7 @@
 // Il pontile: attracco e partenza a vela, senza motore. Si arriva sempre dal lato sottovento, col vento in prua, per
 // abbrivio. Come ci si mette dipende da come il vento prende il pontile: se gli corre quasi lungo si attracca di
 // fianco (Dongo, il braccio esterno del porticciolo), se lo prende di traverso si arriva di prua (Castro).
-import { norm180, norm360, dirVec, len, sub, add, mul, bearing, clamp, speedKn, twaOf, KNOT } from './physics.js';
+import { norm180, norm360, dirVec, len, sub, add, mul, bearing, clamp, speedKn, twaOf, KNOT, Spec } from './physics.js';
 import { gavStop } from './sim.js';
 
 /** Velocita' massima (nodi) a cui si passa la cima a terra; fin dove arriva chi la passa (m); sotto quanti m/s contro il
@@ -11,8 +11,8 @@ export const PIER = { slow: 1.3, reach: 2, soft: 0.6, push: [5, 3], clear: 30 };
 const BOW = 3.75, HALF = 1.25;                      // lo scafo: prua dal centro, mezza larghezza
 
 /** Dove cominciare l'orzata, in metri dal posto d'ormeggio (misurate col pilota delle prove), per il vento che c'e'. */
-const LUFF = [[6, 27], [10, 20], [15, 9], [20, 6], [30, 5]];
 export function pierLuff(tws) {
+  const LUFF = Spec.pierLuff;
   let i = 1;
   while (i < LUFF.length - 1 && LUFF[i][0] < tws) i++;
   const [a, b] = [LUFF[i - 1], LUFF[i]];

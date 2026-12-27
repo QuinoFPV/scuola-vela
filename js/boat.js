@@ -2,31 +2,63 @@
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib } from './physics.js';
-import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord } from './textures.js';
+import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W } from './textures.js';
 
-// Protagonist 7.50, misure dal certificato ORC: lunghezza 7,495 m, larghezza 2,422 m, pescaggio 1,76 m;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// Le misure di ogni barca. Protagonist 7.50, dal certificato ORC: lunghezza 7,495 m, larghezza 2,422 m, pescaggio 1,76 m;
 // albero 2,67 m dietro lo strallo (J), che e' 0,26 m dietro la prua; boma 1,13 m sopra la coperta (BAS),
 // inferitura della randa 8,50 m (P), strallo a 8,645 m sull'albero (I).
-export const LOA = 7.5, HL = LOA / 2, BEAM = 2.42;
-export const MAST_Z = -0.82, BOOM_Y = 1.86, HEAD_Y = 10.36;
-const STAY0 = new THREE.Vector3(0, 0.86, -3.49), STAY1 = new THREE.Vector3(0, 9.37, MAST_Z);
-const TACK = new THREE.Vector3(0, 0.95, -3.45);
-const JIB_FOOT = 3.83, COCKPIT_Z = 0.5, FLOOR_Y = 0.30, SIDE_DECK = 0.36;
-// barra: lunga 1,7 m dall'asse del timone, la punta 0,55 m sull'acqua; prolunga di 1,2 m incernierata in punta
-const TILLER_L = 1.697, TILLER_Y = 0.552, EXT_L = 1.2;
-// scotta randa: bozzello sul boma a 2,1 m dall'albero, bozzello con strozzatore sul fondo del pozzetto, al centro,
-// 35 cm davanti alla punta della barra
-const MS_BOOM = 2.1, MS_Z = 1.3;
-// winch delle scotte del fiocco sui passavanti; il carrello del fiocco e' a z = 0.75
-const WINCH_Z = 1.45, WINCH_TOP = 0.115;
-// gavitello: chi e' a prua sta in piedi tra l'albero e il pulpito, col mezzo marinaio lungo 2,2 m
-const BOW_Z = -2.35, HOOK_L = 2.2;
-const winchAt = (side) => { const t = tAt(WINCH_Z), x = side * (halfBeam(t) - 0.2); return V(x, deckY(t, x) + 0.07, WINCH_Z); };
+const PROTAGONIST = {
+  LOA: 7.5, BEAM: 2.42, MAST_Z: -0.82, BOOM_Y: 1.86, HEAD_Y: 10.36, MAST_TOP: 10.56, BOOM_L: 3.55, MAIN_W: undefined,
+  STAY0: V(0, 0.86, -3.49), STAY1: V(0, 9.37, -0.82), TACK: V(0, 0.95, -3.45), JIB_FOOT: 3.83,
+  COCKPIT_Z: 0.5, FLOOR_Y: 0.30, SIDE_DECK: 0.36,
+  // barra: lunga 1,7 m dall'asse del timone, la punta 0,55 m sull'acqua
+  RUDDER_Z: 3.35, TILLER_L: 1.697, TILLER_Y: 0.552,
+  // scotta randa: bozzello sul boma a 2,1 m dall'albero, bozzello con strozzatore sul fondo del pozzetto, al centro,
+  // 35 cm davanti alla punta della barra
+  MS_BOOM: 2.1, MS_Z: 1.3, MS_Y: 0.30,
+  // winch delle scotte del fiocco sui passavanti (distanza dal bordo), carrello del fiocco sul passavanti
+  WINCH_Z: 1.45, WINCH_IN: 0.2, CAR_Z: 0.75, CAR_IN: 0.15, CAR_UP: 0.05,
+  // posti dell'equipaggio: timoniere, scotta randa, fiocco (seduto e al winch); chi prende il gavitello a prua
+  HELM_Z: 2.35, TRIM_Z: 1.15, JIB_Z: 0.62, GRIND_Z: 1.15, BOW_Z: -2.35, BOW_X: 0.18,
+  halfBeam: (t) => t < 0.6 ? BEAM / 2 * Math.pow(Math.sin(t / 0.6 * Math.PI / 2), 0.82) : BEAM / 2 * (1 - 0.08 * ((t - 0.6) / 0.4) ** 2),
+  sheer: (t) => 0.62 + 0.22 * Math.pow(1 - t, 1.5),
+  // prua con un po' di slancio: il piede di ruota esce dall'acqua circa mezzo metro dietro la prua
+  keelLine: (t) => 0.22 - 0.27 * t - 0.5 * Math.sin(Math.PI * Math.pow(t, 0.75)),
+};
+// J/70, dal certificato ORC One Design (6,91 x 2,254 m, pescaggio 1,383 m; J 2,34, P 7,974, E 2,876, BAS 0,992, IG 8,00,
+// mura del gennaker 4,025 m davanti all'albero) e dalla pianta della coperta: prua verticale, baglio massimo a 6/10,
+// pozzetto lungo e aperto, trasto a traverso, timone appeso allo specchio di poppa.
+const J70 = {
+  LOA: 6.91, BEAM: 2.254, MAST_Z: -0.93, BOOM_Y: 1.68, HEAD_Y: 9.65, MAST_TOP: 10.0, BOOM_L: 3.0, MAIN_W: J70_MAIN_W,
+  STAY0: V(0, 0.82, -3.27), STAY1: V(0, 8.7, -0.93), TACK: V(0, 0.93, -3.23), JIB_FOOT: 2.5,
+  COCKPIT_Z: -0.17, FLOOR_Y: 0.24, SIDE_DECK: 0.46,
+  RUDDER_Z: 3.52, TILLER_L: 1.4, TILLER_Y: 0.62,
+  MS_BOOM: 2.58, MS_Z: 1.65, MS_Y: 0.44,
+  WINCH_Z: 1.1, WINCH_IN: 0.38, CAR_Z: -0.45, CAR_IN: 0.36, CAR_UP: 0.12,
+  HELM_Z: 2.4, TRIM_Z: 1.5, JIB_Z: 0.85, GRIND_Z: 0.8, BOW_Z: -2.2, BOW_X: 0.38, FOURTH_Z: 0.25,
+  SPRIT_Z: -4.95, SPRIT_X: 0.1, SPRIT_Y: 0.72, KITE_Y: 9.75,
+  halfBeam: (t) => t < 0.62 ? BEAM / 2 * Math.pow(Math.sin(t / 0.62 * Math.PI / 2), 0.76) : BEAM / 2 * (1 - 0.2 * ((t - 0.62) / 0.38) ** 2),
+  sheer: (t) => 0.57 + 0.22 * Math.pow(1 - t, 1.2),
+  keelLine: (t) => -0.03 + 0.02 * t - 0.23 * Math.sin(Math.PI * Math.pow(t, 0.85)),
+};
+const SHAPES = { protagonist: PROTAGONIST, j70: J70 };
 
-export const halfBeam = (t) => t < 0.6 ? BEAM / 2 * Math.pow(Math.sin(t / 0.6 * Math.PI / 2), 0.82) : BEAM / 2 * (1 - 0.08 * ((t - 0.6) / 0.4) ** 2);
-export const sheer = (t) => 0.62 + 0.22 * Math.pow(1 - t, 1.5);
-// prua con un po' di slancio: il piede di ruota esce dall'acqua circa mezzo metro dietro la prua
-const keelLine = (t) => 0.22 - 0.27 * t - 0.5 * Math.sin(Math.PI * Math.pow(t, 0.75));
+// Le misure della barca in uso: chi le importa vede sempre quelle attuali. useShape le cambia tutte insieme.
+export let LOA, HL, BEAM, MAST_Z, BOOM_Y, HEAD_Y, halfBeam, sheer;
+let D, STAY0, STAY1, TACK, JIB_FOOT, COCKPIT_Z, FLOOR_Y, SIDE_DECK, TILLER_L, TILLER_Y, MS_BOOM, MS_Z, MS_Y, WINCH_Z, BOW_Z, keelLine;
+function useShape(id) {
+  D = SHAPES[id];
+  ({ LOA, BEAM, MAST_Z, BOOM_Y, HEAD_Y, halfBeam, sheer, STAY0, STAY1, TACK, JIB_FOOT, COCKPIT_Z, FLOOR_Y, SIDE_DECK,
+     TILLER_L, TILLER_Y, MS_BOOM, MS_Z, MS_Y, WINCH_Z, BOW_Z, keelLine } = D);
+  HL = LOA / 2;
+}
+useShape('protagonist');
+// prolunga della barra, winch, mezzo marinaio lungo 2,2 m: uguali per tutte
+const EXT_L = 1.2, WINCH_TOP = 0.115, HOOK_L = 2.2;
+const winchAt = (side) => { const t = tAt(WINCH_Z), x = side * (halfBeam(t) - D.WINCH_IN); return V(x, deckY(t, x) + 0.07, WINCH_Z); };
+
 export const tAt = (z) => clamp((z + HL) / LOA, 0, 1);
 export function deckY(t, x) {
   const b = Math.max(0.01, halfBeam(t)), u = clamp(x / b, -1, 1);
@@ -58,7 +90,6 @@ export function rod(a, b, radius, mat, seg = 8) {
   m.quaternion.setFromUnitVectors(UP, d.normalize());
   return m;
 }
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /** Materiale delle vele: la tela in controluce si illumina (il sole passa attraverso). */
 function sailMaterial(map, sunDir) {
@@ -186,28 +217,40 @@ export class BoatModel {
     this.jibMat = sailMaterial(null, this.sunDirView);
     this.stormMat = sailMaterial(stormTexture(), this.sunDirView);
     this.spiMat = sailMaterial(null, this.sunDirView);
+    this.buildSpray();
+    this.setStyle('black');
+  }
+
+  /** Costruisce la barca con le misure in uso, togliendo quella di prima (quello che ci ha messo world.js resta). */
+  build(shape) {
+    for (const o of this.parts ?? []) { this.tilt.remove(o); o.traverse((m) => m.geometry?.dispose()); }
+    useShape(shape);
+    this.shape = shape;
+    this.jibJob = undefined;
+    const before = new Set(this.tilt.children);
     this.buildHull();
     this.buildDeck();
     this.buildRig();
     this.buildFittings();
     this.buildCrew();
     this.buildSails();
-    this.buildSpray();
-    this.setStyle('black');
+    this.parts = this.tilt.children.filter((o) => !before.has(o));
   }
 
-  /** Barca nera (SPORTACTION.IT sul fiocco), bianca (ITA 09) o Marvelia (bianca e blu, col guidone sulla randa). */
+  /** Protagonist nera (SPORTACTION.IT sul fiocco), bianca (ITA 09) o Marvelia (bianca e blu, col guidone sulla randa); J/70. */
   setStyle(style) {
     if (this.style === style) return;
     this.style = style;
+    const j70 = style === 'j70', shape = j70 ? 'j70' : 'protagonist';
+    if (this.shape !== shape) this.build(shape);
     const k = (name, make) => this.textures[style + name] ??= make();
     this.mainMat.map = k('main', () => sailTexture(style, true));
     this.reefBundle.material.color.set(style === 'black' ? 0x1c1d20 : 0xeeeeea);
     this.jibMat.map = k('jib', () => sailTexture(style, false));
     this.hullMat.map = k('hull', () => hullTexture(style));
     this.spiMat.map = k('spi', () => spiTexture(style));
-    const word = style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
-    this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word)); m.needsUpdate = true; });
+    const word = j70 ? 'J/70' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
+    this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70)); m.needsUpdate = true; });
     for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
 
@@ -234,21 +277,40 @@ export class BoatModel {
     const tn = new Array(tp.length).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0));
     const transom = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.2, side: THREE.DoubleSide });
     this.tilt.add(mesh(geometry(tp, ti, null, tn), transom));
+    if (this.shape === 'j70') { this.buildJ70Foils(); this.buildHelm(); return; }
     // chiglia con bulbo e timone
     const keelMat = std(0x121212, 0.45);
     const fin = mesh(new THREE.BoxGeometry(0.12, 1.3, 0.9), keelMat); fin.position.y = -1.05; this.tilt.add(fin);
     const bulb = mesh(new THREE.CapsuleGeometry(0.2, 1.1, 6, 12), keelMat); bulb.rotation.x = Math.PI / 2; bulb.position.set(0, -1.56, 0.1); this.tilt.add(bulb);
-    this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = HL - 0.4; this.tilt.add(this.rudderPivot);
+    this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
     const blade = mesh(new THREE.BoxGeometry(0.05, 1.25, 0.42), keelMat); blade.position.set(0, -0.6, 0.18); this.rudderPivot.add(blade);
+    const stock = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), this.lineMat); stock.position.y = 0.45; this.rudderPivot.add(stock);
+    this.buildHelm();
+  }
+
+  /** J/70: deriva a lama col bulbo tirato indietro, pala appesa a due cerniere dietro lo specchio di poppa. */
+  buildJ70Foils() {
+    const lead = std(0x2a2d31, 0.4), white = std(0xf2f2f2, 0.25);
+    const fin = mesh(new THREE.BoxGeometry(0.09, 1.05, 0.52), lead); fin.position.set(0, -0.72, 0.05); this.tilt.add(fin);
+    const bulb = mesh(new THREE.CapsuleGeometry(0.11, 0.85, 6, 12), lead); bulb.rotation.x = Math.PI / 2; bulb.scale.set(1.3, 1, 0.9);
+    bulb.position.set(0, -1.28, 0.3); this.tilt.add(bulb);
+    this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
+    const blade = mesh(new THREE.BoxGeometry(0.045, 1.45, 0.27), white); blade.position.set(0, -0.28, 0.13); this.rudderPivot.add(blade);
+    const head = mesh(new THREE.BoxGeometry(0.09, 0.32, 0.2), std(0x1a1b1e, 0.4)); head.position.set(0, 0.5, 0.08); this.rudderPivot.add(head);
+    for (const y of [0.12, 0.42]) { const g = mesh(new THREE.BoxGeometry(0.07, 0.04, 0.12), std(0xd1d1d1, 0.2, 1)); g.position.set(0, y, -0.02); this.rudderPivot.add(g); }
+  }
+
+  /** Barra con la prolunga, e la ruota su colonnina (opzione). */
+  buildHelm() {
     this.tillerNode = new THREE.Group();
-    const tiller = mesh(new THREE.BoxGeometry(0.05, 0.06, 1.7), std(0x8c5c2e, 0.4)); tiller.position.set(0, 0.62, -0.85); tiller.rotation.x = -0.08;
+    const tiller = mesh(new THREE.BoxGeometry(0.05, this.shape === 'j70' ? 0.045 : 0.06, TILLER_L), this.shape === 'j70' ? std(0x17181b, 0.3) : std(0x8c5c2e, 0.4));
+    tiller.position.set(0, TILLER_Y + 0.068, -TILLER_L / 2); tiller.rotation.x = -0.08;
     this.tillerNode.add(tiller); this.rudderPivot.add(this.tillerNode);
     // prolunga: asta nera con l'impugnatura in fondo, snodata in punta alla barra; la tiene il timoniere
     this.extension = mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 8), std(0x30343a, 0.35, 0.6));
     this.extGrip = mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 10), std(0x111111, 0.8));
     this.extJoint = mesh(new THREE.SphereGeometry(0.025, 10, 8), std(0x111111, 0.5));
     this.tilt.add(this.extension, this.extGrip, this.extJoint);
-    const stock = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), this.lineMat); stock.position.y = 0.45; this.rudderPivot.add(stock);
     // ruota su colonnina (opzione)
     const steel = std(0xd1d1d1, 0.2, 1);
     this.wheelNode = new THREE.Group();
@@ -297,6 +359,7 @@ export class BoatModel {
     });
     ci.push(0, 1, 3, 1, 2, 3);
     this.tilt.add(mesh(geometry(cp, ci), new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.6, side: THREE.DoubleSide })));
+    if (this.shape === 'j70') { this.buildJ70Deck(); return; }
     // tuga bassa e arrotondata
     const shape = new THREE.Shape(), w = 1.45 / 2, h = 0.25, r = 0.15;
     shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r);
@@ -333,9 +396,69 @@ export class BoatModel {
     this.tilt.add(rod(V(0.42, top, -2.92), V(0, top, -HL + 0.2), 0.014, steel));
   }
 
+  /** J/70: tuga bassa che si stringe e scende verso prua, coi finestrini lunghi; tubo della chiglia sollevabile, trasto a
+   *  traverso del pozzetto, due archetti a poppa e la draglia imbottita dove ci si appoggia sporgendosi. */
+  buildJ70Deck() {
+    const white = std(0xf2f2f2, 0.25), glass = std(0x0a0c10, 0.08), black = std(0x17181b, 0.4), steel = std(0xd1d1d1, 0.22, 1);
+    // tuga: sezioni a trapezio dagli angoli tondi, dal pozzetto (alta 27 cm) a zero sulla coperta di prua
+    const z0 = COCKPIT_Z, z1 = -1.9, K = 14, pos = [], idx = [];
+    const rise = (q) => 0.27 * Math.pow(Math.max(0, 1 - q), 0.55) * (1 - 0.25 * q), half = (q) => 0.66 - 0.27 * q;
+    const prof = [[-1, 0], [-0.95, 0.72], [-0.82, 0.97], [-0.4, 1.06], [0, 1.09], [0.4, 1.06], [0.82, 0.97], [0.95, 0.72], [1, 0]], P = prof.length;
+    for (let k = 0; k <= K; k++) {
+      const q = k / K, z = z0 + (z1 - z0) * q, w = half(q), t = tAt(z);
+      for (const [u, v] of prof) pos.push(u * w, deckY(t, u * w) - 0.01 + v * rise(q), z);
+      if (k) for (let c = 0; c < P - 1; c++) { const a = (k - 1) * P + c, b = k * P + c; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    }
+    for (let c = 1; c < P - 1; c++) idx.push(0, c + 1, c);
+    const cab = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.25, side: THREE.DoubleSide });
+    this.tilt.add(mesh(geometry(pos, idx), cab));
+    const topY = (z) => { const q = (z - z0) / (z1 - z0); return deckY(tAt(z), 0) + 1.09 * rise(q); };
+    for (const sd of [-1, 1]) {
+      const a = V(sd * 0.612, deckY(tAt(-0.35), 0.6) + 0.13, -0.35), b = V(sd * 0.478, deckY(tAt(-1.2), 0.47) + 0.085, -1.2);
+      const win = mesh(new THREE.BoxGeometry(0.02, 0.085, a.distanceTo(b)), glass);
+      win.position.addVectors(a, b).multiplyScalar(0.5); win.lookAt(b); this.tilt.add(win);
+      // rotaia del fiocco sul fianco della tuga
+      const tl = tAt(D.CAR_Z), track = mesh(new THREE.BoxGeometry(0.03, 0.02, 0.5), black);
+      track.position.set(sd * (halfBeam(tl) - D.CAR_IN), sheer(tl) + D.CAR_UP - 0.03, D.CAR_Z); this.tilt.add(track);
+      const pad = rod(V(track.position.x, sheer(tl), D.CAR_Z), track.position, 0.03, white); this.tilt.add(pad);
+      // archetto di poppa
+      const x = sd * (halfBeam(1) - 0.06), xf = sd * (halfBeam(tAt(2.95)) - 0.06), y = sheer(1);
+      const h = [V(xf, y, 2.95), V(xf, y + 0.3, 3.03), V(x, y + 0.3, HL - 0.1), V(x, y, HL - 0.04)];
+      for (let i = 0; i < 3; i++) this.tilt.add(rod(h[i], h[i + 1], 0.013, steel));
+      // draglia imbottita: dall'archetto a un candeliere corto, poi giu' alle lande
+      const tp = tAt(1.35), px = sd * (halfBeam(tp) - 0.03), tf = tAt(-0.62), fx = sd * (halfBeam(tf) - 0.05);
+      this.tilt.add(rod(V(px, sheer(tp), 1.35), V(px, sheer(tp) + 0.24, 1.35), 0.012, steel));
+      this.tilt.add(rod(h[1], V(px, sheer(tp) + 0.23, 1.35), 0.007, black, 6), rod(V(px, sheer(tp) + 0.23, 1.35), V(fx, sheer(tf) + 0.1, -0.62), 0.018, black, 8));
+      this.tilt.add(rod(V(sd * 0.03, 0.79, -3.2), V(sd * (halfBeam(tAt(-1.0)) - 0.03), sheer(tAt(-1.0)) + 0.02, -1.0), 0.01, white, 6));   // falchetta di prua
+    }
+    // boccaporto di prua, tambuccio e porta della cabina
+    const hatch = mesh(new THREE.BoxGeometry(0.44, 0.03, 0.42), glass); hatch.position.set(0, topY(-1.55) + 0.012, -1.55); hatch.rotation.x = 0.16; this.tilt.add(hatch);
+    const slide = mesh(new THREE.BoxGeometry(0.6, 0.04, 0.52), white); slide.position.set(0, topY(-0.45) + 0.015, -0.45); slide.rotation.x = 0.06; this.tilt.add(slide);
+    const door = mesh(new THREE.BoxGeometry(0.52, 0.55, 0.03), glass); door.position.set(0, 0.6, COCKPIT_Z + 0.012); this.tilt.add(door);
+    // tubo della chiglia e poggiapiedi al centro del pozzetto
+    const trunk = mesh(new THREE.BoxGeometry(0.2, 0.2, MS_Z - COCKPIT_Z), white); trunk.position.set(0, FLOOR_Y + 0.09, (MS_Z + COCKPIT_Z) / 2); this.tilt.add(trunk);
+    const cap = mesh(new THREE.BoxGeometry(0.24, 0.05, 0.6), black); cap.position.set(0, FLOOR_Y + 0.2, COCKPIT_Z + 0.36); this.tilt.add(cap);
+    // trasto della randa
+    const w = halfBeam(tAt(MS_Z)) * 0.995 - SIDE_DECK;
+    const bar = mesh(new THREE.BoxGeometry(2 * w, 0.045, 0.045), black); bar.position.set(0, MS_Y - 0.02, MS_Z); this.tilt.add(bar);
+  }
+
   buildRig() {
-    const paint = std(0xededed, 0.3, 0.2), mz = MAST_Z;
-    this.tilt.add(rod(V(0, 1.0, mz), V(0, HEAD_Y + 0.2, mz), 0.06, paint, 12));
+    const j70 = this.shape === 'j70';
+    const paint = j70 ? std(0x17181b, 0.25, 0.2) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
+    this.tilt.add(rod(V(0, j70 ? 0.9 : 1.0, mz), V(0, D.MAST_TOP, mz), 0.06, paint, 12));
+    if (j70) {
+      // una crocetta inclinata verso poppa, paterazzo sdoppiato in basso, asta in testa che lo tiene lontano dalla randa
+      for (const s of [-1, 1]) {
+        const chain = V(s * 0.98, 0.68, mz + 0.38), sp = V(s * 0.74, 4.5, mz + 0.3), hounds = V(0, STAY1.y, mz);
+        this.tilt.add(rod(V(0, 4.5, mz), sp, 0.018, paint));
+        for (const [a, b] of [[chain, sp], [sp, hounds], [chain, V(0, 4.4, mz)]]) this.tilt.add(rod(a, b, 0.005, this.lineMat, 5));
+        this.tilt.add(rod(V(0, 2.6, HL - 0.55), V(s * (halfBeam(1) - 0.05), sheer(1), HL - 0.05), 0.005, this.lineMat, 5));
+      }
+      const crane = V(0, D.MAST_TOP + 0.02, mz + 0.42);
+      this.tilt.add(rod(V(0, D.MAST_TOP - 0.06, mz), crane, 0.02, paint));
+      this.tilt.add(rod(crane, V(0, 2.6, HL - 0.55), 0.005, this.lineMat, 5));
+    } else {
     for (const s of [-1, 1]) {
       const chain = V(s * 1.1, 0.72, mz + 0.35), sp1 = V(s * 0.72, 4.0, mz + 0.18), sp2 = V(s * 0.48, 7.0, mz + 0.12);
       this.tilt.add(rod(V(0, 4.0, mz), sp1, 0.018, paint));
@@ -344,26 +467,27 @@ export class BoatModel {
         this.tilt.add(rod(a, b, 0.005, this.lineMat, 5));
       }
     }
+      this.tilt.add(rod(V(0, HEAD_Y + 0.15, mz), V(0, 0.62, HL - 0.05), 0.006, this.lineMat, 5));
+    }
     this.tilt.add(rod(STAY0, STAY1, 0.007, this.lineMat, 5));
-    this.tilt.add(rod(V(0, HEAD_Y + 0.15, mz), V(0, 0.62, HL - 0.05), 0.006, this.lineMat, 5));
     // boma bianco col nome della scuola sui due lati (la scritta la mette setStyle)
     this.boomPivot = new THREE.Group(); this.boomPivot.position.set(0, BOOM_Y - 0.05, mz); this.tilt.add(this.boomPivot);
-    const plain = std(0xf2f2f2, 0.3);
+    const plain = std(j70 ? 0x17181b : 0xf2f2f2, 0.3);
     this.boomMats = [0.42, 0.58].map((c) => [new THREE.MeshStandardMaterial({ roughness: 0.3 }), c]);
-    const boom = mesh(new THREE.BoxGeometry(0.08, 0.14, 3.55), [this.boomMats[0][0], this.boomMats[1][0], plain, plain, plain, plain]);
-    boom.position.z = 1.77;
+    const boom = mesh(new THREE.BoxGeometry(0.08, j70 ? 0.11 : 0.14, D.BOOM_L), [this.boomMats[0][0], this.boomMats[1][0], plain, plain, plain, plain]);
+    boom.position.z = D.BOOM_L / 2 - 0.005;
     this.boomPivot.add(boom);
     this.boomPivot.add(rod(V(0, -0.03, 0.95), V(0, -0.6, 0.12), 0.018, std(0x262626, 0.4)));
     const boomBlock = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), std(0x151515, 0.4));
     boomBlock.rotation.z = Math.PI / 2; boomBlock.position.set(0, -0.17, MS_BOOM); this.boomPivot.add(boomBlock);
     // tela dei terzaroli raccolta sul boma
-    this.reefBundle = mesh(new THREE.CylinderGeometry(1, 1, 3.1, 12), std(0x1c1d20, 0.6));
+    this.reefBundle = mesh(new THREE.CylinderGeometry(1, 1, D.BOOM_L - 0.45, 12), std(0x1c1d20, 0.6));
     this.reefBundle.rotation.x = Math.PI / 2;
-    this.reefBundle.position.set(0, 0.1, 1.65);
+    this.reefBundle.position.set(0, 0.1, D.BOOM_L / 2 - 0.125);
     this.reefBundle.visible = false;
     this.boomPivot.add(this.reefBundle);
     // segnavento
-    this.windex = new THREE.Group(); this.windex.position.set(0, HEAD_Y + 0.25, mz); this.tilt.add(this.windex);
+    this.windex = new THREE.Group(); this.windex.position.set(0, D.MAST_TOP + 0.05, mz); this.tilt.add(this.windex);
     const arrow = mesh(new THREE.BoxGeometry(0.02, 0.02, 0.55), std(0x000000)); arrow.position.z = -0.05; this.windex.add(arrow);
     const vane = mesh(new THREE.BoxGeometry(0.01, 0.14, 0.14), std(0xdd2222)); vane.position.z = 0.22; this.windex.add(vane);
   }
@@ -371,7 +495,15 @@ export class BoatModel {
   /** Candelieri neri e draglie, winch, trasto, osteriggio, luci di via. */
   buildFittings() {
     const black = std(0x151515, 0.4), wire = std(0xb3b3b3, 0.3, 0.8), steel = std(0xd1d1d1, 0.22, 1);
-    for (const sd of [-1, 1]) {
+    const winch = (p, r) => {
+      const drum = mesh(new THREE.CylinderGeometry(r, r, 0.13, 16), steel); drum.position.copy(p); this.tilt.add(drum);
+      const topc = mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.05, 16), std(0x1f1f1f, 0.5)); topc.position.set(p.x, p.y + 0.09, p.z); this.tilt.add(topc);
+    };
+    if (this.shape === 'j70') {
+      for (const sd of [-1, 1]) winch(winchAt(sd), 0.07);
+      // bompresso di carbonio: esce a dritta dello strallo quando si issa il gennaker
+      this.sprit = mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 10), black); this.tilt.add(this.sprit);
+    } else for (const sd of [-1, 1]) {
       const tops = [V(sd * 0.42, 1.42, -2.92)], mids = [V(sd * 0.42, 1.12, -2.87)];
       for (const z of [-2.15, -1.05, 0.0, 1.05, 2.1]) {
         const t = tAt(z), x = sd * (halfBeam(t) - 0.06), y = sheer(t);
@@ -380,23 +512,22 @@ export class BoatModel {
       }
       tops.push(V(sd * 1.05, 1.24, 3.04)); mids.push(V(sd * 1.05, 0.94, 2.99));
       for (const line of [tops, mids]) for (let i = 0; i < line.length - 1; i++) this.tilt.add(rod(line[i], line[i + 1], 0.004, wire, 4));
-      for (const [p, r] of [[winchAt(sd), 0.085], [V(sd * 0.45, 1.06, 0.3), 0.065]]) {
-        const drum = mesh(new THREE.CylinderGeometry(r, r, 0.13, 16), steel); drum.position.copy(p); this.tilt.add(drum);
-        const topc = mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.05, 16), std(0x1f1f1f, 0.5)); topc.position.set(p.x, p.y + 0.09, p.z); this.tilt.add(topc);
-      }
+      winch(winchAt(sd), 0.085); winch(V(sd * 0.45, 1.06, 0.3), 0.065);
       const light = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: sd < 0 ? 0xff2020 : 0x20ff50 }));
       light.position.set(sd * 0.18, 0.88, -HL + 0.38); this.tilt.add(light);
     }
     // bozzello della scotta randa sul fondo del pozzetto: base girevole, strozzatore e puleggia; si gira verso la coda
-    this.msBlock = new THREE.Group(); this.msBlock.position.set(0, FLOOR_Y, MS_Z); this.tilt.add(this.msBlock);
+    this.msBlock = new THREE.Group(); this.msBlock.position.set(0, MS_Y, MS_Z); this.tilt.add(this.msBlock);
     const dark = std(0x151515, 0.4);
     const base = mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.03, 18), steel); base.position.y = 0.015; this.msBlock.add(base);
     const post = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8), steel); post.position.y = 0.08; this.msBlock.add(post);
     for (const sd of [-1, 1]) { const jaw = mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), dark); jaw.position.set(sd * 0.022, 0.15, 0.03); this.msBlock.add(jaw); }
     const sheave = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 16), dark); sheave.rotation.z = Math.PI / 2; sheave.position.y = 0.21; this.msBlock.add(sheave);
     const glass = std(0x0d1419, 0.08);
+    if (this.shape !== 'j70') {
     const hatch = mesh(new THREE.BoxGeometry(0.55, 0.05, 0.55), glass); hatch.position.set(0, deckY(tAt(-1.95), 0) + 0.03, -1.95); this.tilt.add(hatch);
     const slide = mesh(new THREE.BoxGeometry(0.6, 0.04, 0.6), glass); slide.position.set(0, 1.02, 0.15); this.tilt.add(slide);
+    }
     // scotte (aggiornate a ogni fotogramma): la randa a paranco con tre passate e la coda in mano al prodiere
     const line = () => mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 6), this.lineMat);
     this.mainSheetLines = [line(), line(), line()];
@@ -430,6 +561,7 @@ export class BoatModel {
 
   buildCrew() {
     this.crew = [new Sailor(0xe62619, 0x26385f, 0xf2f2f2), new Sailor(0xffb80d, 0xebebeb, 0x1a4db3), new Sailor(0x2a9fd8, 0x2b2b2b, 0xff6a00)];
+    if (D.FOURTH_Z !== undefined) this.crew.push(new Sailor(0x6fbf3a, 0x3a4250, 0xf2f2f2));      // sul J/70 si e' in quattro
     for (const p of this.crew) { p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(p.root); }
   }
 
@@ -514,7 +646,7 @@ export class BoatModel {
 
     this.updateMain(s, time);
     const clew = this.updateJib(s, time);
-    this.updateSpi(s, time);
+    if (this.sprit && this.shape === 'j70') this.updateGennaker(s, time, dt); else this.updateSpi(s, time);
     // con lo spi su il fiocco e' avvolto sullo strallo
     this.jib.mesh.visible = this.jibSheetLine.visible = this.jibLead.visible = s.jibFurl < 0.5;
     this.furled.visible = s.jibFurl >= 0.5;
@@ -523,11 +655,11 @@ export class BoatModel {
     const ax = V(Math.sin(a), 0, Math.cos(a)), top = V(ax.x * MS_BOOM, BOOM_Y - 0.25, MAST_Z + ax.z * MS_BOOM);
     this.mainSheetLines.forEach((m, i) => {
       const o = (i - 1) * 0.025;
-      this.setLine(m, top.clone().addScaledVector(ax, o), V(o, FLOOR_Y + 0.24, MS_Z));
+      this.setLine(m, top.clone().addScaledVector(ax, o), V(o, MS_Y + 0.24, MS_Z));
     });
     // il genoa sormonta l'albero: il carrello della scotta e' sul passavanti dietro le sartie
-    const tl = tAt(0.75);
-    const car = V(s.jibSide * (halfBeam(tl) - 0.15), sheer(tl) + 0.05, 0.75), wj = winchAt(s.jibSide);
+    const tl = tAt(D.CAR_Z);
+    const car = V(s.jibSide * (halfBeam(tl) - D.CAR_IN), sheer(tl) + D.CAR_UP, D.CAR_Z), wj = winchAt(s.jibSide);
     this.setLine(this.jibSheetLine, clew, car);
     this.setLine(this.jibLead, car, V(wj.x - s.jibSide * 0.07, wj.y + 0.02, wj.z - 0.04));
     this.pole.visible = s.farfalla;
@@ -562,17 +694,26 @@ export class BoatModel {
       }
       if (k === 0) {
         // timoniere: sopravento, girato in avanti verso il centro, la mano sottovento sulla prolunga
-        const t = tAt(2.35), xx = crew * (halfBeam(t) - 0.2);
-        p.root.position.set(xx, deckY(t, xx) + 0.07, 2.35);
+        const t = tAt(D.HELM_Z), xx = crew * (halfBeam(t) - 0.2);
+        p.root.position.set(xx, deckY(t, xx) + 0.07, D.HELM_Z);
         p.root.rotation.set(0, 0.6 * sideK, 0);
         p.sit(hike, 0.4);
         this.steer(p, s, sideK);
         return;
       }
+      if (k === 3) {
+        // il quarto sul J/70: fa peso sopravento, il piu' avanti di tutti, le mani sulle ginocchia
+        const t = tAt(D.FOURTH_Z), xx = crew * (halfBeam(t) - 0.2);
+        p.root.position.set(xx, deckY(t, xx) + 0.07, D.FOURTH_Z);
+        p.root.rotation.set(0, Math.PI / 2 * sideK, 0);
+        p.sit(hike, 0.5);
+        for (const i of [0, 1]) p.reach(i, V(0, 0.1, 0.03).applyMatrix4(p.chain(p.knees[i])));
+        return;
+      }
       if (k === 2) { this.jibCrew(p, s, hike, crew, sideK, dt); return; }
       // prodiere: sopravento davanti al timoniere, girato verso il centro, lavora la scotta randa
-      const t = tAt(1.15), xx = crew * (halfBeam(t) - 0.2);
-      p.root.position.set(xx, deckY(t, xx) + 0.07, 1.15);
+      const t = tAt(D.TRIM_Z), xx = crew * (halfBeam(t) - 0.2);
+      p.root.position.set(xx, deckY(t, xx) + 0.07, D.TRIM_Z);
       p.root.rotation.set(0, Math.PI / 2 * sideK, 0);
       p.sit(hike, 0.55);
       p.torso.rotation.x -= 0.3 * (1 - hike);                // piegato in avanti verso il bozzello, se non e' fuori
@@ -611,7 +752,7 @@ export class BoatModel {
    *  Quando si cazza la recupera a bracciate: la mano avanti va verso il bozzello e tira verso di se'. */
   trim(p, s, sideK) {
     const chest = V(0, 0.4, -0.08).applyMatrix4(p.chain(p.torso));
-    const flat = V(chest.x, 0, chest.z - MS_Z).normalize(), cleat = V(flat.x * 0.04, FLOOR_Y + 0.16, MS_Z + flat.z * 0.04);
+    const flat = V(chest.x, 0, chest.z - MS_Z).normalize(), cleat = V(flat.x * 0.04, MS_Y + 0.16, MS_Z + flat.z * 0.04);
     const dir = chest.clone().sub(cleat), L = dir.length();
     dir.normalize();
     this.haul = (this.haul + Math.max(0, (this.lastMainSheet ?? s.mainSheet) - s.mainSheet) * 80) % (2 * Math.PI);
@@ -651,9 +792,9 @@ export class BoatModel {
     // dove deve stare: in piedi a prua col mezzo marinaio (arrivando prua al vento il fiocco passa di qua e di la', ma le
     // scotte sono libere e il winch puo' aspettare), al winch dalla parte del fiocco, o seduto sopravento
     const lee = s.jibSide, bow = !!this.hook && !this.crewHidden;
-    const busy = J.busy && !bow, ts = tAt(busy ? 1.15 : bow ? BOW_Z : 0.62);
-    const sx = busy ? lee * (halfBeam(ts) - 0.2) : bow ? 0.18 : crew * (halfBeam(ts) - 0.2);
-    const seat = V(sx, deckY(ts, sx) + (bow ? 0.92 : 0.07), busy ? 1.15 : bow ? BOW_Z : 0.62);
+    const busy = J.busy && !bow, ts = tAt(busy ? D.GRIND_Z : bow ? BOW_Z : D.JIB_Z);
+    const sx = busy ? lee * (halfBeam(ts) - 0.2) : bow ? D.BOW_X : crew * (halfBeam(ts) - 0.2);
+    const seat = V(sx, deckY(ts, sx) + (bow ? 0.92 : 0.07), busy ? D.GRIND_Z : bow ? BOW_Z : D.JIB_Z);
     const rot = bow ? 0 : Math.PI / 2 * (busy ? lee : sideK);
     if (!J.pos || J.pos.distanceTo(seat) > 4.5) J.pos = seat.clone();
     // si sposta in fretta, come gli altri quando cambiano lato
@@ -746,7 +887,7 @@ export class BoatModel {
     let i = 0;
     for (let r = 0; r <= R; r++) {
       const f = r / R, y = BOOM_Y + f * Hv, fo = (drop + f * Hv) / H;
-      const chord = mainChord(fo);
+      const chord = mainChord(fo, D.MAIN_W);
       const a = rad(s.mainAngle + side * twist * f);
       const dx = Math.sin(a), dz = Math.cos(a), nx = Math.cos(a) * side, nz = -Math.sin(a) * side;
       for (let c = 0; c <= C; c++) {
@@ -759,6 +900,65 @@ export class BoatModel {
       }
     }
     this.writeSail(this.main, pts);
+  }
+
+  /** Piano della randa (boma dall'albero): push dice di quanto spostare un punto dello spi o del gennaker, lungo la normale
+   *  verso prua (nx, nz), perche' non le finisca dietro o troppo vicino. */
+  mainPlane(s) {
+    const ma = rad(s.mainAngle), bx = Math.sin(ma), bz = Math.cos(ma), msd = Math.sign(s.mainAngle) || 1;
+    const nx = msd * bz, nz = -msd * bx;
+    const push = (px, y, pz) => {
+      const fo = clamp((y - BOOM_Y) / (HEAD_Y - BOOM_Y), 0, 1), chord = mainChord(fo, D.MAIN_W) + 0.4;
+      const dz = pz - MAST_Z, along = px * bx + dz * bz, need = 0.7 - (px * nx + dz * nz);
+      return along > -0.2 && along < chord && need > 0 ? need : 0;
+    };
+    return { push, nx, nz };
+  }
+
+  /** Gennaker del J/70: murato in punta al bompresso, che esce issando; bugna sottovento, piu' avanti e piu' in fuori quando
+   *  si poggia. Inferitura 10,8 m, balumina 8,8, base 5,7, a meta' altezza 5,56 (certificato ORC). In abbattuta la vela
+   *  passa davanti allo strallo, sgonfiandosi. */
+  updateGennaker(s, time, dt) {
+    const up = s.spiUp, on = up > 0.01, out = clamp(up * 5, 0, 1);
+    for (const o of [this.spiSail.mesh, this.spiSheet, this.spiGuy]) o.visible = on;
+    this.spiPole.visible = false;
+    const inside = V(D.SPRIT_X, D.SPRIT_Y - 0.03, -HL + 0.5), tip = V(D.SPRIT_X, D.SPRIT_Y + 0.05 * out, -HL - 0.06 + (D.SPRIT_Z + HL + 0.06) * out);
+    this.setLine(this.sprit, inside, tip);
+    if (!on) { this.genSide = undefined; return; }
+    const { R, C } = this.spiSail, pts = new Float32Array((R + 1) * (C + 1) * 3);
+    const lee = -s.spiSide;
+    this.genSide = this.genSide === undefined ? lee : this.genSide + clamp(lee - this.genSide, -dt * 1.1, dt * 1.1);
+    const k = this.genSide, full = up * Math.min(1, 0.25 + Math.abs(k)), deep = clamp((Math.abs(s.awa) - 70) / 80, 0, 1), luff = s.spiLuff;
+    const tack = tip.clone().add(V(0, 0.18 + 0.35 * deep, 0));
+    const head = V(k * 0.15, 1.4 + up * (D.KITE_Y - 1.4), MAST_Z - 0.35);
+    // la bugna: stretta e indietro all'orza, in fuori e avanti in poppa
+    const clew = V(k * (1.75 + 1.05 * deep), 1.75 + 0.35 * deep, tack.z + (4.75 - 1.75 * deep)).lerp(V(k * 0.5, 1.2, tack.z + 2), 1 - up);
+    const { push: clearOfMain, nx, nz } = this.mainPlane(s);
+    let i = 0;
+    for (let r = 0; r <= R; r++) {
+      const f = r / R, bow = Math.sin(Math.PI * Math.pow(f, 0.85)) * full;
+      // inferitura curva in avanti e sottovento (in poppa la spalla ruota sopravento), balumina aperta verso fuori
+      const L = tack.clone().lerp(head, f).add(V(k * (0.55 - 1.2 * deep) * bow, 0, -(1.35 + 0.35 * deep) * bow));
+      const T = clew.clone().lerp(head, f).add(V(k * (1.15 + 0.2 * deep) * bow, 0, (0.75 - 0.5 * deep) * bow));
+      const cx = T.x - L.x, cz = T.z - L.z, chord = Math.hypot(cx, cz) || 1e-3;
+      const px0 = cz / chord * k, pz0 = -Math.abs(cx) / chord;                // di traverso alla corda, sottovento e in avanti
+      const depth = (0.27 + 0.05 * deep) * chord * (1 - 0.6 * luff) * full;
+      for (let c = 0; c <= C; c++) {
+        const u = c / C, prof = Math.sin(Math.PI * Math.pow(u, 0.86));
+        // orzando troppo si ripiega l'inferitura
+        const curl = luff * Math.exp(-u * 5) * (0.55 + 0.3 * Math.sin(time * 8 + f * 5)) * Math.sin(Math.PI * f);
+        const flap = luff * 0.2 * Math.sin(time * 9 + u * 6 + f * 4) * prof, b = depth * prof + flap - curl;
+        let px = L.x + cx * u + px0 * b, pz = L.z + cz * u + pz0 * b;
+        const y = L.y + (T.y - L.y) * u - 0.32 * Math.sin(Math.PI * u) * Math.pow(1 - f, 3) * up;     // base tonda
+        const push = clearOfMain(px, y, pz);
+        px += nx * push; pz += nz * push;
+        pts[i++] = px; pts[i++] = y; pts[i++] = pz;
+      }
+    }
+    this.writeSail(this.spiSail, pts);
+    this.setLine(this.spiGuy, tip, tack);
+    const t = tAt(2.6), end = V((k < 0 ? -1 : 1) * (halfBeam(t) - 0.05), sheer(t) + 0.06, 2.6), g = C * 3;
+    this.setLine(this.spiSheet, V(pts[g], pts[g + 1], pts[g + 2]), end);
   }
 
   /** Spinnaker: dal tangone sopravento alla scotta sottovento, gonfio verso dove va il vento; sale lungo l'albero quando si issa. */
@@ -785,15 +985,7 @@ export class BoatModel {
     tack.z = Math.min(tack.z, MAST_Z - 1.2 * run + 3 * (1 - run));
     const headY = 1.6 + up * (9.39 - 1.6), head = V(0, headY, MAST_Z - 1.0);
     const luff = s.spiLuff, depth = 2.7 * (1 - 0.65 * luff) * up;
-    // piano della randa (boma dall'albero): nessun punto dello spi deve finirle dietro o troppo vicino
-    const ma = rad(s.mainAngle), bx = Math.sin(ma), bz = Math.cos(ma), msd = Math.sign(s.mainAngle) || 1;
-    const nx = msd * bz, nz = -msd * bx;                  // normale verso prua della randa
-    const clearOfMain = (px, y, pz) => {
-      const fo = clamp((y - BOOM_Y) / (HEAD_Y - BOOM_Y), 0, 1), chord = mainChord(fo) + 0.4;
-      const dx = px, dz = pz - MAST_Z, along = dx * bx + dz * bz, ahead = dx * nx + dz * nz;
-      const need = 0.7 - ahead;
-      return along > -0.2 && along < chord && need > 0 ? need : 0;
-    };
+    const { push: clearOfMain, nx, nz } = this.mainPlane(s);
     let i = 0;
     for (let r = 0; r <= R; r++) {
       const f = r / R, sh = f * f;                        // larga fin quasi in cima, come le spalle di uno spi

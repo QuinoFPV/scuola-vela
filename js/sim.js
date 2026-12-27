@@ -1,7 +1,7 @@
 // Simulazione: barca, vento, onde, boe, moviola, messaggi e consigli dell'istruttore.
 import {
   Wind, newBoat, copyBoat, step, idealSheets, Spec, norm180, norm360, rad, deg, clamp, dirVec, len, sub, add, mul,
-  speedKn, twaOf, stormJib, byLee, bearing, KNOT,
+  speedKn, twaOf, stormJib, byLee, bearing, KNOT, kiteText,
 } from './physics.js';
 import { pierCommand, pierHold, pierTip, touchDocks, checkPier } from './pier.js';
 
@@ -60,13 +60,13 @@ export const GAV = { slow: 1.5, reach: 2.5, line: 3, swing: 1.5 };
  *  ricavati dalle planate prua al vento da bolina stretta con 6-20 nodi (con 10 nodi da 5,7 nodi la barca scorre 26 m
  *  con le vele regolate, 14 con le scotte libere). */
 export function gavStop(s) {
-  const v = Math.max(0, s.u), a = (s.bando ? 0.00238 : 0.00101) * Math.pow(s.tws, s.bando ? 1.76 : 1.69), b = s.bando ? 0.036 : 0.024;
+  const v = Math.max(0, s.u), [k, e, b] = s.bando ? Spec.coastFree : Spec.coast, a = k * Math.pow(s.tws, e);
   return Math.log(1 + b * v * v / Math.max(1e-4, a)) / (2 * b);
 }
 /** Le distanze del gavitello per il vento che c'e', misurate col pilota automatico delle prove: luff e' dove orzare prua
  *  al vento, col gavitello dritto sopravento (dal centro della barca); start da dove cominciare a risalire di bolina. */
-const GAV_LUFF = [[6, 33], [10, 24], [15, 10], [20, 9], [30, 7]];
 export function gavPlan(tws) {
+  const GAV_LUFF = Spec.gavLuff;
   let i = 1;
   while (i < GAV_LUFF.length - 1 && GAV_LUFF[i][0] < tws) i++;
   const [a, b] = [GAV_LUFF[i - 1], GAV_LUFF[i]], k = clamp((tws - a[0]) / (b[0] - a[0]), 0, 1);
@@ -176,6 +176,7 @@ export class Simulation {
 
   /** Messaggio sullo schermo; con voice l'istruttore lo dice anche a voce (solo cio' che griderebbe dal gommone). */
   say(text, tone, voice = false) {
+    text = kiteText(text);
     this.message = text; this.tone = tone; this.messageTime = this.time;
     if (voice) this.talk('istruttore', text);
   }
@@ -289,7 +290,7 @@ export class Simulation {
     if (b.spi) { b.spi = 0; this.say('SI AMMAINA LO SPI E SI SROTOLA IL FIOCCO', 'info'); return; }
     if (Math.abs(twaOf(b)) < 80) { this.say('LO SPI SI ISSA DAL TRAVERSO IN GIÙ: PRIMA POGGIA', 'warn', true); return; }
     b.spi = 1; b.spiSide = b.awa >= 0 ? 1 : -1; b.farfalla = false;
-    this.say('SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO SI AVVOLGE', 'good');
+    this.say(Spec.gennaker ? 'SI ISSA IL GENNAKER: FUORI IL BOMPRESSO, FIOCCO AVVOLTO' : 'SI ISSA LO SPI: TANGONE SOPRAVENTO, IL FIOCCO SI AVVOLGE', 'good');
   }
 
   /** Andatura a farfalla: in poppa il fiocco va dalla parte opposta alla randa, sul tangone; di nuovo per riportarlo. */
@@ -479,7 +480,7 @@ export class Simulation {
     this.checkStation();
     for (const e of this.events) {
       if (e.type === 'cappaEnd') this.say('LA BARCA HA VIRATO: IL FIOCCO NON È PIÙ IN CAPPA', 'info');
-      if (e.type === 'spiGybe') this.say("ABBATTUTA CON LO SPI: SI PASSA IL TANGONE DALL'ALTRA PARTE", 'info');
+      if (e.type === 'spiGybe') this.say(Spec.gennaker ? 'ABBATTUTA COL GENNAKER: SI CAMBIA SCOTTA' : "ABBATTUTA CON LO SPI: SI PASSA IL TANGONE DALL'ALTRA PARTE", 'info');
       if (e.type === 'broach') this.say('STRAORZATA! TROPPO VENTO PER LO SPI: POGGIA, LASCA LA RANDA O AMMAINA (E)', 'bad', true);
       if (e.type === 'wingEnd') this.say("TROPPO ALL'ORZA PER LA FARFALLA: IL FIOCCO SI CHIUDE E TORNA SOTTOVENTO", 'warn', true);
       if (e.type === 'gybe' && e.violent) this.stats.involuntary++;
@@ -802,7 +803,7 @@ export const Coach = {
     if (s.cappa) return ['Fiocco in cappa: preso dal vento dalla parte di fuori', 'info'];
     if (s.jibAback) return ['Fiocco a collo: il vento lo prende di fuori e spinge la prua', 'info'];
     if (s.freed) return ['Fermi prua al vento: le scotte sono mollate', 'info'];
-    if (s.jibFurl > 0.5) return ['Fiocco avvolto: con lo spi i filetti non servono', 'info'];
+    if (s.jibFurl > 0.5) return [kiteText('Fiocco avvolto: con lo spi i filetti non servono'), 'info'];
     if (s.bando) return ['Vele in bando: i filetti non lavorano', 'info'];
     if (s.jibTimer > 0) return ['Cambio del fiocco in corso', 'info'];
     if (Math.abs(s.awa) > 120) return ['In poppa i filetti non lavorano: guarda il fiocco', 'info'];
@@ -948,6 +949,6 @@ export const Coach = {
     if (lake.depth(add(s.pos, mul(dirVec(s.heading), atPier ? 9 : 25))) < 2.5 && s.u > 0.5) out.unshift(['Attenzione, bassofondale davanti: vira o poggia subito', 'bad']);
     else if (lake.depth(s.pos) < 2.2) out.unshift(["In secca: barra al centro, lasca le vele e fatti scadere all'indietro", 'bad']);
     if (!out.length) out.push(['Barca regolata bene: mantieni la rotta', 'good']);
-    return out.slice(0, 3);
+    return out.slice(0, 3).map(([t, tone]) => [kiteText(t), tone]);
   },
 };

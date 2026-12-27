@@ -186,8 +186,13 @@ Il test automatico confronta con la polare ORC:
 - col fiocco: 60°, 75° e 90°;
 - con lo spi: 120°, 150° e il VMG di poppa.
 
-## Seconda barca: J/70 (in preparazione)
-Per ora c'è la fisica, in `js/physics.js` (`useSpec('j70')`); il disegno e la scelta nel menu arrivano col prossimo passo, quindi nel gioco si usa ancora solo la Protagonist.
+## Seconda barca: J/70
+Si sceglie nella schermata iniziale alla riga BARCA (o col tasto V in navigazione), su tutti e due i laghi. Cambiano insieme il disegno (`js/boat.js`, scheda `J70`), la fisica (`js/physics.js`, `useSpec('j70')`) e i testi (`kiteText`: lo spi diventa gennaker).
+- **Disegno:** dalle misure del certificato e dalla pianta della coperta: prua verticale, pozzetto lungo aperto a poppa col trasto a traverso, tubo della chiglia sollevabile, timone appeso allo specchio, albero e boma neri in carbonio con una crocetta, paterazzo sdoppiato, niente pulpito a prua. A bordo si è in quattro. Ha solo la barra, niente ruota.
+- **Gennaker (E):** issando esce il bompresso (1,5 m) e il fiocco si avvolge; niente tangone. In abbattuta la vela passa davanti allo strallo. A voce si può dire "issa il gennaker".
+- **Manovre:** prua al vento scorre più a lungo della Protagonist: al gavitello si orza a 33/28/22/18 m con 6/10/15/20 nodi, al pontile a 27/22/13/10 m. L'istruttore dice le distanze della barca in uso.
+- **Terzaroli e tormentina** restano (Z e X) per la scuola, anche se le vele di classe non li hanno.
+- **Prove:** `node test/selftest.mjs j70` rifà manovre, esercizi e lezioni col J/70.
 - **Fonte:** certificato ORC One Design di classe, https://data.orc.org/public/od/2021/j70.od.html.
 - **Misure:** 6,91 × 2,25 m, pescaggio 1,38 m, 811 kg più quattro persone (in tutto 1110 kg); randa 16 m², fiocco 10 m², gennaker 45,6 m² murato sul bompresso.
 - **Gennaker:** ha una curva sua. Rende di più fra 60° e 110° di vento apparente e perde verso la poppa piena, dove la randa lo copre: conviene stare più stretti e abbattere da un lasco all'altro. Si issa in 6 s e si ammaina in 5.

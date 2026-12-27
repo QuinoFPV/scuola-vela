@@ -1,7 +1,7 @@
 // Strumenti e indicazioni sopra la scena: pannelli HTML e piccoli disegni su canvas.
 import { exerciseKey, windStep } from './keys.js';
 import { Vector3 } from './vendor/three.module.min.js';
-import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec } from './physics.js';
+import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec, kiteText } from './physics.js';
 import { Coach, WINDS, DIRECTIONS, STEERING, MARK_NAMES, MARK_NEAR, MARK_FAR } from './sim.js';
 import { CAMERAS } from './world.js';
 import { VOICE_MODES } from './voice.js';
@@ -78,7 +78,7 @@ export class HUD {
       `Vento apparente  ${s.aws.toFixed(0)} nodi · ${Math.abs(s.awa).toFixed(0)}°`,
       `Prua ${String(s.heading.toFixed(0)).padStart(3, '0')}°   VMG ${Math.abs(v).toFixed(1)} nodi ${v >= 0 ? 'verso il vento' : 'sottovento'}`,
       `Scarroccio ${Math.abs(leeway(s)).toFixed(0)}°   Timone ${s.rudder.toFixed(0)}°`,
-      `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? (s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? '   ·   SPI IN AMMAINATA' : ''}   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`,
+      `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? kiteText(s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? kiteText('   ·   SPI IN AMMAINATA') : ''}   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`,
       next,
       lap,
       ...(sim.lastMob !== null ? [`Uomo a mare: recuperato in ${clock(sim.lastMob)}`] : []),
@@ -111,7 +111,7 @@ export class HUD {
       const L = this.lesson;
       if (L && !L.done) {
         const st = L.step, fill = st.hold ? Math.min(1, L.hold / st.hold) : 0;
-        tips = [`<li class="lstep"><small>LEZIONE ${L.n} · TAPPA ${L.i + 1} DI ${L.steps.length}</small><b>${st.title}</b> ${this.keyless(st.text)}`
+        tips = [`<li class="lstep"><small>LEZIONE ${L.n} · TAPPA ${L.i + 1} DI ${L.steps.length}</small><b>${st.title}</b> ${this.keyless(kiteText(st.text))}`
           + `${st.hold ? `<span class="lbar"><i style="width:${(fill * 100).toFixed(0)}%"></i></span>` : ''}</li>`, ...tips.slice(0, 2)];
       }
       HUD.put('tipList', tips.join(''), 'innerHTML');
@@ -251,7 +251,7 @@ export class HUD {
     HUD.put('tBack', s.backMain ? 'MOLLA IL BOMA' : 'SCONTRA RANDA').classList.toggle('on', !!s.backMain);
     // pulsanti che servono solo in certe andature: spi dal traverso in giu', farfalla in poppa, randa scontrata da fermi
     const twa = Math.abs(twaOf(s));
-    const spiB = HUD.put('tSpi', s.spi ? 'AMMAINA SPI' : 'ISSA SPI');
+    const spiB = HUD.put('tSpi', kiteText(s.spi ? 'AMMAINA SPI' : 'ISSA SPI'));
     spiB.classList.toggle('on', !!s.spi);
     spiB.style.display = s.spi || twa > 75 ? '' : 'none';
     const wing = HUD.put('tWing', s.farfalla ? 'TOGLI FARFALLA' : 'FARFALLA');

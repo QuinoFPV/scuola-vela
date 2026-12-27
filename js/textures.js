@@ -61,13 +61,15 @@ const JIB_FOOT = 3.83, LUFF = 8.7;
 /** Larghezza della randa (m) alla frazione f dell'inferitura: base 3,40, poi 2,98 / 2,35 / 1,40 / 0,82 a 1/4, 1/2, 3/4, 7/8
  *  e 0,20 in testa (certificato ORC: 18,15 m²). Interpolata dolcemente fra le misure. */
 const MAIN_W = [[0, 3.40], [0.25, 2.98], [0.5, 2.35], [0.75, 1.40], [0.875, 0.82], [1, 0.20]];
-export function mainChord(f) {
+/** Randa del J/70, dallo stesso certificato di classe: 15,44 m². */
+export const J70_MAIN_W = [[0, 2.876], [0.25, 2.57], [0.5, 2.13], [0.75, 1.43], [0.875, 0.88], [1, 0.37]];
+export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
   let i = 0;
-  while (i < MAIN_W.length - 2 && x > MAIN_W[i + 1][0]) i++;
-  const [f0, w0] = MAIN_W[i], [f1, w1] = MAIN_W[i + 1], t = (x - f0) / (f1 - f0);
+  while (i < W.length - 2 && x > W[i + 1][0]) i++;
+  const [f0, w0] = W[i], [f1, w1] = W[i + 1], t = (x - f0) / (f1 - f0);
   // Catmull-Rom tra i punti vicini, per una balumina senza spigoli
-  const wm = (MAIN_W[i - 1] ?? MAIN_W[i])[1], wp = (MAIN_W[i + 2] ?? MAIN_W[i + 1])[1];
+  const wm = (W[i - 1] ?? W[i])[1], wp = (W[i + 2] ?? W[i + 1])[1];
   return 0.5 * ((2 * w0) + (-wm + w1) * t + (2 * wm - 5 * w0 + 4 * w1 - wp) * t * t + (-wm + 3 * w0 - 3 * w1 + wp) * t * t * t);
 }
 
@@ -82,8 +84,52 @@ export function loadSailLogo(url = 'img/logo-randa.png') {
   });
 }
 
+const J70_BLUE = '#1c2f7a', SERIF = '"Georgia", "Times New Roman", serif';
+/** Vele del J/70: laminato bianco, stecche a tutta larghezza, finestre trasparenti in basso e la scritta J/70 in alto. */
+function j70Sail(main) {
+  const W = 512, H = 1024, [c, g] = canvas(W, H), yOf = (f) => H * (1 - f);
+  g.fillStyle = '#f2f3f3'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(120,130,140,0.16)'; g.lineWidth = 1.5;
+  for (let k = -6; k < 12; k++) { g.beginPath(); g.moveTo(W, H); g.lineTo(W * k / 6, 0); g.moveTo(0, H); g.lineTo(W * (k + 3) / 6, 0); g.stroke(); }
+  g.fillStyle = '#c9cccf'; for (let k = 1; k < 7; k++) g.fillRect(0, H * k / 7, W, 2);
+  g.fillStyle = '#23252a'; for (const f of main ? [0.24, 0.47, 0.7, 0.86] : [0.14, 0.36, 0.6, 0.8]) g.fillRect(6, yOf(f), W - 12, 6);
+  g.fillStyle = '#d5d7d9'; g.fillRect(0, 0, 9, H); g.fillRect(W - 8, 0, 8, H); g.fillRect(0, H - 14, W, 14);
+  g.fillStyle = 'rgba(120,140,155,0.6)';
+  const quad = (p) => { g.beginPath(); p.forEach(([u, f], i) => g[i ? 'lineTo' : 'moveTo'](W * u, yOf(f))); g.closePath(); g.fill(); };
+  if (main) { quad([[0.22, 0.05], [0.66, 0.03], [0.24, 0.1]]); quad([[0.08, 0.3], [0.2, 0.3], [0.17, 0.36], [0.08, 0.36]]); quad([[0.23, 0.3], [0.34, 0.3], [0.27, 0.36], [0.21, 0.36]]); }
+  else { quad([[0.22, 0.05], [0.6, 0.03], [0.55, 0.08], [0.22, 0.1]]); quad([[0.2, 0.17], [0.55, 0.17], [0.2, 0.27]]); }
+  if (main) {
+    // la tela segue la corda: si allarga il disegno per restare proporzionato
+    const pxH = H / 7.97, wide = (W / mainChord(0.78, J70_MAIN_W)) / pxH;
+    g.save(); g.translate(W * 0.5, yOf(0.78)); g.scale(wide, 1);
+    g.fillStyle = J70_BLUE; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold ${0.5 * pxH}px ${SERIF}`; g.fillText('J/70', 0, 0);
+    g.restore();
+    g.fillStyle = '#e31f1f'; for (const f of [0.24, 0.47, 0.7, 0.86]) g.fillRect(W - 34, yOf(f) - 8, 34, 5);
+  }
+  return tex(c);
+}
+
+/** Gennaker del J/70: blu, ferzi che partono da penna, mura e bugna, due bande bianche e la scritta. */
+function j70Kite() {
+  const W = 1024, H = 1024, [c, g] = canvas(W, H);
+  g.fillStyle = '#1f5fd6'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(8,24,80,0.38)'; g.lineWidth = 3;
+  const ray = (x, y, pts) => { for (const [a, b] of pts) { g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); g.stroke(); } };
+  for (let k = 0; k <= 8; k++) ray(W * k / 8, 0, [[W * k / 8, H * 0.62]]);
+  for (let k = 1; k < 6; k++) { ray(0, H, [[W * k / 6, H * 0.62]]); ray(W, H, [[W * k / 6, H * 0.62]]); }
+  for (const y of [0.2, 0.4, 0.62]) { g.beginPath(); g.moveTo(0, H * y); g.quadraticCurveTo(W / 2, H * (y + 0.03), W, H * y); g.stroke(); }
+  g.fillStyle = '#f4f6f8';
+  g.beginPath(); g.moveTo(W * 0.2, 0); g.quadraticCurveTo(W * 0.17, H * 0.5, 0, H * 0.93); g.lineTo(0, H * 0.84); g.quadraticCurveTo(W * 0.1, H * 0.45, W * 0.11, 0); g.fill();
+  g.beginPath(); g.moveTo(0, H * 0.985); g.quadraticCurveTo(W * 0.3, H * 0.72, W * 0.44, H * 0.7); g.lineTo(W, H * 0.93); g.lineTo(W * 0.44, H * 0.78); g.quadraticCurveTo(W * 0.3, H * 0.8, 0, H * 0.985); g.fill();
+  g.font = `bold 150px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('J/70', W * 0.58, H * 0.46);
+  g.fillStyle = '#14307c'; g.fillRect(0, 0, 9, H); g.fillRect(W - 9, 0, 9, H); g.fillRect(0, H - 12, W, 12);
+  return tex(c);
+}
+
 /** Tela delle vele: ferzi, strisce, scritte. main = randa, altrimenti fiocco. */
 export function sailTexture(style, main) {
+  if (style === 'j70') return j70Sail(main);
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
   const black = style === 'black', marv = style === 'marvelia';
@@ -197,6 +243,7 @@ export function sailTexture(style, main) {
 /** Spinnaker della scuola: giallo con la fascia blu, la scritta SPORTACTION.IT e il logo; per Marvelia azzurro con la
  *  fascia blu, MARVELIA.IT e il guidone (u = dall'inferitura alla balumina, v = dalla base alla penna). */
 export function spiTexture(style = 'black') {
+  if (style === 'j70') return j70Kite();
   const W = 1024, H = 1024;
   const [c, g] = canvas(W, H);
   if (style === 'marvelia') {
@@ -272,7 +319,16 @@ export function hullTexture(style) {
       g.restore();
     }
   };
-  if (style === 'marvelia') {
+  if (style === 'j70') {
+    // tutto bianco, con una lama blu sotto la falchetta e la scritta verso poppa
+    g.fillStyle = '#f4f5f6'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2b2f36'; g.fillRect(0, yPx(-0.02), W, H);
+    for (const half of [0, 1]) {
+      const u = (t) => W * (half === 0 ? 0.5 * (1 - t) : 0.5 + 0.5 * t);
+      g.fillStyle = J70_BLUE; g.beginPath(); g.moveTo(u(0), yPx(0.66)); g.lineTo(u(0), yPx(0.56)); g.lineTo(u(0.95), yPx(0.45)); g.lineTo(u(0), yPx(0.66)); g.fill();
+    }
+    put('J/70', 0.86, 0.3, `bold 74px ${SERIF}`, J70_BLUE);
+  } else if (style === 'marvelia') {
     // carena blu, MARVÈLIA a prua con l'onda azzurra del logo sotto, la scuola verso poppa
     g.fillStyle = MV.navy; g.fillRect(0, yPx(0.05), W, H);
     g.fillStyle = MV.sky; g.fillRect(0, yPx(0.12), W, yPx(0.05) - yPx(0.12));
@@ -327,15 +383,15 @@ export function markTexture(word = 'SPORTACTION') {
 }
 
 /** Boma bianco con la scritta della scuola centrata in "center" (0...1). */
-export function boomTexture(center, word = 'SPORTACTION') {
+export function boomTexture(center, word = 'SPORTACTION', dark = false) {
   const W = 1024, H = 44;
   const [c, g] = canvas(W, H);
-  g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H);
+  g.fillStyle = dark ? '#17181b' : '#f2f2f2'; g.fillRect(0, 0, W, H);
   g.save();
   g.translate(W * center, H / 2);
   g.scale((W / 3.35) / (H / 0.14), 1);
   g.font = 'italic bold 30px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle';
-  brandWord(g, word, 0, 0, word.includes('È') ? MV.navy : '#142a6b');
+  brandWord(g, word, 0, 0, dark ? '#f2f2f2' : word.includes('È') ? MV.navy : '#142a6b');
   g.restore();
   return tex(c);
 }

@@ -12,7 +12,7 @@ import { renderHelp } from './help.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
 import { loadSailLogo } from './textures.js';
 import { currentPlace, choosePlace, PLACE_IDS } from './places.js';
-import { clamp, norm180, twaOf, speedKn, Spec } from './physics.js';
+import { clamp, norm180, twaOf, speedKn, Spec, useSpec } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -62,7 +62,16 @@ async function main() {
   sim.applyWind(); sim.reset();
   sim.autoTrim = true;                         // si parte sempre con le vele regolate in automatico
   const world = new World(renderer, lake, { light: TOUCH });
-  world.boat.setStyle(BOATS[0].sails);           // a Dongo si parte con la barca di Marvelia
+  // cambia barca: disegno e fisica insieme. Il J/70 ha solo la barra
+  function setBoat(i) {
+    const st = sim.settings, B = BOATS[i];
+    st.boat = i;
+    useSpec(B.spec);
+    world.setBoat(B.sails);
+    if (B.spec === 'j70' && st.steering === 2) st.steering = 0;
+  }
+  const steerings = () => BOATS[sim.settings.boat].spec === 'j70' ? 2 : 3;
+  setBoat(0);                                    // a Dongo si parte con la barca di Marvelia
   const hud = new HUD(lake, TOUCH);
   const audio = new Audio();
   const voice = new Voice();
@@ -168,8 +177,8 @@ async function main() {
     if (row === 0) { st.windIndex = (st.windIndex + d + WINDS.length) % WINDS.length; sim.applyWind(); }
     if (row === 1) { st.gusts = !st.gusts; sim.applyWind(); }
     if (row === 2) { st.windFrom = (st.windFrom + 1) % 2; sim.reset(); world.wake.reset(); }
-    if (row === 3) st.steering = (st.steering + (d > 0 ? 1 : 2)) % 3;
-    if (row === 4) { st.boat = (st.boat + 1) % BOATS.length; world.boat.setStyle(BOATS[st.boat].sails); }
+    if (row === 3) { const n = steerings(); st.steering = (st.steering + (d > 0 ? 1 : n - 1)) % n; }
+    if (row === 4) setBoat((st.boat + (d > 0 ? 1 : BOATS.length - 1)) % BOATS.length);
     if (row === 5) st.aids = !st.aids;
     if (row === 6) st.triangle = !st.triangle;
     if (row === 7) st.dirtyAir = !st.dirtyAir;
@@ -299,10 +308,10 @@ async function main() {
       case 'KeyX': sim.reef(-1); break;                // la aumenta
       case 'KeyG': st.gusts = !st.gusts; sim.applyWind(); sim.say(st.gusts ? 'RAFFICHE E SALTI DI VENTO' : 'VENTO COSTANTE', 'info'); break;
       case 'KeyB':
-        st.steering = (st.steering + 1) % 3;
+        st.steering = (st.steering + 1) % steerings();
         sim.say(['BARRA SEMPLICE: LA FRECCIA INDICA DOVE VA LA PRUA', 'BARRA REALE: SPINGI A SINISTRA E LA PRUA VA A DRITTA', 'RUOTA: SI GIRA COME UN VOLANTE'][st.steering], 'info');
         break;
-      case 'KeyV': st.boat = (st.boat + 1) % BOATS.length; world.boat.setStyle(BOATS[st.boat].sails); sim.say('BARCA: ' + BOATS[st.boat].name, 'info'); break;
+      case 'KeyV': setBoat((st.boat + 1) % BOATS.length); sim.say('BARCA: ' + BOATS[st.boat].name, 'info'); break;
       case 'KeyD': st.windFrom = (st.windFrom + 1) % 2; if (lesson) lessonAgain(); else { sim.reset(); world.wake.reset(); } break;
       case 'KeyN': if (lesson) lessonAgain(); else { sim.reset(); world.wake.reset(); } break;   // in lezione: la ricomincia
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6':

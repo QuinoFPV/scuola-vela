@@ -38,6 +38,8 @@ const PROTAGONIST = {
   spiBlanket: 0.36, spiLight: 7.75,
   // stabilita': braccio raddrizzante (m), peso dell'equipaggio che si sporge (kg); inerzie di rollio e d'imbardata
   gzArm: 3.37, crewWeight: 260, heelInertia: 6000, heelDamping: 4000, yawInertia: 7050,
+  // freno alla rotazione: per la velocita', quadratico, lineare
+  yawDamp: [3800, 4000, 900],
   // randa scontrata: angolo a cui l'equipaggio tiene il boma spingendolo fuori; distanza del centro velico dall'albero lungo il boma
   backAngle: 70, mainCeAlong: 1.1,
   // forza (N) che la randa scontrata puo' fare prima che chi tiene il boma debba cedere: con tanto vento il boma rientra
@@ -54,19 +56,28 @@ const PROTAGONIST = {
   // in piu' sulla sua superficie, che cresce col quadrato del vento apparente. Con la scotta cazzata la bugna e' tenuta
   // e la vela fileggia soltanto: frena poco
   flogDrag: 0.15,
+  // manovre prua al vento, misurate col pilota delle prove: frenata a + b v^2 con le vele regolate e con le scotte libere
+  // ([a, esponente del vento, b]), dove orzare per il gavitello e per il pontile ([vento, metri])
+  coast: [0.00101, 1.69, 0.024], coastFree: [0.00238, 1.76, 0.036],
+  gavLuff: [[6, 33], [10, 24], [15, 10], [20, 9], [30, 7]], pierLuff: [[6, 27], [10, 20], [15, 9], [20, 6], [30, 5]],
 };
 
 /** Il J/70 (6,91 m, 811 kg piu' l'equipaggio, randa 16 m², fiocco 10 m², gennaker 45,6 m² murato sul bompresso).
  *  Misure e polare dal certificato ORC One Design di classe (data.orc.org, 2021). Quello che manca e' come la Protagonist. */
 const J70 = {
   length: 6.91, mass: 1110, mainArea: 16, jibArea: 10,
-  ceHeight: 3.35, clrDepth: 0.75, mainX: -0.5, jibX: 1.45, jibMin: 10, mainCeAlong: 0.95,
+  ceHeight: 3.35, clrDepth: 0.75, mainX: -0.5, jibX: 1.45, jibMin: 10, mainCeAlong: 1.1,
   // tarati sulla polare: da 6 a 16 nodi le velocita' stanno entro il 6%. Leggero, plana prima della Protagonist
   hullSpeed: 3.457, hullQuad: 8.935, hullLin: 15.69, hullWall: 591.5, hullWallExp: 7.141, hullTop: 600, planeRatio: 1.255, planeK: 0.8977,
   keelInduced: 0.0001713, gzArm: 2.21, flatStart: 26, flatRate: 0.037,
   // gennaker: si issa e si abbatte piu' in fretta dello spi (niente tangone), porta anche all'orza e poco in poppa piena
   gennaker: true, spiArea: 45.6, spiCe: 4.7, spiX: 2.7, spiHoist: 6, spiDouse: 5, spiGybeTime: 3,
   spiK: 1.539, spiBlanket: 0.56, spiLight: 10,
+  // piu' corto e con meno chiglia: gira piu' in fretta
+  yawInertia: 6000, yawDamp: [3200, 3300, 700],
+  // prua al vento scorre piu' a lungo (stesso peso, meno tela che sbatte): si orza prima
+  coast: [0.00236, 1.4, 0.016], coastFree: [0.00224, 1.7, 0.03],
+  gavLuff: [[6, 33], [10, 28], [15, 22], [20, 18], [30, 12]], pierLuff: [[6, 27], [10, 22], [15, 13], [20, 10], [30, 7]],
 };
 const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
@@ -74,6 +85,12 @@ export const Spec = { ...PROTAGONIST };
 export function useSpec(id) {
   for (const k of Object.keys(Spec)) delete Spec[k];
   return Object.assign(Spec, SPECS[id] ?? PROTAGONIST);
+}
+/** I testi parlano di spi: col J/70 lo spi e' un gennaker, sul bompresso e senza tangone. */
+export function kiteText(t) {
+  if (!Spec.gennaker || !t) return t;
+  return t.replace(/\bcon lo spi\b/g, 'col gennaker').replace(/\bCON LO SPI\b/g, 'COL GENNAKER')
+    .replace(/\blo spi\b/g, 'il gennaker').replace(/\bLo spi\b/g, 'Il gennaker').replace(/\bLO SPI\b/g, 'IL GENNAKER').replace(/\bSPI\b/g, 'GENNAKER');
 }
 /** Riduzioni possibili: 0 randa piena, 1 e 2 mani di terzaroli, 3 = due mani + tormentina. */
 export const SAIL_PLANS = ['randa piena', '1 mano di terzaroli', '2 mani di terzaroli', '2 mani + tormentina'];
@@ -400,7 +417,8 @@ export function step(s, wind, dt) {
   yaw += rudderLift * 3.4;
   hullX -= Math.abs(rcl) * 0.08 * rq;                    // rq ha il segno della velocita': frena sempre il moto
   const rr = rad(s.r);
-  yaw -= 3800 * Math.abs(u) * rr + 4000 * rr * Math.abs(rr) + 900 * rr;
+  const [d1, d2, d3] = Spec.yawDamp;
+  yaw -= d1 * Math.abs(u) * rr + d2 * rr * Math.abs(rr) + d3 * rr;
 
   // integrazione nel piano
   const m0 = Spec.mass, my = m0 * 1.6;

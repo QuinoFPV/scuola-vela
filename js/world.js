@@ -1,7 +1,7 @@
 // La scena 3D: cielo, lago con riflessi, montagne con la foto satellitare, alberi, case,
 // base Sportaction, boe, gommone dell'istruttore, scia e telecamere.
 import * as THREE from './vendor/three.module.min.js';
-import { BoatModel, rod } from './boat.js';
+import { BoatModel, rod, LOA } from './boat.js';
 import { Wake, BowWave } from './wake.js';
 import { buildBase } from './base.js';
 import { buildHorizon } from './horizon.js';
@@ -405,6 +405,9 @@ export class World {
   }
 
   /** Aggiorna tutto per lo stato da mostrare. */
+  /** Cambia barca: disegno e lunghezza della scia. */
+  setBoat(style) { this.boat.setStyle(style); this.wake.bow = LOA; }
+
   update(sim, dt, time) {
     const s = sim.shown, waves = sim.waves;
     this.setSun(sim.settings.windFrom === 1);

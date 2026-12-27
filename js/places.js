@@ -3,22 +3,24 @@
 
 /** Per ogni lago: data cartella dei dati (fatti da tools/prepara_lago.py, Iseo dalla versione Mac); base quale base
  *  disporre in lake.js; winds i due venti, come [nome, quando, gradi rispetto all'asse del lago] (180 = da sud);
- *  boats le barche da scegliere (la prima e' quella con cui si parte), con la livrea disegnata in textures.js. */
+ *  boats le barche da scegliere (la prima e' quella con cui si parte), con la livrea disegnata in textures.js e, se non e' la
+ *  Protagonist, la fisica (spec, in physics.js). */
 const SPORTACTION = [{ name: 'SPORTACTION NERA', sails: 'black' }, { name: 'SPORTACTION BIANCA · ITA 09', sails: 'white' }];
+const J70 = { name: 'J/70 · GENNAKER', sails: 'j70', spec: 'j70' };
 export const PLACES = {
   iseo: {
     id: 'iseo', data: 'data/', name: "ISEO · CASTRO", lake: "LAGO D'ISEO", base: 'castro',
     where: "Lago d'Iseo, base Sportaction di Castro", loading: "Carico il lago d'Iseo…",
     photos: 'Sentinel-2 cloudless 2016 di EOX IT Services, s2maps.eu (CC BY 4.0, dati Copernicus)',
     winds: [['ORA', 'da sud, pomeriggio', 180], ['SOVER', 'da nord, mattina', 0]],
-    boats: SPORTACTION,
+    boats: [...SPORTACTION, J70],
   },
   dongo: {
     id: 'dongo', data: 'data/dongo/', name: 'COMO · DONGO', lake: 'LAGO DI COMO', base: 'dongo',
     where: 'Lago di Como, centro Marvèlia di Dongo', loading: 'Carico il Lago di Como…',
     photos: 'contiene dati Copernicus Sentinel-2 modificati (2022-2025)',
     winds: [['BREVA', 'da sud, pomeriggio', 180], ['TIVANO', 'da nord, mattina', 0]],
-    boats: [{ name: 'MARVÈLIA', sails: 'marvelia' }, ...SPORTACTION],
+    boats: [{ name: 'MARVÈLIA', sails: 'marvelia' }, ...SPORTACTION, J70],
   },
 };
 export const PLACE_IDS = Object.keys(PLACES);
