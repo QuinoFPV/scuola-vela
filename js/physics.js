@@ -18,7 +18,7 @@ export const KNOT = 0.514444;
 /** La barca scuola: Protagonist 7.50 (7,50 m, 850 kg piu' l'equipaggio, randa 18,8 m², genoa 15,9 m²).
  *  Scafo (con la planata), deriva, stabilita' e spinnaker simmetrico da 47 m² sono tarati sulla polare ORC della classe
  *  (mediana di 16 certificati, windregatta.com): con 6-16 nodi le velocita' stanno entro pochi per cento. */
-export const Spec = {
+const PROTAGONIST = {
   length: 7.5, mass: 1090, mainArea: 18.8, jibArea: 15.9,
   ceHeight: 3.6, clrDepth: 0.9, mainX: -0.55, jibX: 1.5,
   mainMin: 3, mainMax: 85, jibMin: 9, jibMax: 100,
@@ -55,6 +55,26 @@ export const Spec = {
   // e la vela fileggia soltanto: frena poco
   flogDrag: 0.15,
 };
+
+/** Il J/70 (6,91 m, 811 kg piu' l'equipaggio, randa 16 m², fiocco 10 m², gennaker 45,6 m² murato sul bompresso).
+ *  Misure e polare dal certificato ORC One Design di classe (data.orc.org, 2021). Quello che manca e' come la Protagonist. */
+const J70 = {
+  length: 6.91, mass: 1110, mainArea: 16, jibArea: 10,
+  ceHeight: 3.35, clrDepth: 0.75, mainX: -0.5, jibX: 1.45, jibMin: 10, mainCeAlong: 0.95,
+  // tarati sulla polare: da 6 a 16 nodi le velocita' stanno entro il 6%. Leggero, plana prima della Protagonist
+  hullSpeed: 3.457, hullQuad: 8.935, hullLin: 15.69, hullWall: 591.5, hullWallExp: 7.141, hullTop: 600, planeRatio: 1.255, planeK: 0.8977,
+  keelInduced: 0.0001713, gzArm: 2.21, flatStart: 26, flatRate: 0.037,
+  // gennaker: si issa e si abbatte piu' in fretta dello spi (niente tangone), porta anche all'orza e poco in poppa piena
+  gennaker: true, spiArea: 45.6, spiCe: 4.7, spiX: 2.7, spiHoist: 6, spiDouse: 5, spiGybeTime: 3,
+  spiK: 1.539, spiBlanket: 0.56, spiLight: 10,
+};
+const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 } };
+/** La barca in uso: tutti leggono da qui, useSpec la cambia. */
+export const Spec = { ...PROTAGONIST };
+export function useSpec(id) {
+  for (const k of Object.keys(Spec)) delete Spec[k];
+  return Object.assign(Spec, SPECS[id] ?? PROTAGONIST);
+}
 /** Riduzioni possibili: 0 randa piena, 1 e 2 mani di terzaroli, 3 = due mani + tormentina. */
 export const SAIL_PLANS = ['randa piena', '1 mano di terzaroli', '2 mani di terzaroli', '2 mani + tormentina'];
 export const mainReefs = (s) => clamp(s.reef, 0, 2);
@@ -194,18 +214,28 @@ export function idealSheets(s) {
   return { main: sheetFor(true, a - 16 + depower), jib: sheetFor(false, a - 14 + depower * 0.5) };
 }
 
+/** Gennaker: [angolo del vento apparente, portanza, resistenza]. Lavora come un grande fiocco: rende di piu' fra 60 e 110
+ *  gradi e perde presto verso la poppa piena, dove la randa lo copre. */
+const GENNAKER = [[28, 0, 0.17], [41, 0.5, 0.26], [55, 1.05, 0.38], [75, 1.35, 0.56], [100, 1.25, 0.76], [115, 1, 0.86], [130, 0.7, 0.9], [150, 0.25, 0.76], [180, 0, 0.55]];
+function gennakerCoeffs(a) {
+  if (a <= GENNAKER[0][0]) return [0, 0.17];
+  const i = GENNAKER.findIndex(([x]) => x >= a), [a0, l0, d0] = GENNAKER[i - 1], [a1, l1, d1] = GENNAKER[i], t = (a - a0) / (a1 - a0);
+  return [l0 + (l1 - l0) * t, d0 + (d1 - d0) * t];
+}
+
 /** Spinnaker regolato dall'equipaggio: forza secondo l'angolo del vento apparente.
  *  Sotto i 60 gradi si chiude; col boma fuori e la barca sbandata lo si lasca per scaricare. */
 function spiForce(s, absAwa, windSide, flow, q) {
   if (s.spiUp <= 0) return { fx: 0, fy: 0, luff: 0 };
   const a = absAwa;
   let cl, cd;
-  if (a < 45) { cl = 0; cd = 0.2; }
+  if (Spec.gennaker) [cl, cd] = gennakerCoeffs(a);
+  else if (a < 45) { cl = 0; cd = 0.2; }
   else if (a < 75) { const t = (a - 45) / 30; cl = 0.2 + 1.0 * t; cd = 0.3 + 0.25 * t; }
   else if (a < 120) { const t = (a - 75) / 45; cl = 1.2 - 0.5 * t; cd = 0.55 + 0.45 * t; }
   else { const t = (a - 120) / 60; cl = 0.7 * (1 - t); cd = 1.0 + 0.3 * t; }
   // chiuso (troppo all'orza), in abbattuta o con le scotte in bando sbatte e non porta
-  const closed = clamp((62 - a) / 14, 0, 1), gybing = s.spiGybe / Spec.spiGybeTime, loose = s.bando ? 0.9 : 0;
+  const closed = clamp(((Spec.gennaker ? 50 : 62) - a) / 14, 0, 1), gybing = s.spiGybe / Spec.spiGybeTime, loose = s.bando ? 0.9 : 0;
   const luff = Math.max(closed, gybing * 0.8, loose, 1 - s.spiUp);
   const blanket = Spec.spiBlanket * clamp((a - 155) / 25, 0, 1);
   const light = Spec.spiLight > 0 ? clamp(s.aws / Spec.spiLight, 0.4, 1) : 1;

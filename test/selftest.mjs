@@ -2,7 +2,7 @@
 // Uso: node test/selftest.mjs
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee } from '../js/physics.js';
+import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee, Spec, useSpec } from '../js/physics.js';
 import { pierFix, pierLuff, hullTouch } from '../js/pier.js';
 import { Lake } from '../js/lake.js';
 import { Simulation, Coach, COURSE, WINDS, MOB, mobPlan, GAV, gavPlan, CALL } from '../js/sim.js';
@@ -66,6 +66,30 @@ let run10 = { vmg: 0 };
 for (let a = 140; a <= 178; a += 6) { const v = -spiAt(10, a) * Math.cos(a * Math.PI / 180); if (v > run10.vmg) run10 = { a, vmg: v }; }
 check(near(run10.vmg, 5.25, 0.07) && run10.a < 172, `poppa con lo spi, 10 nodi: VMG ${run10.vmg.toFixed(2)} a ${run10.a}° (ORC 5.25 a 154.6°)`);
 check(speed(6, 45).heel < speed(15, 45).heel, "piu' vento, piu' sbandamento");
+
+// J/70: polare del certificato ORC One Design di classe (2021), col gennaker dal lasco in giu'
+{
+  const school = JSON.stringify(Spec), p105 = speed(10, 60).kn;
+  useSpec('j70');
+  const vmgBest = (from, to, st, f) => { let b = { vmg: 0 }; for (let a = from; a <= to; a += st) { const v = Math.abs(f(a) * Math.cos(a * Math.PI / 180)); if (v > b.vmg) b = { a, vmg: v }; } return b; };
+  for (const [tws, ang, ref] of [[6, 42.8, 3.04], [10, 40.1, 4.2], [14, 37.5, 4.58]]) {
+    const b = vmgBest(34, 46, 2, (a) => speed(tws, a).kn);
+    check(near(b.vmg, ref, 0.07) && Math.abs(b.a - ang) <= 4, `J/70 di bolina, ${tws} nodi: VMG ${b.vmg.toFixed(2)} a ${b.a}° (ORC ${ref} a ${ang}°)`);
+  }
+  for (const [tws, twa, ref] of [[6, 60, 4.95], [10, 60, 6.19], [10, 75, 6.35], [16, 52, 6.51], [16, 75, 7.61]]) {
+    const r = speed(tws, twa);
+    check(near(r.kn, ref, 0.07), `J/70, ${tws} nodi a ${twa}°: ${r.kn.toFixed(2)} kn (ORC ${ref})`);
+  }
+  for (const [tws, twa, ref] of [[6, 120, 5.4], [10, 110, 7.1], [10, 135, 6.5], [14, 120, 8.81], [16, 135, 9.2], [20, 135, 12.86]]) {
+    const kn = spiAt(tws, twa);
+    check(near(kn, ref, 0.07), `J/70 col gennaker, ${tws} nodi a ${twa}°: ${kn.toFixed(2)} kn (ORC ${ref})`);
+  }
+  const d = vmgBest(136, 176, 5, (a) => spiAt(10, a));
+  check(near(d.vmg, 5.14, 0.07) && d.a <= 161, `J/70 in poppa col gennaker, 10 nodi: VMG ${d.vmg.toFixed(2)} a ${d.a}° (ORC 5.14 a 150.8°): non si scende in poppa piena`);
+  check(spiAt(10, 176) < spiAt(10, 150) * 0.85, 'J/70: in poppa piena il gennaker, coperto dalla randa, rallenta');
+  useSpec('protagonist');
+  check(JSON.stringify(Spec) === school && speed(10, 60).kn === p105, 'tornando alla Protagonist i numeri sono quelli di prima');
+}
 
 const w = steady(10);
 // virata

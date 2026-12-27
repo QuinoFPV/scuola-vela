@@ -186,6 +186,23 @@ Il test automatico confronta con la polare ORC:
 - col fiocco: 60°, 75° e 90°;
 - con lo spi: 120°, 150° e il VMG di poppa.
 
+## Seconda barca: J/70 (in preparazione)
+Per ora c'è la fisica, in `js/physics.js` (`useSpec('j70')`); il disegno e la scelta nel menu arrivano col prossimo passo, quindi nel gioco si usa ancora solo la Protagonist.
+- **Fonte:** certificato ORC One Design di classe, https://data.orc.org/public/od/2021/j70.od.html.
+- **Misure:** 6,91 × 2,25 m, pescaggio 1,38 m, 811 kg più quattro persone (in tutto 1110 kg); randa 16 m², fiocco 10 m², gennaker 45,6 m² murato sul bompresso.
+- **Gennaker:** ha una curva sua. Rende di più fra 60° e 110° di vento apparente e perde verso la poppa piena, dove la randa lo copre: conviene stare più stretti e abbattere da un lasco all'altro. Si issa in 6 s e si ammaina in 5.
+- **Risultato:** da 6 a 16 nodi tutte le velocità stanno entro il 6%. Con 20 nodi si resta sotto a 90° (8%) e a 150° (13%), e di bolina si fa il 6% in più. Col vento forte stringe 2-3° più del certificato.
+
+Simulatore e, tra parentesi, ORC (nodi):
+
+| Vento | Bolina: angolo · VMG | 60° | 75° | 110° | 120° (gennaker) | 135° (gennaker) | Poppa: angolo · VMG |
+|---|---|---|---|---|---|---|---|
+| 6 nodi | 42° · 3.15 (42.8° · 3.04) | 4.9 (5.0) | 5.2 (5.2) | 5.6 (5.6) | 5.4 (5.4) | 4.9 (4.8) | 148° · 3.67 (145° · 3.56) |
+| 10 nodi | 38° · 4.09 (40.1° · 4.20) | 6.0 (6.2) | 6.2 (6.4) | 7.3 (7.1) | 7.2 (7.0) | 6.6 (6.5) | 157° · 5.12 (150.8° · 5.14) |
+| 14 nodi | 36° · 4.59 (37.5° · 4.58) | 6.7 (6.8) | 7.0 (7.3) | 8.4 (8.3) | 8.5 (8.8) | 8.2 (8.1) | 166° · 6.37 (145° · 6.07) |
+| 16 nodi | 35° · 4.74 (37.9° · 4.58) | 6.9 (6.9) | 7.3 (7.6) | 8.8 (8.8) | 9.1 (9.5) | 9.0 (9.2) | 157° · 6.96 (143.5° · 6.77) |
+| 20 nodi | 35° · 4.82 (39° · 4.54) | 7.2 (7.0) | 7.8 (7.8) | 9.5 (9.9) | 10.9 (11.0) | 13.5 (12.9) | 139° · 9.77 (138.3° · 9.38) |
+
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.
