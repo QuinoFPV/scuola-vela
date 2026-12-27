@@ -244,6 +244,18 @@ Deriva in due col gennaker, un trapezio e le terrazze. Si sceglie alla riga BARC
 - **Prove:** la velocità è nella serie principale; `node test/selftest.mjs l4000` rifà manovre, esercizi e lezioni.
 - **Fonti:** https://en.wikipedia.org/wiki/Laser_4000, boat-specs.com, boats.com (prova del 2002), regole di classe 2009, elenchi Portsmouth Yardstick della RYA.
 
+## Quinta barca: 49er
+Lo skiff olimpico: in due, tutti e due al trapezio, col gennaker. Riga BARCA (o tasto V), su tutti e due i laghi. Fisica `useSpec('s49')`, disegno nella scheda `S49` di `js/boat.js` e in `build49Deck`, vele e scritte in `js/textures.js`.
+- **Disegno:** nostro, guardando foto, vista dall'alto e piano velico (nessuna immagine o marchio copiati). Scafo bianco a cuneo con la prua dritta, coperta quasi piana e poppa aperta. Ali piene (non tubi) che salgono verso fuori, col bordo nero e la punta che va oltre la poppa. Calza del gennaker fluorescente a prua, rotaia curva del fiocco autovirante, timone su un castelletto, albero e boma neri, puntone sopra il boma, base della randa che scende curva fino al piede dell'albero. Vele nere con le stecche verdi, finestre trasparenti, tricolore e ITA; gennaker tricolore.
+- **Equipaggio (`TWIN`):** seduti sull'ala con poco vento; poi esce chi è a prua e subito dopo chi timona. Chi timona tiene la prolunga lunga, chi è a prua la scotta della randa. Il fiocco si regola da solo in virata. I cavi del trapezio sono quattro.
+- **Misure:** 4,99 m, 1,75 di scafo e 2,90 con le ali, 125 kg armato, circa 290 con le due persone; randa 16,1 m², fiocco 5,1, gennaker 38; pescaggio 1,45 m.
+- **Velocità:** tarata sulla tabella con cui la classe calcola i percorsi di regata (minuti per miglio, di bolina e in poppa, per fascia di vento), presa a metà fascia e aumentata del 4% perché quei tempi comprendono le manovre. Con 6,5 / 10 / 13,5 / 17 nodi la velocità verso la boa sta entro il 3% di bolina e il 9% in poppa. Di bolina 6,6 / 8,5 / 10,2 / 11,3 nodi, in poppa 7,8 / 11,2 / 13,8 / 16,9 fra 136 e 146°. Quanto pesano le raffiche e i limiti dell'equipaggio è una stima.
+- **Gennaker (E):** l'abbattuta riesce con 10 e 15 nodi, con 20 sbanda di 40°, con 25 si scuffia. Al traverso col gennaker straorza già con 16 nodi: si scende a 140°.
+- **Manovre:** arriva veloce e scorre a lungo. Al gavitello si orza a 20/20/18/15 m con 6/10/15/20 nodi, al pontile a 18/17/15/15; per l'uomo a mare vele in bando a 30 m con 10 nodi e a 25 con 20 (`mobExp`: lo spazio cambia poco col vento). La cappa tiene con mezza barra, perché il fiocco è piccolo.
+- **Scuffia:** oltre 46°; dopo 8 secondi si rovescia del tutto (tempo scelto da noi). Si raddrizza col 9, in due sulla lama.
+- **Prove:** la velocità è nella serie principale; `node test/selftest.mjs s49` rifà manovre, esercizi e lezioni.
+- **Fonti:** https://en.wikipedia.org/wiki/49er_(dinghy), https://mackayboats.com/index.cfm/boats/49er/, https://ovingtonboats.com/49er/, https://49er.org/wp-content/uploads/2013/07/Target-Times-for-49ers-and-49erFX1.pdf
+
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.

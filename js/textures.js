@@ -69,6 +69,8 @@ export const D470_MAIN_W = [[0, 2.6], [0.25, 2.33], [0.5, 1.79], [0.75, 1.05], [
 /** La stessa randa nel taglio nuovo della classe 4000: penna squadrata. */
 export const R4000_MAIN_W = [[0, 2.6], [0.25, 2.3], [0.5, 1.94], [0.75, 1.42], [0.9, 0.98], [1, 0.56]];
 export const L4000_MAIN_W = [[0, 2.6], [0.25, 2.27], [0.5, 1.89], [0.75, 1.37], [0.9, 0.93], [1, 0.08]];
+/** Randa del 49er: 16,1 m² su 7,1 m d'inferitura, stretta e alta, con la penna quadra. */
+export const S49_MAIN_W = [[0, 2.62], [0.25, 2.55], [0.5, 2.4], [0.75, 2.05], [0.9, 1.62], [1, 1.12]];
 export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
   let i = 0;
@@ -270,6 +272,54 @@ function r4000Kite() {
   return tex(c);
 }
 
+/** Vele del 49er di oggi: laminato nero con le stecche verdi fluorescenti per tutta la larghezza, le finestre trasparenti in basso, il
+ *  tricolore e ITA in alto. Le finestre della randa stanno nell'alfa del disegno. */
+function s49Sail(main) {
+  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), GREEN = '#8df02a', film = 'rgba(178,198,208,0.34)';
+  const sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, '#22262c'); sh.addColorStop(1, '#2b3037'); g.fillStyle = sh; g.fillRect(0, 0, W * 2, H);
+  const tall = main ? 7.1 : 5.4, pxH = H / tall, wide = (f) => main ? mainChord(f, S49_MAIN_W) : 1.62 * (1 - f) + 0.05;
+  for (const back of [false, true]) {
+    const X = (x) => back ? W * 2 - W * x : W * x, poly = (P) => { g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); };
+    const rect = (x0, x1, y, h) => g.fillRect(Math.min(X(x0), X(x1)), y, W * (x1 - x0), h), line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
+    // trama del laminato
+    g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 2;
+    for (let k = 1; k < 14; k++) line(1, 0.0, k / 14, 1);
+    // finestre
+    const window = (P, clear) => { poly(P); if (clear) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(); g.restore(); } g.fillStyle = clear ? film : '#8b9aa3'; g.fill(); };
+    if (main) { window([[0.1, 0.03], [0.42, 0.03], [0.6, 0.125], [0.1, 0.125]], true); window([[0.56, 0.03], [0.84, 0.03], [0.88, 0.125], [0.73, 0.125]], true); }
+    else window([[0.16, 0.05], [0.66, 0.05], [0.6, 0.16], [0.2, 0.16]], false);
+    g.strokeStyle = GREEN; g.lineWidth = 7;
+    for (const [a, b] of main ? [[0.14, 0.15], [0.29, 0.305], [0.44, 0.46], [0.59, 0.612], [0.735, 0.76], [0.87, 0.9]] : [[0.19, 0.205], [0.42, 0.435], [0.65, 0.665]]) line(0, a, 1, b);
+    g.restore();
+    g.fillStyle = '#14161a'; rect(0, 0.03, 0, H); rect(0.985, 1, 0, H); rect(0, 1, H - 9, 9);
+    // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
+    const put = (text, f, h, font, color, x = 0.52) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / wide(f)) / pxH, 1); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore(); };
+    if (main) {
+      put('49er', 0.94, 0.42, 'italic 900', GREEN);
+      const y0 = yOf(0.855), h = yOf(0.765) - y0; ['#1f9a4a', '#f4f5f4', '#d3232f'].forEach((col, k) => { g.fillStyle = col; const a = 0.1 + k * 0.28; rect(a, a + 0.28, y0, h); });
+      put('ITA', 0.685, 0.62, 'bold', '#f4f5f4');
+    } else put('49er', 0.3, 0.26, 'italic 900', GREEN, 0.46);
+  }
+  return tex(c);
+}
+
+/** Gennaker del 49er: penna bianca e tricolore a bande verticali, ferzi a raggiera e rinforzi neri. */
+function s49Kite() {
+  const W = 1024, H = 1024, [c, g] = canvas(W, H);
+  ['#1f9a4a', '#f6f7f6', '#d3232f'].forEach((col, k) => { g.fillStyle = col; g.fillRect(W * k / 3, 0, W / 3 + 1, H); });
+  g.fillStyle = '#f6f7f6'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.27); g.quadraticCurveTo(W / 2, H * 0.21, 0, H * 0.27); g.fill();
+  g.strokeStyle = 'rgba(20,30,40,0.22)'; g.lineWidth = 3;
+  const line = (a, b, p, q) => { g.beginPath(); g.moveTo(W * a, H * b); g.lineTo(W * p, H * q); g.stroke(); };
+  for (let k = 1; k < 9; k++) line(k / 9, 0, k / 9, 0.62);
+  line(0, 0.62, 1, 0.62); for (let k = 1; k < 7; k++) { line(0, 1, k / 7, 0.62); line(1, 1, k / 7, 0.62); }
+  g.fillStyle = '#17181b';
+  for (const x of [0, W]) { g.beginPath(); g.moveTo(x, H); g.arc(x, H, 70, 0, 2 * Math.PI); g.fill(); }
+  g.beginPath(); g.arc(W / 2, H * 0.5, 15, 0, 2 * Math.PI); g.fill();
+  g.fillRect(0, 0, 8, H); g.fillRect(W - 8, 0, 8, H); g.fillRect(0, H - 10, W, 10);
+  return tex(c);
+}
+
 /** Spinnaker del 470: spalle rosse, pancia bianca con l'insegna, piede blu. */
 function d470Kite() {
   const W = 1024, H = 1024, [c, g] = canvas(W, H);
@@ -307,6 +357,7 @@ export function sailTexture(style, main) {
   if (style === 'd470') return d470Sail(main);
   if (style === 'l4000') return l4000Sail(main);
   if (style === 'r4000') return r4000Sail(main);
+  if (style === 's49') return s49Sail(main);
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
   const black = style === 'black', marv = style === 'marvelia';
@@ -424,6 +475,7 @@ export function spiTexture(style = 'black') {
   if (style === 'd470') return d470Kite();
   if (style === 'l4000') return l4000Kite();
   if (style === 'r4000') return r4000Kite();
+  if (style === 's49') return s49Kite();
   const W = 1024, H = 1024;
   const [c, g] = canvas(W, H);
   if (style === 'marvelia') {
@@ -519,6 +571,11 @@ export function hullTexture(style) {
     g.fillStyle = '#c8142a'; g.fillRect(0, 0, W, yPx(0.2));
     put('4000', 0.17, 0.33, 'italic 900 78px "Helvetica Neue", Arial, sans-serif', '#ffffff');
     put('ITA 4713', 0.82, 0.285, 'bold 32px "Helvetica Neue", Arial, sans-serif', '#ffffff');
+  } else if (style === 's49') {
+    // tutto bianco, la nazione a prua e il nome della classe a meta' scafo, dove finiscono le ali
+    g.fillStyle = '#f5f6f6'; g.fillRect(0, 0, W, H);
+    put('ITA', 0.13, 0.29, 'bold 66px "Helvetica Neue", Arial, sans-serif', '#17398c');
+    put('49er', 0.36, 0.25, 'italic 900 62px "Helvetica Neue", Arial, sans-serif', '#17181b');
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);

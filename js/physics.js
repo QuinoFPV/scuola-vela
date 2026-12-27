@@ -68,7 +68,8 @@ const PROTAGONIST = {
   crewRate: 0.6, crewHeel: 10, crewLead: 0, easeHeel: 22, easeRate: 1.2,
   // manovre prua al vento, misurate col pilota delle prove: frenata a + b v^2 con le vele regolate e con le scotte libere
   // ([a, esponente del vento, b]), dove orzare per il gavitello e per il pontile ([vento, metri])
-  mobStop: 36, coast: [0.00101, 1.69, 0.024], coastFree: [0.00238, 1.76, 0.036],
+  // (mobExp: di quanto lo spazio per fermarsi si accorcia col vento)
+  mobStop: 36, mobExp: 0.7, coast: [0.00101, 1.69, 0.024], coastFree: [0.00238, 1.76, 0.036],
   gavLuff: [[6, 33], [10, 24], [15, 10], [20, 9], [30, 7]], pierLuff: [[6, 27], [10, 20], [15, 9], [20, 6], [30, 5]],
 };
 
@@ -134,7 +135,23 @@ const L4000 = {
   mobStop: 22, coast: [0.000409, 2.3, 0.0811], coastFree: [0.00303, 1.9, 0.0865],
   gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]],
 };
-const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 }, l4000: { ...PROTAGONIST, ...D470, ...L4000 } };
+/** 49er (Julian Bethwaite, 1996), lo skiff olimpico: 4,99 m, 1,75 di scafo e 2,90 con le ali; 125 kg armato; randa 16,1 m2,
+ *  fiocco autovirante 5,1, gennaker 38; in due, tutti e due al trapezio. */
+const S49 = {
+  length: 4.99, mass: 290, mainArea: 16.1, jibArea: 5.1, ceHeight: 2.9, clrDepth: 0.55, windage: 0.8, bowAt: 2.5, halfBeam: 1.35, draft: 1.45, draftUp: 0.7,
+  jibMin: 9.7, mainMin: 1.2,
+  hullQuad: 6.75, hullWall: 44, planeRatio: 0.8, planeK: -0.084, hullTop: 8, keelInduced: 0.000427, flatStart: 6.43, flatRate: 0.088,
+  crewWeight: 380, crewRate: 2.5, easeHeel: 7.2,
+  gzCurve: [[0, 0], [10, 0.12], [20, 0.18], [30, 0.19], [40, 0.16], [50, 0.1], [60, 0.02], [70, -0.08], [90, -0.22]],
+  heelInertia: 1100, heelDamping: 2000,
+  gennaker: true, spiArea: 38, spiCe: 3.7, spiX: 1.9, spiHoist: 5, spiDouse: 5, spiGybeTime: 2.5, spiK: 0.5, spiBlanket: 0.56, spiLight: 3.8,
+  gybeKick: 0.36, capAt: 46, turtleAfter: 8, rightTwo: true, twinTrap: true,
+  cbLift: 0.94,                                  // la lama e' lunga e stretta: senza, lo scafo piatto non tiene niente
+  // arriva tanto piu' veloce quanto piu' vento c'e', quindi per fermarsi gli serve quasi sempre lo stesso spazio
+  mobStop: 28, mobExp: 0.3, coast: [0.00109, 2, 0.0432], coastFree: [0.00405, 1.9, 0.0628],
+  gavLuff: [[6, 20], [10, 20], [15, 18], [20, 15], [30, 9]], pierLuff: [[6, 18], [10, 17], [15, 15], [20, 15], [30, 10]],
+};
+const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 }, l4000: { ...PROTAGONIST, ...D470, ...L4000 }, s49: { ...PROTAGONIST, ...D470, ...S49 } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
 export const Spec = { ...PROTAGONIST };
 /** Rimette dritta una barca scuffiata senza manovra (cambio di barca). */

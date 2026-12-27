@@ -49,7 +49,7 @@ export const MOB = { fly: 0.8, drift: 0.03, slow: 1.5, reach: 2.0 };
  *  metterle in bando, con un po' di margine; start da dove partire di bolina larga verso il salvagente; away quanto
  *  allontanarsi al traverso prima di virare, perche' poi scendendo al gran lasco si arrivi a start. */
 export function mobPlan(tws) {
-  const stop = Math.round(Spec.mobStop * Math.pow(10 / Math.max(4, tws), 0.7) / 5) * 5;
+  const stop = Math.round(Spec.mobStop * Math.pow(10 / Math.max(4, tws), Spec.mobExp) / 5) * 5;
   return { stop, start: stop + 20, away: Math.max(60, stop + 35) };
 }
 /** Gavitello della scuola: velocita' massima (nodi) a cui chi e' a prua lo prende col mezzo marinaio; fin dove arriva
@@ -966,7 +966,7 @@ export const Coach = {
       : ['Troppo all\'orza: le vele non portano, poggia di qualche grado', 'bad']);
     if (s.cappa) {
       // in cappa: randa lasca e timone all'orza li deve mettere l'allievo
-      const eased = s.mainLuff > 0.3 || s.mainSheet > 0.45, helm = s.rudder * (s.awa >= 0 ? 1 : -1) > 6;
+      const eased = s.mainLuff > 0.3 || s.mainSheet > 0.45, helm = s.rudder * (s.awa >= 0 ? 1 : -1) > (Spec.twinTrap ? 4 : 6);      // il 49er, col fiocco piccolo, vuole poca barra
       const drift = Math.abs(s.v) / KNOT, fwd = s.u / KNOT;
       if (!eased) out.push(['In cappa la randa va lascata, altrimenti la barca riparte', 'warn']);
       else if (!helm) out.push(["In cappa il timone va all'orza e tenuto lì: il fiocco spinge la prua sottovento", 'warn']);
