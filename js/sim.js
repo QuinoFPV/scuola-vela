@@ -127,7 +127,7 @@ export class Simulation {
     this.gav = null; this.lastGav = null; this.gavPos = { ...lake.base.gav };
     this.call = null; this.lastTurn = -100; this.lines.length = 0; this.sheetGoal = {}; this.haulUntil = -100;
     // quante manovre e quanti errori dall'uscita: li usano il voto delle lezioni e la pagella
-    this.stats = { tacks: 0, gybes: 0, unannounced: 0, early: 0, wrongCall: 0, involuntary: 0, aground: 0, buoyHits: 0,
+    this.stats = { tacks: 0, gybes: 0, unannounced: 0, early: 0, wrongCall: 0, involuntary: 0, aground: 0, buoyHits: 0, kiteAtMark: 0,
                    boatHits: 0, mobHits: 0, gavHits: 0, dockHits: 0, stationHits: 0, irons: 0 };
     this.sweep = 0; this.sweepAngle = null; this.wrongWay = false; this.approachSaid = false;
     this.replay = null;
@@ -573,7 +573,11 @@ export class Simulation {
       }
       this.lapStart = this.time;
     } else {
-      this.say(`${MARK_NAMES[this.nextMark]} PRESA · ORA ${MARK_NAMES[COURSE[(this.courseStep + 1) % 3]]}`, 'good', true);
+      // girata la boa di poppa con lo spi ancora su: di bolina non porta, e' un errore anche nel voto
+      const late = this.nextMark === 1 && this.boat.spiUp > 0.2;
+      if (late) this.stats.kiteAtMark++;
+      if (late) this.say('BOA DI POPPA GIRATA CON LO SPI ANCORA SU: VA AMMAINATO PRIMA', 'warn', true);
+      else this.say(`${MARK_NAMES[this.nextMark]} PRESA · ORA ${MARK_NAMES[COURSE[(this.courseStep + 1) % 3]]}`, 'good', true);
     }
     this.courseStep = (this.courseStep + 1) % 3;
   }

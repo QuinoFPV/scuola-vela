@@ -12,7 +12,7 @@ const tack = (sim) => (twaOf(sim.boat) > 0 ? 'mure a dritta' : 'mure a sinistra'
 /** Gli errori che contano nel voto: chiave di sim.stats e come si dice. */
 export const ERRORS = [
   ['unannounced', 'manovre senza avvisare'], ['early', 'manovre prima del «pronti!»'], ['wrongCall', 'manovre diverse da quella chiamata'],
-  ['involuntary', 'abbattute involontarie'], ['irons', 'fermi prua al vento'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'],
+  ['involuntary', 'abbattute involontarie'], ['irons', 'fermi prua al vento'], ['aground', 'in secca'], ['buoyHits', 'boe toccate'], ['kiteAtMark', 'boa di poppa girata con lo spi ancora su'],
   ['boatHits', 'barche urtate'], ['mobHits', 'salvagente investito'], ['gavHits', 'gavitello urtato'], ['dockHits', 'pontile urtato'], ['stationHits', "boe dell'Università sfiorate"],
 ];
 
@@ -169,7 +169,30 @@ const course = () => [
     check: (s) => pos(s) === 'BOLINA STRETTA' && kn(s) > 3 },
 ];
 
-/** Le lezioni. wind in nodi; twa andatura di partenza in acqua libera, davanti al centro del lago, o place(sim) dove
+/** Gennaker: issata al lasco, abbattuta, poi verso la boa di poppa e ammainata prima di girarla. */
+const DOUSE_AT = 80;                             // metri dalla boa: 5 s per ammainare e il resto per rimettersi in ordine
+const kiteFull = (s) => s.boat.spiUp > 0.95 && s.boat.spiLuff < 0.4;
+const toMark = (s) => len(sub(s.marks[s.nextMark], s.boat.pos));
+const gennaker = () => [
+  { title: 'LASCO', text: 'Lasco, 105-135° dal vento: il gennaker si issa da qui, mai di bolina.', hold: 4, check: (s) => pos(s) === 'LASCO',
+    start: (s) => { s.courseStep = 2; } },       // si va alla boa di poppa: il freccione la indica
+  { title: 'ISSA IL GENNAKER', text: 'Issa il gennaker (E): esce il bompresso, la vela sale e il fiocco si avvolge. Intanto tieni il lasco.', check: kiteFull },
+  { title: 'TIENILO PIENO', text: 'Resta al lasco. Se orzi troppo il gennaker si chiude, se vai in poppa la randa lo copre.', hold: 12,
+    check: (s) => kiteFull(s) && pos(s) === 'LASCO' },
+  { title: 'PRONTI AD ABBATTERE?', text: 'Avvisa l\'equipaggio: «pronti ad abbattere?» (8) e aspetta il «pronti!». Il gennaker resta su.',
+    check: (s) => s.call?.kind === 'gybe' && s.call.ready },
+  { title: 'ABBATTI', text: 'Poggia piano: passa il boma, il gennaker gira davanti allo strallo e si cambia scotta.',
+    start: (s, r) => { r.mark = s.stats.gybes; }, check: (s, r) => s.stats.gybes > r.mark },
+  { title: 'NUOVE MURE', text: 'Orza fino al lasco sulle nuove mure, finché il gennaker si riempie di nuovo.', hold: 3,
+    check: (s) => kiteFull(s) && pos(s) === 'LASCO' },
+  { title: 'VERSO LA BOA', text: 'Punta la boa di poppa, il freccione la indica: va lasciata a sinistra, quindi si arriva mure a sinistra.',
+    check: (s) => s.courseStep !== 2 || toMark(s) < DOUSE_AT },
+  { title: 'AMMAINA', text: 'Ammaina adesso (E): il gennaker deve essere giù prima della boa. Il fiocco si riapre.', check: (s) => s.boat.spiUp === 0 },
+  { title: 'GIRA LA BOA', text: 'Gira la boa lasciandola a sinistra e orza: da qui si risale.', check: (s) => s.courseStep !== 2 },
+  { title: 'BOLINA STRETTA', text: 'Bolina stretta col fiocco, sopra i 3 nodi.', hold: 3, check: (s) => pos(s) === 'BOLINA STRETTA' && kn(s) > 3 },
+];
+
+/** Le lezioni. boat: la barca (spec) con cui si fa, se non va bene una qualsiasi; key: il tasto, dopo la nona; wind in nodi; twa andatura di partenza in acqua libera, davanti al centro del lago, o place(sim) dove
  *  parte la barca; par il tempo per le tre stelle (secondi); ignore gli errori che nella lezione si fanno apposta;
  *  lost(sim) vero se l'esercizio e' stato annullato (si ricomincia dalla tappa restart). */
 export const LESSONS = [
@@ -191,6 +214,8 @@ export const LESSONS = [
     wind: 10, twa: 45, par: 480, steps: course, place: placeForCourse },
   { id: 'pontile', title: 'Il pontile: attracco e partenza', goal: 'Senza motore: arrivare sottovento, prua al vento, passare la cima quasi fermi e ripartire.',
     wind: 10, twa: 60, par: 180, steps: docking, place: placeForPier, ignore: ['irons'], lost: (s) => !s.pier && !s.pierLeft, restart: 0 },
+  { id: 'gennaker', title: 'Il gennaker', goal: 'Sul J/70: issata al lasco, abbattuta chiamata e ammainata prima della boa di poppa.',
+    wind: 10, twa: 110, par: 240, steps: gennaker, place: placeForGennaker, boat: 'j70', key: 'G' },
 ];
 
 /** I voti salvati: { id: { stars, time } }. */
@@ -237,6 +262,12 @@ function placeForPier(sim) {
 function placeForCourse(sim) {
   const m = sim.marks[0], W = sim.wind.baseDir;
   putBoat(sim, add(sub(m, mul(dirVec(W), 80)), mul(dirVec(W + 90), 100)), 45);
+}
+/** Gennaker: mure a dritta, 280 m sopravento alla boa di poppa e 80 m di lato: dopo un centinaio di metri e
+ *  l'abbattuta la boa si prende al lasco mure a sinistra, le mure giuste per lasciarla a sinistra. */
+function placeForGennaker(sim) {
+  const m = sim.marks[1], W = sim.wind.baseDir;
+  putBoat(sim, add(add(m, mul(dirVec(W), 280)), mul(dirVec(W - 90), 80)), 110);
 }
 export const lessonWindIndex = (def) => Math.max(0, WINDS.findIndex((w) => w[1] === def.wind));
 

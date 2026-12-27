@@ -12,7 +12,7 @@ import { renderHelp } from './help.js';
 import { LESSONS, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
 import { loadSailLogo } from './textures.js';
 import { currentPlace, choosePlace, PLACE_IDS } from './places.js';
-import { clamp, norm180, twaOf, speedKn, Spec, useSpec } from './physics.js';
+import { clamp, norm180, twaOf, speedKn, Spec, useSpec, kiteText } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -192,10 +192,16 @@ async function main() {
     Promise.resolve(req.call(el, { navigationUI: 'hide' })).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   };
   // --- lezioni guidate: impostazioni proprie (10 nodi, vento costante, aiuti), rimesse com'erano quando si esce ---------
-  let lesson = null, lessonSaved = null;
+  let lesson = null, lessonSaved = null, boatSaved = null;
+  function restoreBoat() {
+    if (!boatSaved) return;
+    setBoat(boatSaved[0]); sim.settings.steering = boatSaved[1]; boatSaved = null;
+  }
   function startLesson(def) {
     const st = sim.settings;
     lessonSaved ??= { windIndex: st.windIndex, gusts: st.gusts, aids: st.aids };
+    // la lezione del gennaker si fa col J/70; le altre con la barca che c'era
+    if (def.boat) { boatSaved ??= [st.boat, st.steering]; setBoat(BOATS.findIndex((b) => b.spec === def.boat)); } else restoreBoat();
     Object.assign(st, { windIndex: lessonWindIndex(def), gusts: false, aids: true });
     fullscreen(); audio.start(); voice.unlock(); ear.start(true);
     sim.paused = false; sim.replay = null;
@@ -211,6 +217,7 @@ async function main() {
   }
   function endLesson() {
     if (lessonSaved) { Object.assign(sim.settings, lessonSaved); sim.applyWind(); lessonSaved = null; }
+    restoreBoat();
     lesson = hud.lesson = null;
     sim.forceCalls = false;
   }
@@ -220,7 +227,7 @@ async function main() {
     $('leTitle').textContent = `LEZIONE ${i + 1} FINITA: ${L.def.title.toUpperCase()}`;
     $('leStars').textContent = '★'.repeat(L.stars) + '☆'.repeat(3 - L.stars);
     $('leInfo').textContent = `Tempo ${mmss(t)} · tre stelle senza errori e sotto ${mmss(L.def.par)}${L.best ? ' · il tuo voto migliore' : ''}`;
-    $('leErrors').innerHTML = errs.length ? errs.map(([label, n]) => `<li>${n} ${label}</li>`).join('') : '<li class="ok">Nessun errore</li>';
+    $('leErrors').innerHTML = errs.length ? errs.map(([label, n]) => `<li>${n} ${kiteText(label)}</li>`).join('') : '<li class="ok">Nessun errore</li>';
     $('leNext').style.display = i < LESSONS.length - 1 ? '' : 'none';
     sim.paused = true;
     show('lessonEnd');
@@ -311,7 +318,9 @@ async function main() {
         st.steering = (st.steering + 1) % steerings();
         sim.say(['BARRA SEMPLICE: LA FRECCIA INDICA DOVE VA LA PRUA', 'BARRA REALE: SPINGI A SINISTRA E LA PRUA VA A DRITTA', 'RUOTA: SI GIRA COME UN VOLANTE'][st.steering], 'info');
         break;
-      case 'KeyV': setBoat((st.boat + 1) % BOATS.length); sim.say('BARCA: ' + BOATS[st.boat].name, 'info'); break;
+      case 'KeyV':
+        if (lesson?.def.boat) { sim.say('QUESTA LEZIONE SI FA COL J/70', 'info'); break; }
+        setBoat((st.boat + 1) % BOATS.length); sim.say('BARCA: ' + BOATS[st.boat].name, 'info'); break;
       case 'KeyD': st.windFrom = (st.windFrom + 1) % 2; if (lesson) lessonAgain(); else { sim.reset(); world.wake.reset(); } break;
       case 'KeyN': if (lesson) lessonAgain(); else { sim.reset(); world.wake.reset(); } break;   // in lezione: la ricomincia
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6':
@@ -331,6 +340,8 @@ async function main() {
     if (overlay === 'lessons') {
       const n = +e.code.replace(/^(Digit|Numpad)/, '');
       if (n >= 1 && n <= LESSONS.length) startLesson(LESSONS[n - 1]);
+      const keyed = LESSONS.find((l) => l.key && e.code === 'Key' + l.key);
+      if (keyed) { startLesson(keyed); return; }
       if (['Enter', 'Digit0', 'Period'].includes(e.code)) { e.preventDefault(); startExercise(e.code); }
       if (e.code === 'Escape' || e.code === 'KeyL') closeLessons();
       return;

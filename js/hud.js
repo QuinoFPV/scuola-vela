@@ -482,7 +482,7 @@ export class HUD {
     const mmss = (s) => `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`;
     $('lessonList').innerHTML = list.map((l, i) => {
       const p = progress[l.id];
-      return `<div class="lcard" data-i="${i}"><span class="num">${i + 1}</span><div><h3>${l.title}</h3><p>${l.goal}</p></div>`
+      return `<div class="lcard" data-i="${i}"><span class="num">${i + 1}</span><div><h3>${l.title}${l.key ? ` <kbd class="desk">${l.key}</kbd>` : ''}</h3><p>${l.goal}</p></div>`
         + `<div class="lstars">${p ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : '☆☆☆'}<small>${p ? 'in ' + mmss(p.time) : 'da fare'}</small></div></div>`;
     }).join('');
     for (const c of $('lessonList').querySelectorAll('.lcard')) c.onclick = () => onPick(+c.dataset.i);

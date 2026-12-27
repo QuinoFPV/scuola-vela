@@ -419,8 +419,8 @@ body.touch #ask { display: block; position: absolute; right: 96px; top: 8px; wid
 .card #freeEx button { flex: 1; margin: 0; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 15px; color: #fff; white-space: nowrap;
   background: rgba(20, 90, 60, .85); border: 1px solid rgba(130, 230, 170, .5); }
 .card #freeEx button:hover { background: rgba(30, 120, 80, .95); }
-#freeEx kbd { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 4px; background: #eef1f4; color: #15202b; box-shadow: 0 2px 0 #9aa5b1; font: 700 12px "Avenir Next", "Segoe UI", Arial, sans-serif; }
-body.touch #freeEx kbd { display: none; }
+#freeEx kbd, .lcard kbd { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 4px; background: #eef1f4; color: #15202b; box-shadow: 0 2px 0 #9aa5b1; font: 700 12px "Avenir Next", "Segoe UI", Arial, sans-serif; }
+body.touch :is(#freeEx, .lcard) kbd { display: none; }
 /* telefono e tablet: zoom e tipo di timone a sinistra, accanto alla mappa */
 #extra { position: absolute; left: var(--sl); top: calc(var(--st) + 250px); width: 160px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 #extra button { pointer-events: auto; height: 36px; padding: 0 2px; border-radius: 8px; font-size: 11px; font-weight: 700; line-height: 1.05;
@@ -438,6 +438,11 @@ body.touch #freeEx kbd { display: none; }
   .card #freeEx button { min-height: 34px; font-size: 12px; }
   #freeEx { gap: 6px; margin-bottom: 6px; }
   #freeEx b { font-size: 11px; }
+  /* cinque righe di lezioni: senza sottotitolo e un po' piu' strette stanno in uno schermo */
+  #lessons .lessonsCard { padding: 6px 16px; }
+  #lessons .lessonsCard .sub { display: none; }
+  #lessonList { gap: 4px; }
+  .lcard { padding: 3px 8px; }
 }
 /* schermi bassi, in lezione: il posto serve alla spiegazione della tappa (lo zoom resta con due dita) */
 @media (max-height: 345px) { body:has(#tipList .lstep) #extra { display: none; } #tbar #tLess.on { font-size: 8px; } }

@@ -901,6 +901,18 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       if (tip.includes('lascia andare le scotte') && !b.bando) sm.toggleBando();
       return to(p.side ? p.heading + clamp(q.lat * 7, -25, 25) : b.twd + clamp(norm180(bearing(sub(p.aim, b.pos)) - b.twd), -20, 20));
     },
+    // gennaker: lasco mure a dritta, issata, abbattuta chiamata, lasco verso la boa, ammainata quando lo dice la lezione
+    gennaker: (sm, run, m) => {
+      const st = run.step.title, b = sm.boat, M = sm.marks[sm.nextMark];
+      if (st === 'ISSA IL GENNAKER' && !b.spi) sm.toggleSpi();
+      if (st === 'PRONTI AD ABBATTERE?' && !sm.call) sm.announce('gybe');
+      if (st === 'ABBATTI') m.side = -1;
+      if (st === 'AMMAINA' && b.spi && !m.late) sm.toggleSpi();
+      if (st === 'BOLINA STRETTA') { if (b.spi) sm.toggleSpi(); return helm(sm, -45); }
+      if (m.side !== -1) return helm(sm, 125);
+      if (st === 'ABBATTI' || st === 'NUOVE MURE') return helm(sm, -128);
+      return toward(sm, add(M, mul(dirVec(bearing(sub(M, b.pos)) + 90), 10)));
+    },
     // le boe: punta 10 m a destra della prossima boa, cosi' la lascia a sinistra e le gira intorno
     boe: (sm, run) => {
       const b = sm.boat, M = sm.marks[sm.nextMark];
@@ -931,6 +943,22 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       check(run.done && run.stars === 3 && t < run.def.par * (J70 ? 0.85 : 0.7),
         `lezione «${run.def.title}»${windFrom ? ' col Sover' : ''}: ${run.steps.length} tappe in ${f0(t)} s (tre stelle sotto ${run.def.par} s), ${run.stars ?? 0} stelle${run.done ? '' : ` (ferma a ${run.step.title})`}${run.errors(sm).map(([l, n]) => `, ${n} ${l}`).join('')}`);
     }
+  }
+  // il gennaker, sempre col J/70, sui due laghi e coi due venti; chi gira la boa con la vela ancora su perde una stella
+  {
+    const now = Spec.gennaker;
+    useSpec('j70');
+    for (const lk of [lake, lakeD]) for (const windFrom of [0, 1]) {
+      const { run, sm, t } = lesson2('gennaker', windFrom, null, lk);
+      check(run.done && run.stars === 3 && t < run.def.par * 0.7 && !sm.stats.aground,
+        `lezione «${run.def.title}», ${lk === lake ? 'Iseo' : 'Dongo'}, vento ${windFrom ? 'da nord' : 'da sud'}: ${run.steps.length} tappe in ${f0(t)} s, ${run.stars ?? 0} stelle${run.done ? '' : ` (ferma a ${run.step.title})`}${run.errors(sm).map(([l, n]) => `, ${n} ${l}`).join('')}`);
+    }
+    const lateMemo = pilots.gennaker;
+    pilots.gennaker = (sm, run, m) => { m.late = sm.courseStep === 2; return lateMemo(sm, run, m); };
+    const { run, sm } = lesson2('gennaker');
+    pilots.gennaker = lateMemo;
+    check(run.done && run.stars === 2 && sm.stats.kiteAtMark === 1, `boa di poppa girata col gennaker ancora su: ${run.stars} stelle`);
+    if (!now) useSpec('protagonist');
   }
   // prua al vento apposta non e' un errore; annullato il salvagente (INVIO) l'istruttore lo ributta e si ricomincia da li'
   const pr = lesson2('prua');
