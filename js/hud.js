@@ -1,7 +1,7 @@
 // Strumenti e indicazioni sopra la scena: pannelli HTML e piccoli disegni su canvas.
 import { exerciseKey, windStep } from './keys.js';
 import { Vector3 } from './vendor/three.module.min.js';
-import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec, kiteText } from './physics.js';
+import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec, kiteText, boardText } from './physics.js';
 import { Coach, WINDS, DIRECTIONS, STEERING, MARK_NAMES, MARK_NEAR, MARK_FAR } from './sim.js';
 import { CAMERAS } from './world.js';
 import { VOICE_MODES } from './voice.js';
@@ -78,7 +78,7 @@ export class HUD {
       `Vento apparente  ${s.aws.toFixed(0)} nodi · ${Math.abs(s.awa).toFixed(0)}°`,
       `Prua ${String(s.heading.toFixed(0)).padStart(3, '0')}°   VMG ${Math.abs(v).toFixed(1)} nodi ${v >= 0 ? 'verso il vento' : 'sottovento'}`,
       `Scarroccio ${Math.abs(leeway(s)).toFixed(0)}°   Timone ${s.rudder.toFixed(0)}°`,
-      `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? kiteText(s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? kiteText('   ·   SPI IN AMMAINATA') : ''}${Spec.dinghy ? '' : `   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`}`,
+      `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? kiteText(s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? kiteText('   ·   SPI IN AMMAINATA') : ''}${Spec.cbLift ? `   ·   deriva ${boardText(s).toLowerCase()}` : `   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`}`,
       next,
       lap,
       ...(sim.lastMob !== null ? [`Uomo a mare: recuperato in ${clock(sim.lastMob)}`] : []),
@@ -227,7 +227,7 @@ export class HUD {
   /** Sui telefoni i tasti diventano i nomi dei pulsanti. */
   keyless(t) {
     if (!this.touch) return t;
-    return t.replace(/ \(Z\)/i, ' (RIDUCI)').replace(/ \(X\)/i, ' (AUMENTA)').replace(/ \(SPAZIO\)/i, '').replace(/ \(K\)/i, '').replace(/ \(Y\)/i, '').replace(/ \(E\)/i, '').replace(/ \(U\)/i, '').replace(/ \([0.]\)/, '').replace(/ \([89]\)/, '').replace(/ \([QAWS]\)/g, '').replace(/ \(T\)/, ' (VELE AUTO)');
+    return t.replace(/ \(Z\)/i, Spec.cbLift ? '' : ' (RIDUCI)').replace(/ \(X\)/i, Spec.cbLift ? '' : ' (AUMENTA)').replace(/ \(SPAZIO\)/i, '').replace(/ \(K\)/i, '').replace(/ \(Y\)/i, '').replace(/ \(E\)/i, '').replace(/ \(U\)/i, '').replace(/ \([0.]\)/, '').replace(/ \([89]\)/, '').replace(/ \([QAWS]\)/g, '').replace(/ \(T\)/, ' (VELE AUTO)');
   }
 
   /** Comandi a dito: posizione della barra, scotte, pulsanti che cambiano scritta, dati essenziali. */
@@ -247,6 +247,8 @@ export class HUD {
       Object.assign($('tJibIdeal').style, { left: `${(1 - ideal.jib) * 100}%`, display: show });
     }
     HUD.put('tTrim', sim.autoTrim ? 'VELE AUTO' : 'VELE MAN.').classList.toggle('on', !sim.autoTrim);
+    HUD.put('tReefIn', Spec.cbLift ? 'ALZA DERIVA' : 'RIDUCI').classList.toggle('on', !!Spec.cbLift && s.cbSet > 0);
+    HUD.put('tReefOut', Spec.cbLift ? 'GIÙ DERIVA' : 'AUMENTA');
     HUD.put('tBando', s.bando ? 'RIPRENDI LE SCOTTE' : 'VELE IN BANDO').classList.toggle('on', s.bando);
     HUD.put('tBack', s.backMain ? 'MOLLA IL BOMA' : 'SCONTRA RANDA').classList.toggle('on', !!s.backMain);
     // pulsanti che servono solo in certe andature: spi dal traverso in giu', farfalla in poppa, randa scontrata da fermi

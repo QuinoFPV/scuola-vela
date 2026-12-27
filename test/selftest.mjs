@@ -2,7 +2,7 @@
 // Uso: node test/selftest.mjs
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee, Spec, useSpec } from '../js/physics.js';
+import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee, Spec, useSpec, leeway } from '../js/physics.js';
 import { pierFix, pierLuff, hullTouch } from '../js/pier.js';
 import { Lake } from '../js/lake.js';
 import { Simulation, Coach, COURSE, WINDS, MOB, mobPlan, GAV, gavPlan, CALL } from '../js/sim.js';
@@ -772,6 +772,38 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   } else check(!sail(30, 150, crash).boat.cap && !sail(30, 60).boat.cap, 'con la chiglia non si scuffia');
 }
 
+// deriva mobile del 470: di bolina serve tutta giu', in poppa a meta' si va un filo di piu', in abbattuta la barca inciampa
+// meno; pesca meno con la deriva su; da scuffiati con la deriva su la si tira fuori e ci vuole di piu'; le altre hanno la chiglia
+{
+  const run = (cb, twa, secs = 40, kn = 15) => {
+    const sm = new Simulation(lake);
+    sm.settings.gusts = false; sm.settings.windIndex = WINDS.findIndex((x) => x[1] === kn); sm.reset(); sm.wind.shifts = false; sm.autoTrim = true;
+    Object.assign(sm.boat, { heading: norm360(sm.wind.baseDir - twa), u: 4, mainSide: -1, jibSide: -1, cb, cbSet: cb });
+    for (let t = 0; t < secs; t += 1 / 30) { sm.boat.pos = { ...lake.center }; sm.update(1 / 30, { tillerTarget: clamp(norm180(twaOf(sm.boat) - twa) * 1.2 - sm.boat.r * 0.8, -25, 25) }); }
+    return sm;
+  };
+  const vmgOf = (sm) => speedKn(sm.boat) * Math.cos((Math.abs(twaOf(sm.boat)) + Math.abs(leeway(sm.boat))) * Math.PI / 180);
+  const has = (sm, re) => Coach.tips(sm.boat, lake).some(([t]) => re.test(t));
+  if (D470) {
+    const [d0, d5, d1] = [0, 0.5, 1].map((c) => run(c, 45)), [p0, p5] = [0, 0.5].map((c) => run(c, 165));
+    check(vmgOf(d0) > vmgOf(d5) && vmgOf(d5) > vmgOf(d1) * 1.4 && Math.abs(leeway(d1.boat)) > 20, `di bolina la deriva serve: VMG ${f1(vmgOf(d0))} giù, ${f1(vmgOf(d5))} a metà, ${f1(vmgOf(d1))} tutta su (scarroccio ${f0(Math.abs(leeway(d1.boat)))}°)`);
+    check(speedKn(p5.boat) > speedKn(p0.boat) && speedKn(p5.boat) < speedKn(p0.boat) * 1.05, `in poppa con la deriva a metà ${speedKn(p5.boat).toFixed(2)} kn invece di ${speedKn(p0.boat).toFixed(2)}`);
+    check(has(d5, /tutta giù/) && !has(d0, /deriva va tutta/) && has(p0, /deriva a metà/) && !has(p5, /deriva a metà/), "l'istruttore dice quando alzarla e quando abbassarla");
+    const sm = run(0, 90, 1);
+    sm.centreboard(1); const half = sm.boat.cbSet; sm.centreboard(1); sm.centreboard(1); const stop = sm.message; for (let i = 0; i < 90; i++) sm.update(1 / 30, {});
+    check(half === 0.5 && sm.boat.cb === 1 && /GIÀ/.test(stop), 'due tocchi per alzarla tutta, in meno di 3 secondi');
+    // in due profondita': con un metro di fondo si passa solo con la deriva su
+    const shallow = (cb) => { const q = run(cb, 90, 1), real = q.lake; q.lake = Object.create(real, { depth: { value: () => 1 } }); q.checkGround(); q.lake = real; return q.stats.aground; };
+    check(shallow(0) === 1 && shallow(1) === 0, 'con un metro di fondo la deriva giù tocca, tutta su no');
+    const right = (cb) => { const q = run(cb, 90, 1); q.settings.capsize = true; q.boat.heelRate = 250; let t = 0; for (; t < 60 && !(t > 1 && !q.boat.cap); t += 1 / 30) { if (q.boat.cap === 1 && q.boat.capT > 4) q.right(); q.update(1 / 30, {}); } return [t, q.boat.cb]; };
+    const [a, b] = [right(0), right(1)];
+    check(b[0] > a[0] + 2 && b[0] < a[0] + 10 && b[1] === 0, `scuffiati con la deriva su si tira fuori prima di salirci: ${f0(b[0])} s invece di ${f0(a[0])}`);
+  } else {
+    const sm = run(0, 60, 1); sm.centreboard(1);
+    check(sm.boat.cbSet === 0 && /CHIGLIA/.test(sm.message), 'con la chiglia non si alza niente');
+  }
+}
+
 // microfono: i comandi capiti nelle frasi, anche mentre arrivano a pezzi; l'eco delle voci del gioco non comanda;
 // detta a voce la chiamata non la ripete il timoniere; le scotte a voce
 {
@@ -784,7 +816,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     ['issa lo spi', 'spiUp'], ['ammaina lo spinnaker', 'spiDown'], ['farfalla', 'wingOn'], ['togli la farfalla', 'wingOff'],
     ['scontra la randa', 'backOn'], ['molla il boma', 'backOff'], ['fiocco in cappa', 'cappaOn'], ['libera il fiocco', 'cappaOff'],
     ['Uomo a mare!', 'mob'], ['prendi il gavitello', 'gav'], ['molla il gavitello', 'gavOff'],
-    ['prendi una mano di terzaroli', 'reefIn'], ['raddrizza la barca', 'right'], ['raddrizziamo', 'right'], ['riduci la tela', 'reefIn'], ['sciogli i terzaroli', 'reefOut'],
+    ['prendi una mano di terzaroli', 'reefIn'], ['raddrizza la barca', 'right'], ['raddrizziamo', 'right'], ['alza la deriva', 'boardUp'], ['deriva a metà', 'boardHalf'], ['giù la deriva', 'boardDown'], ['abbassa la deriva', 'boardDown'], ['riduci la tela', 'reefIn'], ['sciogli i terzaroli', 'reefOut'],
     ['vele manuali', 'manual'], ['vele automatiche', 'auto'],
     ['cazza la randa', 'sheet:main:-0.15'], ["lasca un po' il fiocco", 'sheet:jib:0.07'], ['cazza tutto', 'sheet:both:-1'],
     ['cazza la randa a ferro', 'sheet:main:-1'], ['molla la randa', 'sheet:main:0.3'], ['lascia', ''], ['il vento sta calando', ''],
@@ -970,6 +1002,17 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       if (st === 'ABBATTI' || st === 'NUOVE MURE') return helm(sm, -128);
       return toward(sm, add(M, mul(dirVec(bearing(sub(M, b.pos)) + 90), 10)));
     },
+    // scuffia: deriva a meta', abbattuta chiamata, si aspetta la scuffia dell'istruttore, si raddrizza e si riparte
+    scuffia: (sm, run, m) => {
+      const st = run.step.title, b = sm.boat, sg = Math.sign(twaOf(b)) || 1;
+      if (st === 'DERIVA A METÀ' && !b.cbSet) sm.centreboard(1);
+      if (st === 'PRONTI AD ABBATTERE?' && !sm.call) sm.announce('gybe');
+      if (st === 'RADDRIZZA' && b.cap === 1) sm.right();
+      if (st === 'RIPARTI' && b.bando) sm.toggleBando();
+      if (st === 'ABBATTI PIANO') return helm(sm, -140);
+      if (st === 'BOLINA') return helm(sm, 45 * sg);
+      return helm(sm, (st === 'TRAVERSO' || st === 'RIPARTI' ? 90 : 135) * sg);
+    },
     // le boe: punta 10 m a destra della prossima boa, cosi' la lascia a sinistra e le gira intorno
     boe: (sm, run) => {
       const b = sm.boat, M = sm.marks[sm.nextMark];
@@ -1003,7 +1046,6 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   }
   // il gennaker, sempre col J/70, sui due laghi e coi due venti; chi gira la boa con la vela ancora su perde una stella
   {
-    const now = Spec.gennaker;
     useSpec('j70');
     for (const lk of [lake, lakeD]) for (const windFrom of [0, 1]) {
       const { run, sm, t } = lesson2('gennaker', windFrom, null, lk);
@@ -1015,7 +1057,20 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     const { run, sm } = lesson2('gennaker');
     pilots.gennaker = lateMemo;
     check(run.done && run.stars === 2 && sm.stats.kiteAtMark === 1, `boa di poppa girata col gennaker ancora su: ${run.stars} stelle`);
-    if (!now) useSpec('protagonist');
+    useSpec(BOAT);                               // col 470 qui si finiva con la Protagonist
+  }
+  // la scuffia, sempre col 470, sui due laghi e coi due venti: quella fatta dall'istruttore non conta, un'altra si'
+  {
+    useSpec('d470');
+    for (const lk of [lake, lakeD]) for (const windFrom of [0, 1]) {
+      const { run, sm, t } = lesson2('scuffia', windFrom, null, lk);
+      check(run.done && run.stars === 3 && t < run.def.par * 0.7 && sm.stats.capsizes === 1 && !sm.stats.aground,
+        `lezione «${run.def.title}», ${lk === lake ? 'Iseo' : 'Dongo'}, vento ${windFrom ? 'da nord' : 'da sud'}: ${run.steps.length} tappe in ${f0(t)} s, ${run.stars ?? 0} stelle${run.done ? '' : ` (ferma a ${run.step.title})`}${run.errors(sm).map(([l, n]) => `, ${n} ${l}`).join('')}`);
+    }
+    let again = false;
+    const { run, sm } = lesson2('scuffia', 0, (q, r) => { if (r.step.title === 'BOLINA' && !again) { again = true; q.boat.heelRate = 300; } if (again && q.boat.cap === 1) q.right(); if (again && !q.boat.cap && !q.boat.board && q.boat.bando) q.toggleBando(); });
+    check(run.done && run.stars === 2 && sm.stats.capsizes === 2, `una seconda scuffia in lezione conta: ${run.stars} stelle`);
+    useSpec(BOAT);
   }
   // prua al vento apposta non e' un errore; annullato il salvagente (INVIO) l'istruttore lo ributta e si ricomincia da li'
   const pr = lesson2('prua');
@@ -1049,7 +1104,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     const n1 = put(add(B[0], { x: 0, y: 12 }), 90), n2 = put(add(B[0], { x: 0, y: 6 }), 90), brushed = heard('SFIORATE');
     const n3 = put(add(B[0], { x: 0, y: 300 }), 90);
     put(add(B[0], { x: 0, y: 12 }), 180, 3);
-    let gap = 1e9; for (let i = 0; i < 300; i++) { st.boat.heading = 180; st.boat.u = Math.max(1, st.boat.u); st.update(1 / 60, {}); gap = Math.min(gap, len(sub(add(st.boat.pos, mul(dirVec(st.boat.heading), 3.75)), B[0]))); if (st.message.includes('URTATO')) break; }
+    let gap = 1e9; for (let i = 0; i < 300; i++) { st.boat.heading = 180; st.boat.u = Math.max(2.2, st.boat.u); st.update(1 / 60, {}); gap = Math.min(gap, len(sub(add(st.boat.pos, mul(dirVec(st.boat.heading), 3.75)), B[0]))); if (st.message.includes('URTATO')) break; }
     const sm2 = new Simulation(lake), gapMark = Math.min(...[0, 1].flatMap((k) => { sm2.settings.windFrom = k; sm2.reset(); return sm2.marks.map((q) => len(sub(q, B[0]))); }));
     check(found && n0 === 0 && warned && n1 === 0 && n2 === 1 && brushed && n3 === 1 && st.message.includes('URTATO') && st.stats.stationHits >= 2 && lake.depth(B[0]) > 25 && gapMark > 200 && !lakeD.station,
       `Toline: madonnina trovata a 75 m senza toccare il fondo; boe dell'Universita': avviso a 60 m, a 12 m niente, sfiorate a 6 m, urtate di prua; ${f0(lake.depth(B[0]))} m di fondo, a ${f0(gapMark)} m dalla boa di regata piu' vicina`);

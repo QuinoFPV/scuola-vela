@@ -1,8 +1,7 @@
 // Simulazione: barca, vento, onde, boe, moviola, messaggi e consigli dell'istruttore.
 import {
   Wind, newBoat, copyBoat, step, idealSheets, Spec, norm180, norm360, rad, deg, clamp, dirVec, len, sub, add, mul,
-  speedKn, twaOf, stormJib, byLee, bearing, KNOT, kiteText,
-} from './physics.js';
+  speedKn, twaOf, stormJib, byLee, bearing, KNOT, kiteText, draftOf, boardText } from './physics.js';
 import { pierCommand, pierHold, pierTip, touchDocks, checkPier } from './pier.js';
 
 /** Le onde del lago (le stesse dello shader dell'acqua, per far galleggiare barca e boe). */
@@ -207,6 +206,16 @@ export class Simulation {
 
   /** Riduce (+1) o aumenta (-1) la tela: 1 mano, 2 mani, 2 mani + tormentina. Durante la manovra
    *  la vela interessata sbatte (la randa per i terzaroli, il fiocco per la tormentina). */
+  /** Deriva mobile del 470: +1 la alza, -1 la abbassa, di mezza corsa alla volta. */
+  centreboard(d, all = false) {
+    const b = this.boat;
+    if (this.replay !== null || this.capsized()) return;
+    if (!Spec.cbLift) { this.say('QUESTA BARCA HA LA CHIGLIA: NON SI ALZA', 'info'); return; }
+    const to = all ? (d > 0 ? 1 : 0) : clamp(Math.round(b.cbSet * 2 + d) / 2, 0, 1);
+    if (to === b.cbSet) { this.say(`LA DERIVA È GIÀ ${boardText(b)}`, 'info'); return; }
+    b.cbSet = to;
+    this.say(`DERIVA ${boardText(b)}` + (to && Math.abs(twaOf(b)) < 75 ? ': DI BOLINA SI SCARROCCIA' : ''), 'info');
+  }
   reef(d) {
     const b = this.boat;
     if (this.replay !== null) return;
@@ -765,15 +774,15 @@ export class Simulation {
     this.events.push({ type: 'shrine' });
   }
 
-  /** Chiglia (1,9 m) sul fondo o prua sulla riva: la barca si ferma. */
+  /** Chiglia (1,9 m) o deriva sul fondo, o prua sulla riva: la barca si ferma. */
   checkGround() {
     const b = this.boat, lake = this.lake, fwd = dirVec(b.heading);
     const keel = lake.depth(b.pos), bow = lake.depth(add(b.pos, mul(fwd, Spec.bowAt - 0.15))), stern = lake.depth(sub(b.pos, mul(fwd, Spec.bowAt - 0.15)));
-    const hit = keel < 1.9 || (b.u > 0 && bow < 0.6) || (b.u < 0 && stern < 0.6);
+    const need = draftOf(b), hit = keel < need || (b.u > 0 && bow < 0.6) || (b.u < 0 && stern < 0.6);
     if (hit) {
-      if (!this.aground) { this.say('IN SECCA! LA CHIGLIA HA TOCCATO IL FONDO', 'bad', true); this.events.push({ type: 'ground' }); this.stats.aground++; }
+      if (!this.aground) { this.say(Spec.cbLift ? (b.cbSet < 1 ? 'IN SECCA! LA DERIVA TOCCA IL FONDO: ALZALA (Z)' : 'IN SECCA! LA PALA TOCCA IL FONDO') : 'IN SECCA! LA CHIGLIA HA TOCCATO IL FONDO', 'bad', true); this.events.push({ type: 'ground' }); this.stats.aground++; }
       this.aground = true;
-      if (keel < 1.9) b.u = bow > stern ? Math.max(b.u, 0) * 0.97 : Math.min(b.u, 0) * 0.97;
+      if (keel < need) b.u = bow > stern ? Math.max(b.u, 0) * 0.97 : Math.min(b.u, 0) * 0.97;
       else b.u = 0;
       b.v *= 0.9; b.r *= 0.9;
     } else this.aground = false;
@@ -897,6 +906,7 @@ export const Coach = {
   /** Scuffia: cosa succede e cosa fare, passo per passo. */
   capTip(s) {
     if (s.board > 0) return ['Barca dritta: si risale a bordo con le scotte in bando. Riprendile (SPAZIO) e riparti piano, camminando esce l\'acqua', 'good'];
+    if (s.cap === 2 && s.swim > 0.5 && s.cb > 0.1) return ['La deriva era su: prima la si tira fuori dalla scassa, altrimenti non c\'è niente su cui salire', 'info'];
     if (s.cap === 2) return s.swim < 1
       ? ['Chi timona nuota intorno alla poppa e sale sulla deriva; l\'altra persona tiene la prua verso il vento', 'info']
       : ['Piedi sulla deriva e peso tutto indietro: prima la vela si stacca dall\'acqua, poi la barca viene su di colpo', 'info'];
@@ -988,6 +998,12 @@ export const Coach = {
       out.push([s.reef < 2 ? 'Vento forte: prendi una mano di terzaroli (Z)' : 'Ancora troppo vento: metti la tormentina al posto del fiocco (Z)', 'warn']);
     } else if (stormJib(s) && s.tws < 16 && !busy) out.push(['Il vento è calato: togli la tormentina e rimetti il fiocco (X)', 'info']);
     else if (s.reef > 0 && s.reef < 3 && s.tws < 9 && !busy) out.push(['Poco vento: sciogli i terzaroli per avere più tela (X)', 'info']);
+    // deriva mobile: giu' di bolina, a meta' dal lasco in poi
+    if (Spec.cbLift && !s.bando && !gav && !pier && !mob) {
+      if (twa < 70 && s.cbSet > 0.1) out.unshift(['Di bolina la deriva va tutta giù (X): così la barca scarroccia di lato', 'bad']);
+      else if (twa < 100 && s.cbSet > 0.9) out.push(['Al traverso la deriva tutta su è troppo: abbassala a metà (X)', 'warn']);
+      else if (twa > 115 && s.cbSet < 0.1) out.push(['Alza la deriva a metà (Z): in abbattuta la barca inciampa meno', 'info']);
+    }
     // spinnaker: quando issarlo, quando si chiude, quando e' troppo
     if (s.spi && s.spiUp > 0.8 && s.spiLuff > 0.5 && !s.bando) out.unshift(["Lo spi si chiude: sei troppo all'orza, poggia o ammainalo (E)", 'bad']);
     else if (s.spi && s.tws > 21 && twa < 125) out.push(['Vento forte al lasco con lo spi: rischio di straorzata, poggia o ammaina (E)', 'warn']);
@@ -1001,8 +1017,8 @@ export const Coach = {
     if (pier) out.unshift(pierTip(s, pier));
     if (byLee(s) > 1) out.unshift(['False mure: la randa è dalla parte del vento, rischio di abbattuta involontaria. Orza un poco o abbatti', 'bad']);
     if (Math.abs(s.rudder) > 22 && Math.abs(kn) > 1) out.push(['Tanto timone frena la barca: correzioni più dolci', 'info']);
-    if (lake.depth(add(s.pos, mul(dirVec(s.heading), atPier ? 9 : 25))) < 2.5 && s.u > 0.5) out.unshift(['Attenzione, bassofondale davanti: vira o poggia subito', 'bad']);
-    else if (lake.depth(s.pos) < 2.2) out.unshift(["In secca: barra al centro, lasca le vele e fatti scadere all'indietro", 'bad']);
+    if (lake.depth(add(s.pos, mul(dirVec(s.heading), atPier ? 9 : 25))) < draftOf(s) + 0.6 && s.u > 0.5) out.unshift(['Attenzione, bassofondale davanti: vira o poggia subito', 'bad']);
+    else if (lake.depth(s.pos) < draftOf(s) + 0.3) out.unshift(["In secca: barra al centro, lasca le vele e fatti scadere all'indietro", 'bad']);
     if (!out.length) out.push(['Barca regolata bene: mantieni la rotta', 'good']);
     return out.slice(0, 3).map(([t, tone]) => [kiteText(t), tone]);
   },

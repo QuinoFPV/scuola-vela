@@ -13,6 +13,9 @@ const PHRASES = [
   ['goGybe', / (?:abbatt[oiò]|abbattiamo|a batto|strambo|stramba|strambò|strombo)(?= )/g],
   ['bandoOff', / riprend\S* (?:le )?scotte(?= )/g],
   ['bandoOn', / (?:(?:vele|scotte) )?in bando| molla tutto| (?:lascia|libera|molla) (?:andare )?(?:tutte )?(?:le )?scotte(?= )/g],
+  ['boardHalf', / (?:deriva a metà|mezza deriva)(?= )/g],
+  ['boardDown', / (?:(?:tutta )?giù|abbass\S*|cala\S*|butta giù) (?:tutta )?(?:la )?deriva(?= )/g],
+  ['boardUp', / (?:alz\S*|tira(?:mo|te)? su|su) (?:tutta )?(?:la )?deriva(?= )/g],
   ['spiDown', / (?:ammain\S*|giù|abbassa|cala) (?:lo |il )?(?:spi|spy|spinnaker|[gj]en+a[ck]+er)\S*/g],
   ['spiUp', / (?:issa\S*|isso|alza|tira su|su) (?:lo |il )?(?:spi|spy|spinnaker|[gj]en+a[ck]+er)\S*/g],
   ['wingOff', / (?:togli|leva|via) (?:la )?farfalla/g],
@@ -41,6 +44,7 @@ const SHEET = / (cazz\S*|caccia|lasc\S*|molla)(?: (un po|un poco|poco|pochino|le
 const VOCAB = new Set(('pronti virare abbattere battere abbatto abbatti strambare viro vira strambo stramba vele scotte bando molla tutto lascia libera andare riprendi '
   + 'ammaina issa alza spi spinnaker gennaker farfalla togli leva scontra randa boma collo scontrata fiocco cappa mettiti uomo mare '
   + 'gavitello prendi rientro rientriamo base terzaroli mano mani sciogli aumenta tela riduci meno più fai facciamo manuali '
+  + 'deriva abbassa giù metà mezza '
   + 'attracco attracchiamo accosta pontile ormeggi cime cima '
   + 'automatiche cazza lasca caccia poco pochino bene ferro genoa vai andiamo').split(' '));
 

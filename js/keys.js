@@ -94,7 +94,9 @@ export class KeyPanel {
     else this.set('Digit9', c?.kind === 'tack' ? (c.ready ? 'ORA VIRA!' : 'ASPETTA…') : 'PRONTI A VIRARE?', c?.kind === 'tack', busy || quiet);
     this.set('Digit8', c?.kind === 'gybe' ? (c.ready ? 'ORA ABBATTI!' : 'ASPETTA…') : quiet ? 'RANDA AL CENTRO' : 'PRONTI AD ABBATTERE?', c?.kind === 'gybe', busy || (quiet && !sim.autoTrim));
     this.set('Space', s.bando ? 'RIPRENDI SCOTTE' : 'VELE IN BANDO', !!s.bando && !s.cap, !!s.cap);
-    for (const [code, name] of [['KeyZ', 'RIDUCI VELE'], ['KeyX', 'AUMENTA VELE']]) this.set(code, name, false, !!Spec.dinghy);       // il 470 non ha terzaroli
+    // il 470 non ha terzaroli: gli stessi due tasti muovono la deriva
+    if (Spec.cbLift) { this.set('KeyZ', 'ALZA DERIVA', s.cbSet > 0, !!s.cap || s.cbSet === 1); this.set('KeyX', 'ABBASSA DERIVA', false, !!s.cap || s.cbSet === 0); }
+    else { this.set('KeyZ', 'RIDUCI VELE'); this.set('KeyX', 'AUMENTA VELE'); }
     this.set('KeyT', sim.autoTrim ? 'VELE AUTO' : 'VELE MANUALI', !sim.autoTrim);
     this.set('KeyE', kiteText(s.spi ? 'AMMAINA SPI' : 'ISSA SPI'), !!s.spi, !!s.cap || (!s.spi && twa <= 75));
     const ex = exerciseKey(sim, lesson);

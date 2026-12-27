@@ -192,6 +192,33 @@ const gennaker = () => [
   { title: 'BOLINA STRETTA', text: 'Bolina stretta col fiocco, sopra i 3 nodi.', hold: 3, check: (s) => pos(s) === 'BOLINA STRETTA' && kn(s) > 3 },
 ];
 
+/** Scuffia, col 470: come si evita (deriva a meta' e abbattuta chiamata) e come si esce. La scuffia la fa l'istruttore dal
+ *  gommone, come a scuola: non conta come errore; se poi se ne fanno altre, quelle si'. */
+const capsizing = () => [
+  { title: 'TRAVERSO', text: 'Traverso, con la barca piatta: è il peso di chi è a bordo che la tiene su.', hold: 5, check: (s) => pos(s) === 'TRAVERSO' && Math.abs(s.boat.heel) < 15 },
+  { title: 'DERIVA A METÀ', text: 'Poggia al lasco e alza la deriva a metà (Z): se è tutta giù, in abbattuta la barca ci inciampa sopra e si sdraia.', hold: 3,
+    check: (s) => twa(s) > 115 && s.boat.cbSet > 0.1 && s.boat.cbSet < 0.9 },
+  { title: 'PRONTI AD ABBATTERE?', text: 'Il boma che passa di colpo è la causa più comune di scuffia. Avvisa: «pronti ad abbattere?» (8) e aspetta il «pronti!».',
+    check: (s) => s.call?.kind === 'gybe' && s.call.ready },
+  { title: 'ABBATTI PIANO', text: 'Randa al centro: poggia piano e il boma passa senza strappi.',
+    start: (s, r) => { r.mark = s.stats.gybes; }, check: (s, r) => s.stats.gybes > r.mark },
+  { title: 'SCUFFIA DI PROVA', text: 'Adesso ti sdraio io la barca, dal gommone. Niente paura: tieni una mano sulla scotta e resta attaccato allo scafo.',
+    start: (s, r) => { r.pushAt = s.time + 7; r.mine = false; },
+    check: (s, r) => {
+      const b = s.boat;
+      if (!b.cap && !r.mine && s.time > r.pushAt) { r.mine = true; r.stats0.capsizes++; }
+      if (!b.cap && r.mine) b.heelRate = (b.awa >= 0 ? -1 : 1) * 70;        // tira l'albero sottovento finche' va giu'
+      return b.cap === 1 && Math.abs(b.heel) > 80;
+    } },
+  { title: 'TUTTI A GALLA?', text: 'Prima cosa: contarsi. Tutti a galla e attaccati alla barca, che non affonda e si vede da lontano.', hold: 5, check: (s) => s.boat.cap > 0 },
+  { title: 'RADDRIZZA', text: 'Raddrizzala (9): uno tira fuori la deriva, ci sale e si butta indietro, l\'altra persona tiene la prua verso il vento.', check: (s) => !s.boat.cap },
+  { title: 'SI RISALE', text: 'Dritta! Lascia le vele in bando mentre si risale a bordo.', check: (s) => !s.boat.cap && !s.boat.board },
+  { title: 'RIPARTI', text: 'Riprendi le scotte (SPAZIO) e vai al traverso, sopra i 3 nodi: camminando esce l\'acqua.', hold: 4,
+    check: (s) => !s.boat.cap && !s.boat.bando && kn(s) > 3 },
+  { title: 'BOLINA', text: 'Deriva tutta giù (X) e su di bolina: senza deriva la barca scarroccia e basta.', hold: 5,
+    check: (s) => pos(s).startsWith('BOLINA') && s.boat.cb < 0.1 && kn(s) > 3 },
+];
+
 /** Le lezioni. boat: la barca (spec) con cui si fa, se non va bene una qualsiasi; key: il tasto, dopo la nona; wind in nodi; twa andatura di partenza in acqua libera, davanti al centro del lago, o place(sim) dove
  *  parte la barca; par il tempo per le tre stelle (secondi); ignore gli errori che nella lezione si fanno apposta;
  *  lost(sim) vero se l'esercizio e' stato annullato (si ricomincia dalla tappa restart). */
@@ -216,6 +243,8 @@ export const LESSONS = [
     wind: 10, twa: 60, par: 180, steps: docking, place: placeForPier, ignore: ['irons'], lost: (s) => !s.pier && !s.pierLeft, restart: 0 },
   { id: 'gennaker', title: 'Il gennaker', goal: 'Sul J/70: issata al lasco, abbattuta chiamata e ammainata prima della boa di poppa.',
     wind: 10, twa: 110, par: 240, steps: gennaker, place: placeForGennaker, boat: 'j70', key: 'G' },
+  { id: 'scuffia', title: 'La scuffia', goal: 'Sul 470: come si evita in abbattuta, come si raddrizza la barca e come si riparte.',
+    wind: 15, twa: 90, par: 180, steps: capsizing, boat: 'd470', key: 'S' },
 ];
 
 /** I voti salvati: { id: { stars, time } }. */

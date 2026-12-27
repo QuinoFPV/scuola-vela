@@ -20,6 +20,7 @@ export const KNOT = 0.514444;
  *  (mediana di 16 certificati, windregatta.com): con 6-16 nodi le velocita' stanno entro pochi per cento. */
 const PROTAGONIST = {
   length: 7.5, mass: 1090, mainArea: 18.8, jibArea: 15.9,
+  draft: 1.9,                                    // metri di fondo che servono
   ceHeight: 3.6, clrDepth: 0.9, mainX: -0.55, jibX: 1.5,
   mainMin: 3, mainMax: 85, jibMin: 9, jibMax: 100,
   rudderMax: 35, hullSpeed: 3.45,
@@ -107,9 +108,13 @@ const D470 = {
   backHold: 350, mainMin: 1.351,
   // leggera com'e', prua al vento si ferma in due o tre lunghezze: misurato come per le altre
   mobStop: 15, coast: [0.000374, 2.3, 0.081], coastFree: [0.0028, 1.9, 0.0847],
+  // deriva mobile, tutta su: quanto si perde di portanza (resta lo scafo), quanto cresce la resistenza indotta, quanto attrito si
+  // risparmia (0,6 m2 bagnati), braccio sotto l'acqua, sgambetto nell'abbattuta di colpo; cbRate: tutta la corsa in 2,5 s
+  cbLift: 0.82, cbInduced: 2.5, cbDrag: 1.1, cbClr: 0.33, cbTrip: 0.45, cbRate: 0.4,
+  draft: 1.15, draftUp: 0.7,                     // pescaggio con la deriva giu' e su (sotto resta la pala del timone)
   // scuffia: gradi al secondo di sbandata per un'abbattuta di colpo (per nodo al quadrato), gradi oltre i quali non si torna indietro, secondi prima di rovesciarsi del tutto, secondi per arrivare sulla deriva
   gybeKick: 0.4, capAt: 50, turtleAfter: 40, swimTime: 7,
-  gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]], pierLuff: [[6, 11], [10, 10], [15, 8], [20, 7], [30, 6]],
+  gavLuff: [[6, 11], [10, 11], [15, 10], [20, 8], [30, 6]], pierLuff: [[6, 11], [10, 10], [15, 8], [20, 6], [30, 5]],
 };
 const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
@@ -126,6 +131,10 @@ export function kiteText(t) {
   return t.replace(/\bcon lo spi\b/g, 'col gennaker').replace(/\bCON LO SPI\b/g, 'COL GENNAKER')
     .replace(/\blo spi\b/g, 'il gennaker').replace(/\bLo spi\b/g, 'Il gennaker').replace(/\bLO SPI\b/g, 'IL GENNAKER').replace(/\bSPI\b/g, 'GENNAKER');
 }
+/** Metri di fondo che servono: col 470 dipende da quanto e' su la deriva. */
+export const draftOf = (s) => Spec.cbLift ? Spec.draft + (Spec.draftUp - Spec.draft) * s.cb : Spec.draft;
+/** La deriva mobile, a parole. */
+export const boardText = (s) => s.cbSet > 0.9 ? 'TUTTA SU' : s.cbSet > 0.1 ? 'A METÀ' : 'TUTTA GIÙ';
 /** Riduzioni possibili: 0 randa piena, 1 e 2 mani di terzaroli, 3 = due mani + tormentina. */
 export const SAIL_PLANS = ['randa piena', '1 mano di terzaroli', '2 mani di terzaroli', '2 mani + tormentina'];
 export const mainReefs = (s) => Spec.dinghy ? 0 : clamp(s.reef, 0, 2);
@@ -219,7 +228,7 @@ export function newBoat() {
     mainSheet: 0.4, jibSheet: 0.4, mainAngle: 30, jibAngle: 25, mainSide: 1, jibSide: 1,
     mainAlpha: 0, jibAlpha: 0, mainLuff: 0, jibLuff: 0, crew: 0, reef: 0, reefTimer: 0, jibTimer: 0, bando: false,
     backMain: 0, mainBacked: false, backAng: 0, mainPush: 0, farfalla: false, jibBlanket: 0,
-    spi: 0, spiUp: 0, spiSide: 1, spiGybe: 0, spiLuff: 0, jibFurl: 0, broaching: false, capOn: false, cap: 0, capSide: 1, capT: 0, swim: 0, board: 0, water: 0, cappa: 0, jibBacked: false, jibAback: 0,
+    spi: 0, spiUp: 0, spiSide: 1, spiGybe: 0, spiLuff: 0, jibFurl: 0, broaching: false, capOn: false, cap: 0, capSide: 1, capT: 0, swim: 0, board: 0, water: 0, cb: 0, cbSet: 0, cappa: 0, jibBacked: false, jibAback: 0,
     twd: 0, tws: 10, awa: 0, aws: 10, drive: 0, time: 0,
   };
 }
@@ -337,7 +346,12 @@ function capsized(s, wind, dt) {
   let rate, turn = 0;
   if (s.cap === 1) rate = clamp(((s.capT > Spec.turtleAfter ? 172 : 93) - a) * 1.6, -30, s.capT > Spec.turtleAfter ? 6 : 50);
   else {
-    s.swim = Math.min(1, s.swim + dt / Spec.swimTime);
+    // con la deriva su non c'e' niente su cui salire: prima la si tira fuori dalla scassa
+    const out = s.cb < 0.1, before = s.swim;
+    s.cbSet = 0;
+    if (s.swim > 0.5 && s.cb) s.cb = Math.max(0, s.cb - dt * 0.16);
+    s.swim = Math.min(out ? 1 : Math.max(before, 0.74), s.swim + dt / Spec.swimTime);
+    if (s.swim === 1 && before < 1) s.capT = Spec.swimTime;
     rate = s.swim < 1 ? 0 : a > 100 ? -9 : a > 65 ? -8 : -30;           // prima si stacca piano la vela dall'acqua, poi viene su di colpo
     turn = clamp(norm180(s.twd + side * 50 - s.heading) * 0.6, -12, 12);
   }
@@ -345,7 +359,7 @@ function capsized(s, wind, dt) {
   s.heading = norm360(s.heading + s.r * dt);
   s.heelRate += (side * rate - s.heelRate) * Math.min(1, dt * 2.5);
   s.heel += s.heelRate * dt;
-  if (s.cap === 2 && Math.abs(s.heel) < 14) { Object.assign(s, { cap: 0, swim: 0, board: 1, water: 1, crew: 0 }); s.heelRate *= 0.3; events.push({ type: 'righted' }); }
+  if (s.cap === 2 && Math.abs(s.heel) < 14) { Object.assign(s, { cap: 0, swim: 0, board: 1, water: 1, crew: 0, cb: 0 }); s.heelRate *= 0.3; events.push({ type: 'righted' }); }
   return events;
 }
 
@@ -354,6 +368,9 @@ export function step(s, wind, dt) {
   if (s.cap) return capsized(s, wind, dt);
   const events = [];
   s.time += dt;
+  // deriva mobile: 0 tutta giu', 1 tutta su; le barche con la chiglia restano a 0
+  if (s.cb !== s.cbSet) s.cb += clamp(s.cbSet - s.cb, -Spec.cbRate * dt, Spec.cbRate * dt);
+  const cb = Spec.cbLift ? s.cb : 0, clr = cb ? Spec.clrDepth - cb * Spec.cbClr : Spec.clrDepth;
   const w = wind.at(s.pos);
   s.twd = w.dir;
   s.tws = w.speed;
@@ -383,7 +400,7 @@ export function step(s, wind, dt) {
       events.push({ type: 'gybe', violent });
       // sulla deriva il boma che passa di colpo la sdraia sottovento, tanto piu' quanto piu' vento c'e' (e il peso e' ancora
       // dalla parte sbagliata); sulle barche con la chiglia e' solo uno strattone
-      if (violent && Spec.gybeKick) { s.heelRate += newMainSide * Math.min(220, s.tws * s.tws * Spec.gybeKick); s.r += newMainSide * -10; }
+      if (violent && Spec.gybeKick) { s.heelRate += newMainSide * Math.min(220, s.tws * s.tws * Spec.gybeKick) * (1 - cb * Spec.cbTrip); s.r += newMainSide * -10; }
       else if (violent) { s.heelRate += -newMainSide * 22; s.r += newMainSide * -10; }
     } else {
       events.push({ type: 'tack' });
@@ -489,9 +506,11 @@ export function step(s, wind, dt) {
   if (s.water > 0) s.water = Math.max(0, s.water - dt / 25 * clamp(Math.abs(u) / 2, 0.3, 1));
   if (s.board > 0) s.board = Math.max(0, s.board - dt / 4);
   const [k1, k2, k3] = Spec.keelLift;
-  const keelLift = -k1 * Math.abs(u) * v - k2 * v * Math.abs(v) - k3 * v;
+  const grab = cb ? 1 - cb ** 1.5 * Spec.cbLift : 1;            // con la deriva su resta poco a tenere: la barca scarroccia
+  const keelLift = (-k1 * Math.abs(u) * v - k2 * v * Math.abs(v) - k3 * v) * grab;
+  if (cb) hullX += Spec.cbDrag * cb * u * Math.abs(u);
   // resistenza indotta: si oppone al moto (anche all'indietro) e da quasi fermi non puo' crescere senza limite
-  const induced = Math.min(Spec.keelInduced * keelLift * keelLift / Math.max(0.3, u * u), 0.3 * Math.abs(keelLift));
+  const induced = Math.min(Spec.keelInduced * (cb ? 1 + cb * Spec.cbInduced : 1) * keelLift * keelLift / Math.max(0.3, u * u), 0.3 * Math.abs(keelLift));
   hullX -= u >= 0 ? induced : -induced;
 
   // timone
@@ -525,7 +544,7 @@ export function step(s, wind, dt) {
   // sbandamento, con l'equipaggio che si sposta sopravento
   const want = clamp(-(s.heel + s.heelRate * Spec.crewLead) / Spec.crewHeel, -1, 1);
   s.crew += (want * (1 - s.board) - s.crew) * Math.min(1, Spec.crewRate * dt);
-  const heelMoment = ((fy - spi.fy) * (ce + Spec.clrDepth) + spi.fy * (Spec.spiCe + Spec.clrDepth)) * Math.cos(rad(s.heel));
+  const heelMoment = ((fy - spi.fy) * (ce + clr) + spi.fy * (Spec.spiCe + clr)) * Math.cos(rad(s.heel));
   const h = rad(s.heel);
   const gz = Spec.gzCurve ? Math.sign(h) * along(Spec.gzCurve, Math.abs(s.heel))
     : Spec.gzArm * Math.sin(h) * (1 - Math.min(1, Math.abs(h) / rad(120)) ** 2 * 0.6);

@@ -333,7 +333,9 @@ export class BoatModel {
       const m = mesh(g, mat); m.rotation.y = -Math.PI / 2; return m;                  // x della sagoma = verso poppa
     };
     const white = std(0xf4f4f2, 0.25), dark = std(0x23262b, 0.4);
-    this.board = foil(0.1, -1.1, 0.46, 0.29, 0.1, 0.018, white); this.board.position.set(0.009, 0, -0.34); this.tilt.add(this.board);
+    // ruota intorno al perno, in basso e avanti nella scassa: alzandola la punta va verso poppa
+    this.board = new THREE.Group(); this.board.position.set(0, 0, -0.26); this.tilt.add(this.board);
+    const plate = foil(0.1, -1.1, 0.46, 0.29, 0.1, 0.018, white); plate.position.set(0.009, 0, -0.08); this.board.add(plate);
     this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
     const blade = foil(0.12, -0.74, 0.25, 0.22, 0.03, 0.016, white); blade.position.set(0.008, 0, -0.02); this.rudderPivot.add(blade);
     for (const sd of [-1, 1]) { const cheek = mesh(new THREE.BoxGeometry(0.012, 0.36, 0.2), dark); cheek.position.set(sd * 0.022, 0.24, 0.07); this.rudderPivot.add(cheek); }
@@ -721,6 +723,7 @@ export class BoatModel {
     this.root.position.set(x, sm.heave, z);
     this.root.rotation.set(0, -rad(s.heading), 0);
     this.tilt.rotation.set(sm.pitch, 0, -(rad(s.heel) + sm.roll));
+    if (this.shape === 'd470') this.board.rotation.x = -rad(78) * (s.cb || 0);
     // scuffiata: sdraiata galleggia alta su un fianco (le casse d'aria), rovesciata un po' meno
     const over = Math.abs(s.heel), lie = clamp((over - 50) / 35, 0, 1);
     this.tilt.position.y = lie * lie * (3 - 2 * lie) * (0.45 - 0.2 * clamp((over - 95) / 70, 0, 1));

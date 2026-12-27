@@ -68,6 +68,7 @@ async function main() {
     st.boat = i;
     useSpec(B.spec);
     clearCapsize(sim.boat);
+    sim.boat.cb = sim.boat.cbSet = 0;
     world.setBoat(B.sails);
     if (B.spec && st.steering === 2) st.steering = 0;
     if (Spec.dinghy) sim.boat.reef = 0;
@@ -118,6 +119,9 @@ async function main() {
       case 'pierOff': if (sim.pier?.phase === 'moored') sim.docking(); break;
       case 'gavOff': if (sim.gav?.moored) sim.mooring(); break;
       case 'right': sim.right(); break;
+      case 'boardUp': sim.centreboard(1, true); break;
+      case 'boardHalf': sim.centreboard(sim.boat.cbSet > 0.5 ? -1 : 1, false); break;
+      case 'boardDown': sim.centreboard(-1, true); break;
       case 'reefIn': sim.reef(1); break;
       case 'reefOut': sim.reef(-1); break;
       case 'auto': if (!sim.autoTrim) command('KeyT'); break;
@@ -203,10 +207,10 @@ async function main() {
   }
   function startLesson(def) {
     const st = sim.settings;
-    lessonSaved ??= { windIndex: st.windIndex, gusts: st.gusts, aids: st.aids };
-    // la lezione del gennaker si fa col J/70; le altre con la barca che c'era
+    lessonSaved ??= { windIndex: st.windIndex, gusts: st.gusts, aids: st.aids, capsize: st.capsize };
+    // la lezione del gennaker si fa col J/70, quella della scuffia col 470; le altre con la barca che c'era
     if (def.boat) { boatSaved ??= [st.boat, st.steering]; setBoat(BOATS.findIndex((b) => b.spec === def.boat)); } else restoreBoat();
-    Object.assign(st, { windIndex: lessonWindIndex(def), gusts: false, aids: true });
+    Object.assign(st, { windIndex: lessonWindIndex(def), gusts: false, aids: true, capsize: true });
     fullscreen(); audio.start(); voice.unlock(); ear.start(true);
     sim.paused = false; sim.replay = null;
     sim.reset();
@@ -315,15 +319,15 @@ async function main() {
         voice.toggle(); setVoiceMode(voice.mode);
         sim.say(voice.on ? 'MODALITÀ VOCALE ACCESA' : 'MODALITÀ VOCALE SPENTA', 'info');
         break;
-      case 'KeyZ': sim.reef(1); break;                 // riduce la tela: terzaroli, poi tormentina
-      case 'KeyX': sim.reef(-1); break;                // la aumenta
+      case 'KeyZ': if (Spec.cbLift) sim.centreboard(1); else sim.reef(1); break;                 // riduce la tela: terzaroli, poi tormentina (col 470 alza la deriva)
+      case 'KeyX': if (Spec.cbLift) sim.centreboard(-1); else sim.reef(-1); break;                // la aumenta (col 470 abbassa la deriva)
       case 'KeyG': st.gusts = !st.gusts; sim.applyWind(); sim.say(st.gusts ? 'RAFFICHE E SALTI DI VENTO' : 'VENTO COSTANTE', 'info'); break;
       case 'KeyB':
         st.steering = (st.steering + 1) % steerings();
         sim.say(['BARRA SEMPLICE: LA FRECCIA INDICA DOVE VA LA PRUA', 'BARRA REALE: SPINGI A SINISTRA E LA PRUA VA A DRITTA', 'RUOTA: SI GIRA COME UN VOLANTE'][st.steering], 'info');
         break;
       case 'KeyV':
-        if (lesson?.def.boat) { sim.say('QUESTA LEZIONE SI FA COL J/70', 'info'); break; }
+        if (lesson?.def.boat) { sim.say(`QUESTA LEZIONE SI FA COL ${lesson.def.boat === 'j70' ? 'J/70' : '470'}`, 'info'); break; }
         setBoat((st.boat + 1) % BOATS.length); sim.say('BARCA: ' + BOATS[st.boat].name, 'info'); break;
       case 'KeyD': st.windFrom = (st.windFrom + 1) % 2; if (lesson) lessonAgain(); else { sim.reset(); world.wake.reset(); } break;
       case 'KeyN': if (lesson) lessonAgain(); else { sim.reset(); world.wake.reset(); } break;   // in lezione: la ricomincia
