@@ -238,7 +238,7 @@ async function main() {
   };
   $('startBtn').onclick = startSailing;
   $('helpBtn').onclick = (e) => { e.preventDefault(); helpReturn = 'menu'; show('help'); };
-  $('closeHelp').onclick = () => { show(helpReturn); if (!helpReturn) sim.paused = false; };
+  $('closeHelp').onclick = () => show(helpReturn);      // in mare si resta in pausa, come con P: si riparte quando si e' pronti
 
   function command(code) {
     const st = sim.settings;
@@ -296,7 +296,7 @@ async function main() {
     if (e.code === 'Tab' && !overlay) e.preventDefault();
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
     if (overlay === 'help') {
-      if (e.code === 'KeyH' || e.code === 'Escape') { show(helpReturn); if (!helpReturn) sim.paused = false; }
+      if (e.code === 'KeyH' || e.code === 'Escape') show(helpReturn);
       return;
     }
     if (overlay === 'lessons') {
