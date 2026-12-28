@@ -179,7 +179,7 @@ function l4000Sail(main) {
       g.font = `${font} ${size * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(text, 0, 0); g.restore();
     };
-    if (main) { put('4000', 0.815, 0.3, '#20242a', 'italic 900'); put('ITA', 0.655, 0.3, '#20242a', 'bold'); put('4470', 0.6, 0.3, '#20242a', 'bold'); } else {
+    if (main) { put('4000', 0.815, 0.3, '#20242a', 'italic 900'); put('ITA', 0.655, 0.3, '#20242a', 'bold'); put('4313', 0.6, 0.3, '#20242a', 'bold'); } else {
       put('LASER', 0.29, 0.2, RED, 'italic 900', 0.5); put('4000', 0.243, 0.2, RED, 'italic 900', 0.5);
       g.fillStyle = 'rgba(95,110,125,0.6)'; rect(0.25, 0.75, yOf(0.155), H * 0.028);
     }
@@ -243,12 +243,12 @@ function r4000Sail(main) {
     // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
     const tall = main ? 6.05 : 4.6, pxH = H / tall, wide = (f) => main ? mainChord(f, R4000_MAIN_W) : 1.72 * (1 - f) + 0.05;
     const at = (f, x, flip, draw) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / wide(f)) / pxH * (flip ? -1 : 1), 1); draw(); g.restore(); };
-    const put = (text, f, flip) => at(f, 0.55, flip, () => {
-      g.font = `bold ${0.3 * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0);
+    const put = (text, f, flip, color = INK) => at(f, 0.55, flip, () => {
+      g.font = `bold ${0.3 * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0);
     });
     if (main) {
       at(0.79, 0.5, back, () => word4000(g, 0.2 * pxH));
-      put('ITA', 0.655, !back); put('ITA', 0.6, back); put('4713', 0.455, !back); put('4713', 0.4, back);
+      put('ITA', 0.655, !back); put('ITA', 0.6, back); put('4683', 0.455, !back, RED); put('4683', 0.4, back, RED);
     } else {
       at(0.27, 0.5, false, () => word4000(g, 0.2 * pxH));
       g.fillStyle = 'rgba(110,125,140,0.6)'; rect(0.25, 0.72, yOf(0.175), H * 0.03);
@@ -666,13 +666,10 @@ export function hullTexture(style) {
     // tutto giallo, come se ne vedono tanti, col nome in rosso verso prua e il numero verso poppa
     g.fillStyle = '#f2c21c'; g.fillRect(0, 0, W, H);
     put('LASER 4000', 0.2, 0.3, 'italic 900 52px "Helvetica Neue", Arial, sans-serif', '#d3202e');
-    put('ITA 4470', 0.8, 0.26, 'bold 34px "Helvetica Neue", Arial, sans-serif', '#20242a');
+    put('ITA 4313', 0.8, 0.26, 'bold 34px "Helvetica Neue", Arial, sans-serif', '#20242a');
   } else if (style === 'r4000') {
-    // bianco sotto, rosso sopra lo spigolo, col 4000 bianco verso prua
-    g.fillStyle = '#f4f5f4'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#c8142a'; g.fillRect(0, 0, W, yPx(0.2));
-    put('4000', 0.17, 0.33, 'italic 900 78px "Helvetica Neue", Arial, sans-serif', '#ffffff');
-    put('ITA 4713', 0.82, 0.285, 'bold 32px "Helvetica Neue", Arial, sans-serif', '#ffffff');
+    // tutto di un bianco appena grigio, senza scritte, come ITA 4683 nelle foto
+    g.fillStyle = '#c3caca'; g.fillRect(0, 0, W, H);
   } else if (style === 's49') {
     // bianco lucido, il fondo grigio chiaro sotto lo spigolo, un filo scuro sulla piega; a prua la nazione e tre lame tricolori
     g.fillStyle = '#f6f7f7'; g.fillRect(0, 0, W, H);
