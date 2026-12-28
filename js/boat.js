@@ -90,7 +90,7 @@ const L4000 = {
   SECTION: [[1, 0], [0.985, 0.14], [0.965, 0.3], [0.94, 0.46], [0.915, 0.56], [0.84, 0.68], [0.72, 0.79], [0.55, 0.89], [0.35, 0.955], [0.17, 0.99], [0, 1]],
 };
 // lo stesso scafo con le vele nuove della classe 4000: coperta bianca e randa con la penna squadrata
-const R4000 = { ...L4000, MAIN_W: R4000_MAIN_W, HEAD_Y: 7.14, DECK_C: 0xf0f1ef, PIT_C: 0xe9ebea, DARK_RIG: true };
+const R4000 = { ...L4000, MAIN_W: R4000_MAIN_W, HEAD_Y: 7.14, DECK_C: 0xf0f1ef, PIT_C: 0xe9ebea, DARK_RIG: true, BARE_CREW: true };
 // 49er (4,99 x 1,75 m, 2,90 con le ali), guardando le foto e il piano della classe: prua dritta e affilata, scafo a cuneo coi fianchi
 // dritti, coperta quasi piana e poppa aperta. Le ali sono pannelli pieni che salgono verso fuori e finiscono oltre la poppa;
 // il timone sta su un castelletto dietro lo scafo; il fiocco e' autovirante, su una rotaia curva davanti all'albero.
@@ -228,9 +228,11 @@ function sailMaterial(map, sunDir) {
 
 /** Una persona dell'equipaggio: gambe e braccia snodate, cerata e giubbotto salvagente. Guarda verso -Z. */
 class Sailor {
-  /** wet: in muta aderente e casco, giubbotto stretto (Moth). */
+  /** wet: in muta aderente e casco, giubbotto stretto (Moth); 'muta': solo la muta e il cappello australiano (4000 nuovo),
+   *  e allora vest e' il colore dei pannelli sulle spalle e sulle braccia. */
   constructor(vest, jacket, cap, wet = false) {
     this.root = new THREE.Group();
+    const bare = wet === 'muta';
     const skin = std(0xdba885, 0.6), trousers = std(wet ? 0x15171b : 0x1f2438, wet ? 0.6 : 0.8), jk = std(jacket, 0.55), vs = std(vest, 0.6);
     const capsule = (r, h, m) => mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, h - 2 * r), 4, 12), m);
     this.hips = []; this.knees = []; this.shoulders = []; this.elbows = [];
@@ -246,8 +248,13 @@ class Sailor {
     this.torso = new THREE.Group(); this.root.add(this.torso);
     const pelvis = mesh(wet ? new THREE.SphereGeometry(0.15, 14, 10).scale(1.08, 0.75, 0.85) : new THREE.BoxGeometry(0.32, 0.16, 0.22), trousers); pelvis.position.y = 0.05; this.torso.add(pelvis);
     const body = capsule(0.15, 0.58, jk); body.position.y = 0.33; this.torso.add(body);
-    const vestN = capsule(0.19, 0.42, vs); vestN.position.y = 0.42; vestN.scale.set(1.05, 1, 0.82); this.torso.add(vestN);
-    if (wet) {
+    const vestN = capsule(0.19, 0.42, vs); vestN.position.y = 0.42; vestN.scale.set(1.05, 1, 0.82); if (!bare) this.torso.add(vestN);
+    if (bare) {
+      // busto della muta: spalle larghe, vita stretta, pannello colorato in alto e cerniera
+      body.scale.set(1.12, 1, 0.8);
+      const yoke = mesh(new THREE.SphereGeometry(0.172, 20, 10, 0, 2 * Math.PI, 0, Math.PI * 0.5).scale(1.12, 0.95, 0.8), vs); yoke.position.y = 0.475; this.torso.add(yoke);
+      const neck = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 12), jk); neck.position.y = 0.67; this.torso.add(neck);
+    } else if (wet) {
       // giubbotto aderente: corpo a V, spallacci, fascia chiara; collo sottile
       body.scale.set(1, 1, 0.8); vestN.scale.set(0.9, 1.12, 0.7); vestN.position.y = 0.42;
       for (const sd of [-1, 1]) { const strap = capsule(0.04, 0.16, vs); strap.position.set(sd * 0.11, 0.6, 0); strap.rotation.z = sd * 0.9; this.torso.add(strap); }
@@ -258,7 +265,16 @@ class Sailor {
     const head = mesh(new THREE.SphereGeometry(0.1, 16, 12), skin); head.position.y = 0.79; this.torso.add(head);
     const capM = std(cap, 0.7);
     const capG = mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.07, 16), capM); capG.position.y = 0.865; if (!wet) this.torso.add(capG);
-    if (wet) {
+    if (bare) {
+      // cappello australiano: tesa larga e morbida, un po' rialzata ai lati, fascia scura e sottogola
+      const P = [[0, 0.115], [0.05, 0.112], [0.085, 0.092], [0.1, 0.05], [0.106, 0], [0.15, -0.006], [0.19, -0.02], [0.215, -0.04]].map(([x, y]) => new THREE.Vector2(x, y));
+      const g = new THREE.LatheGeometry(P, 32), q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), r = Math.hypot(x, z), k = clamp((r - 0.106) / 0.11, 0, 1); q.setY(i, q.getY(i) + 0.05 * k * (x / (r || 1)) ** 2); }
+      g.computeVertexNormals();
+      const hat = mesh(g, new THREE.MeshStandardMaterial({ color: cap, roughness: 0.9, side: THREE.DoubleSide })); hat.position.y = 0.835; this.torso.add(hat);
+      const ribbon = mesh(new THREE.CylinderGeometry(0.105, 0.109, 0.026, 24), std(0x3b3128, 0.8)); ribbon.position.y = 0.852; this.torso.add(ribbon);
+      const chin = mesh(new THREE.TorusGeometry(0.102, 0.004, 6, 20), std(0x3b3128, 0.8)); chin.rotation.y = Math.PI / 2; chin.position.y = 0.79; this.torso.add(chin);
+    } else if (wet) {
       // casco con la calotta bassa sulla nuca e il sottogola
       const shell = mesh(new THREE.SphereGeometry(0.122, 20, 12, 0, 2 * Math.PI, 0, Math.PI * 0.56).rotateX(0.22), std(cap, 0.25)); shell.position.y = 0.805; this.torso.add(shell);
       const chin = mesh(new THREE.TorusGeometry(0.098, 0.007, 6, 20), std(0x17191d, 0.7)); chin.rotation.y = Math.PI / 2; chin.position.y = 0.79; this.torso.add(chin);
@@ -267,10 +283,10 @@ class Sailor {
     const glasses = mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), std(0x0d0d0d, 0.1)); glasses.position.set(0, 0.8, -0.095); this.torso.add(glasses);
     for (const sd of [-1, 1]) {
       const sh = new THREE.Group(); sh.position.set(sd * 0.22, 0.58, 0);
-      const upper = capsule(wet ? 0.046 : 0.052, 0.32, jk); upper.position.y = -0.15; sh.add(upper);
+      const upper = capsule(wet ? 0.046 : 0.052, 0.32, bare ? vs : jk); upper.position.y = -0.15; sh.add(upper);
       const el = new THREE.Group(); el.position.y = -0.3;
       const fore = capsule(0.046, 0.3, jk); fore.position.y = -0.14; el.add(fore);
-      const hand = mesh(new THREE.SphereGeometry(wet ? 0.04 : 0.045, 10, 8), wet ? std(0x2a2d33, 0.7) : skin); hand.position.y = -0.3; el.add(hand);
+      const hand = mesh(new THREE.SphereGeometry(wet ? 0.04 : 0.045, 10, 8), wet && !bare ? std(0x2a2d33, 0.7) : skin); hand.position.y = -0.3; el.add(hand);
       sh.add(el); this.torso.add(sh);
       this.shoulders.push(sh); this.elbows.push(el);
     }
@@ -1011,6 +1027,14 @@ export class BoatModel {
         const hook = mesh(new THREE.BoxGeometry(0.09, 0.045, 0.02), std(0xd1d1d1, 0.2, 1)); hook.position.set(0, 0.15, -0.135);
         p.torso.add(belt, hook); p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(p.root);
       }
+      return;
+    }
+    if (D.BARE_CREW) {
+      this.crew = [new Sailor(0x9aa3aa, 0x17191d, 0xc9b184, 'muta'), new Sailor(0x2d6fb5, 0x17191d, 0x8d7b55, 'muta')]; this.out = 0;
+      // chi va al trapezio ha comunque la cintura col gancio
+      const belt = mesh(new THREE.CylinderGeometry(0.162, 0.168, 0.12, 20).scale(1.05, 1, 0.8), std(0x2b2f36, 0.7)); belt.position.y = 0.14;
+      const hook = mesh(new THREE.BoxGeometry(0.09, 0.045, 0.02), std(0xd1d1d1, 0.2, 1)); hook.position.set(0, 0.15, -0.138); this.crew[1].torso.add(belt, hook);
+      for (const p of this.crew) { p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(p.root); }
       return;
     }
     this.crew = [new Sailor(0xe62619, 0x26385f, 0xf2f2f2), new Sailor(0xffb80d, D.DINGHY ? 0x24282e : 0xebebeb, 0x1a4db3)];
