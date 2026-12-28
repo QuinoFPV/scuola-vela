@@ -271,6 +271,18 @@ L'International Moth, il singolo che vola sui foil. Riga BARCA (o tasto V), su t
 - **Prove:** decollo, velocità, quota e manovre nella serie principale; `node test/selftest.mjs moth` rifà esercizi e lezioni (saltano quelle su fiocco, spi, deriva mobile ed equipaggio).
 - **Fonti:** https://foils.org/wp-content/uploads/2019/04/2014-Winner-Speed-Sailing-Design-Velocity-Prediction-Program-Dane-Hull-2014.pdf, https://sailmagazine.com/racing/the-view-from-a-moth/, https://www.northsails.com/sailing/en/resources/north-sails-international-moth-speed-guide, https://www.sailingworld.com/racing/moths-to-the-flame, https://en.wikipedia.org/wiki/Moth_(dinghy)
 
+## Settima barca: windsurf iQFOiL
+La tavola a vela olimpica che vola sul foil. Riga BARCA (o tasto V), su tutti e due i laghi. Fisica `useSpec('iqfoil')` (`Spec.windsurf`, più `foil` e `solo` del Moth), disegno in `js/windsurf.js`, vela e coperta `iqSail` e `iqDeck` in `js/textures.js`.
+- **Primo pezzo di tre:** naviga, decolla e plana con la quota automatica. Non si cade ancora: virata e abbattuta riescono sempre. Cadute e ripartenza, quota a mano e pompaggio non ci sono.
+- **Comandi:** le frecce girano la prua come sulle barche, ma si vede muoversi l'albero: indietro si orza, avanti si poggia. SPAZIO apre e richiude la vela. Niente barra da scegliere, chiamate, vela scontrata, gavitello e pontile (`offered` in `js/lessons.js`).
+- **Volo:** con 6 nodi di vento resta in acqua, da 8 vola fra i 60° e il traverso, con la tavola a circa 50 cm. In virata torna in acqua e riparte; in abbattuta resta in volo.
+- **Velocità:** con 12 nodi circa 12,5 kn a 45° e 20 al traverso; con 20 nodi 14 e 24, 28 al lasco. È una stima: non abbiamo trovato velocità misurate pubblicate.
+- **Peso:** `crewWeight` è più alto del peso vero perché comprende la vela inclinata sopravento, che pesa dalla stessa parte del corpo.
+- **Disegno:** nostro, guardando foto (nessuna immagine o marchio copiati). Tutta l'attrezzatura ruota intorno al piede d'albero (`buildRig`, `poseRig`). La figura ha i piedi sulla tavola e le mani sul boma, calcolati a ogni fotogramma (`poseRider`): appesa di bolina, dietro la vela in poppa, davanti all'albero in virata. In abbattuta la vela gira davanti alla prua.
+- **Testi:** `windText` in `js/physics.js` traduce le frasi delle barche (randa, scotte, barra) in quelle del windsurf, in un posto solo.
+- **Prove:** volo, velocità e manovre nella serie principale; `node test/selftest.mjs iqfoil` rifà esercizi e lezioni e controlla che nei testi non restino parole da barca.
+- **Fonti:** https://iqfoil.star-board.com/equipment/iqfoil-class/, https://en.wikipedia.org/wiki/IQFoil, https://star-board.com/products/iqfoil-95-windfoil-board, https://www.windsurf.co.uk/foiling-technique-sustained-flight/, https://www.windsurf.co.uk/move-on-up-jem-hall-foiling-around
+
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.

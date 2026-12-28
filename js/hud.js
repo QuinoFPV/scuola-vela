@@ -1,7 +1,8 @@
 // Strumenti e indicazioni sopra la scena: pannelli HTML e piccoli disegni su canvas.
 import { exerciseKey, windStep } from './keys.js';
 import { Vector3 } from './vendor/three.module.min.js';
-import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec, kiteText, boardText } from './physics.js';
+import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg, byLee, norm180, SAIL_PLANS, Spec, kiteText, windText, boardText } from './physics.js';
+import { offered } from './lessons.js';
 import { Coach, WINDS, DIRECTIONS, STEERING, MARK_NAMES, MARK_NEAR, MARK_FAR } from './sim.js';
 import { CAMERAS } from './world.js';
 import { VOICE_MODES } from './voice.js';
@@ -18,6 +19,12 @@ function hiDPI(canvas, w, h, maxK = 4) {
   const g = canvas.getContext('2d');
   g.setTransform(k, 0, 0, k, 0, 0);
   return g;
+}
+
+/** Come sta inclinato l'albero del windsurf, che fa da timone. */
+function rakeText(s) {
+  const a = s.rudder * (s.awa >= 0 ? 1 : -1) * 0.55;
+  return Math.abs(a) < 1 ? 'Albero dritto' : `Albero ${a > 0 ? 'indietro' : 'avanti'} ${Math.abs(a).toFixed(0)}° (${a > 0 ? 'orza' : 'poggia'})`;
 }
 
 export class HUD {
@@ -38,13 +45,22 @@ export class HUD {
   }
 
   /** Scrive solo se cambia: sui telefoni ogni ritocco della pagina costa. */
+  /** Le scritte fisse accanto alla scotta e nell'allarme: sul windsurf la vela si apre e si chiude. */
+  dress() {
+    if (this.dressed === !!Spec.windsurf) return;
+    this.dressed = !!Spec.windsurf;
+    this.fixed ??= [...document.querySelectorAll('.bar:first-child label, .bar:first-child i, .sheet:first-child label, .sheet:first-child button, #alarm span')].map((el) => [el, el.textContent]);
+    for (const [el, text] of this.fixed) el.textContent = windText(text);
+  }
+
   static put(id, text, prop = 'textContent') {
-    const el = $(id);
+    const el = $(id); text = windText(text);
     if (el[prop] !== text) el[prop] = text;
     return el;
   }
 
   refresh(sim, world, time) {
+    this.dress();
     const s = sim.shown, aids = sim.settings.aids, twa = twaOf(s);
     if (this.touch) this.refreshTouch(sim, s, world);
     // i testi bastano 10 volte al secondo
@@ -79,7 +95,7 @@ export class HUD {
       `Vento reale  ${s.tws.toFixed(0)} nodi · ${Math.abs(twa).toFixed(0)}° dalla prua`,
       `Vento apparente  ${s.aws.toFixed(0)} nodi · ${Math.abs(s.awa).toFixed(0)}°`,
       `Prua ${String(s.heading.toFixed(0)).padStart(3, '0')}°   VMG ${Math.abs(v).toFixed(1)} nodi ${v >= 0 ? 'verso il vento' : 'sottovento'}`,
-      `Scarroccio ${Math.abs(leeway(s)).toFixed(0)}°   Timone ${s.rudder.toFixed(0)}°`,
+      `Scarroccio ${Math.abs(leeway(s)).toFixed(0)}°   ${Spec.windsurf ? rakeText(s) : `Timone ${s.rudder.toFixed(0)}°`}`,
       ...(Spec.foil ? [s.fly > 0.2 ? `<b style="color:#4dff66">IN VOLO</b> · scafo a ${flyCm(s)} cm dall'acqua` : 'Scafo in acqua · si vola da 8 nodi di vento'] : []),
       `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? kiteText(s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? kiteText('   ·   SPI IN AMMAINATA') : ''}${Spec.cbLift ? `   ·   deriva ${boardText(s).toLowerCase()}` : Spec.solo ? '' : `   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`}`,
       next,
@@ -87,7 +103,7 @@ export class HUD {
       ...(sim.lastMob !== null ? [`Uomo a mare: recuperato in ${clock(sim.lastMob)}`] : []),
       ...(sim.lastGav !== null ? [`Gavitello: preso in ${clock(sim.lastGav)}`] : []),
       ...(sim.lastPier !== null ? [`Pontile: attraccati in ${clock(sim.lastPier)}`] : []),
-    ].map((l) => `<div>${l}</div>`).join('');
+    ].map((l) => `<div>${windText(l)}</div>`).join('');
 
     this.drawDial(s, aids);
     this.drawMap(sim, s, time);
@@ -114,7 +130,7 @@ export class HUD {
       const L = this.lesson;
       if (L && !L.done) {
         const st = L.step, fill = st.hold ? Math.min(1, L.hold / st.hold) : 0;
-        tips = [`<li class="lstep"><small>LEZIONE ${L.n} · TAPPA ${L.i + 1} DI ${L.steps.length}</small><b>${st.title}</b> ${this.keyless(kiteText(st.text))}`
+        tips = [`<li class="lstep"><small>LEZIONE ${L.n} · TAPPA ${L.i + 1} DI ${L.steps.length}</small><b>${kiteText(st.title)}</b> ${this.keyless(kiteText(st.text))}`
           + `${st.hold ? `<span class="lbar"><i style="width:${(fill * 100).toFixed(0)}%"></i></span>` : ''}</li>`, ...tips.slice(0, 2)];
       }
       HUD.put('tipList', tips.join(''), 'innerHTML');
@@ -138,7 +154,7 @@ export class HUD {
     else if (sim.paused) st.textContent = this.touch ? 'PAUSA  ·  tocca RIPARTI per continuare' : 'PAUSA  ·  trascina col tasto destro per girare intorno alla barca  ·  P per ripartire';
     else st.textContent = '';
     // coi tasti cliccabili in vista qui sotto basta dire cosa fa il mouse
-    if (!this.touch) $('footer').textContent = this.keyPanel && !this.keyPanel.off ? `Vista: ${CAMERAS[world.mode]}   ·   mouse: trascina per il timone, tasto destro per girare intorno, rotella per lo zoom` : `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}L lezioni guidate   ·   H istruzioni   ·   ESC menu`;
+    if (!this.touch) $('footer').textContent = windText(this.keyPanel && !this.keyPanel.off ? `Vista: ${CAMERAS[world.mode]}   ·   mouse: trascina per il timone, tasto destro per girare intorno, rotella per lo zoom` : `Vista: ${CAMERAS[world.mode]} (C)   ·   ${sim.talking ? '9 pronti a virare   ·   8 ad abbattere   ·   ' : sim.autoTrim ? '8 randa al centro per abbattere   ·   ' : ''}L lezioni guidate   ·   H istruzioni   ·   ESC menu`);
   }
 
   /** Freccione giallo verso la prossima boa (con gli aiuti). Da lontano sta sopra la boa e la indica; se la boa e'
@@ -262,7 +278,7 @@ export class HUD {
     const wing = HUD.put('tWing', s.farfalla ? 'TOGLI FARFALLA' : 'FARFALLA');
     wing.classList.toggle('on', s.farfalla);
     wing.style.display = Spec.solo ? 'none' : s.farfalla || (twa > 145 && !s.spi) ? '' : 'none';
-    $('tBack').style.display = s.backMain || twa < 75 ? '' : 'none';
+    $('tBack').style.display = Spec.windsurf ? 'none' : s.backMain || twa < 75 ? '' : 'none';
     const cappa = HUD.put('tCappa', s.cappa ? 'LIBERA FIOCCO' : 'FIOCCO IN CAPPA');
     cappa.classList.toggle('on', !!s.cappa);
     cappa.style.display = Spec.solo ? 'none' : s.cappa || (twa < 130 && !s.spi && !s.backMain) ? '' : 'none';
@@ -275,7 +291,7 @@ export class HUD {
       const mine = sim.call?.kind === kind;
       const b = HUD.put(id, !mine ? ask : sim.call.ready ? go : `«${ask}»`);
       b.classList.toggle('on', mine);
-      b.style.display = sim.gav?.moored || sim.pier?.phase === 'moored' || sim.replay !== null || (quiet && (kind === 'tack' || !sim.autoTrim)) ? 'none' : '';
+      b.style.display = sim.gav?.moored || sim.pier?.phase === 'moored' || sim.replay !== null || Spec.windsurf || (quiet && (kind === 'tack' || !sim.autoTrim)) ? 'none' : '';
     }
     // da scuffiati i due pulsanti blu diventano uno solo, che raddrizza la barca
     if (s.cap && sim.replay === null) {
@@ -418,7 +434,7 @@ export class HUD {
     const g = this.helm;
     g.clearRect(0, 0, 230, 104);
     g.fillStyle = '#fff'; g.font = 'bold 13px "Avenir Next", sans-serif'; g.textAlign = 'center';
-    g.fillText(wheel ? 'RUOTA' : 'BARRA', 55, 16); g.fillText('SBANDAMENTO', 170, 16);
+    g.fillText(wheel ? 'RUOTA' : Spec.windsurf ? 'ALBERO' : 'BARRA', 55, 16); g.fillText('SBANDAMENTO', 170, 16);
     if (wheel) {
       const a0 = -Math.PI / 2 + rad(s.rudder) * 4;
       g.strokeStyle = '#d9d9d9'; g.lineWidth = 4; g.lineCap = 'round';
@@ -428,7 +444,9 @@ export class HUD {
     } else {
       // la barra si muove al contrario della pala del timone
       g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(15, 86, 80, 4);
-      const ta = -rad(s.rudder);
+      // sul windsurf e' l'albero visto di fianco, con la prua a destra: indietro si orza, avanti si poggia
+      const ta = Spec.windsurf ? -rad(s.rudder * (s.awa >= 0 ? 1 : -1)) : -rad(s.rudder);
+      if (Spec.windsurf) { g.fillStyle = '#fff'; g.font = '10px "Avenir Next", sans-serif'; g.fillText('ORZA', 14, 80); g.fillText('POGGIA', 98, 80); }
       g.strokeStyle = '#cc9959'; g.lineWidth = 6; g.lineCap = 'round';
       g.beginPath(); g.moveTo(55, 88); g.lineTo(55 + Math.sin(ta) * 56, 88 - Math.cos(ta) * 56); g.stroke();
     }
@@ -481,14 +499,14 @@ export class HUD {
       ['VENTO', `${WINDS[st.windIndex][0]}  ${WINDS[st.windIndex][1]} NODI`],
       ['RAFFICHE E SALTI', st.gusts ? 'SÌ' : 'NO (vento costante)'],
       ['DIREZIONE', `${winds[st.windFrom][0]} (${winds[st.windFrom][1]})`],
-      ['TIMONE', STEERING[st.steering]],
+      ['TIMONE', Spec.windsurf ? 'NON C\'È: SI INCLINA LA VELA' : STEERING[st.steering]],
       ['BARCA', this.lake.place.boats[st.boat].name],
       ['AIUTI ISTRUTTORE', st.aids ? 'SÌ' : 'NO'],
       ['TRIANGOLO DEI VENTI', st.triangle ? 'SÌ (frecce sull\'acqua)' : 'NO'],
       ['ARIA SPORCA', st.dirtyAir ? 'SÌ (scia sottovento)' : 'NO'],
       ['MODALITÀ VOCALE', VOICE_MODES[st.voices ?? 0]],
       // solo con la deriva: le altre barche non scuffiano
-      ...(Spec.dinghy ? [['SCUFFIA', st.capsize ? 'SÌ (e si raddrizza)' : 'NO']] : []),
+      ...(Spec.dinghy && !Spec.windsurf ? [['SCUFFIA', st.capsize ? 'SÌ (e si raddrizza)' : 'NO']] : []),
     ];
   }
   /** L'elenco delle lezioni guidate, col voto migliore di ognuna. */
@@ -496,7 +514,8 @@ export class HUD {
     const mmss = (s) => `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`;
     $('lessonList').innerHTML = list.map((l, i) => {
       const p = progress[l.id];
-      return `<div class="lcard" data-i="${i}"><span class="num">${i + 1}</span><div><h3>${l.title}${l.key ? ` <kbd class="desk">${l.key}</kbd>` : ''}</h3><p>${l.goal}</p></div>`
+      if (!offered(l)) return '';
+      return `<div class="lcard" data-i="${i}"><span class="num">${i + 1}</span><div><h3>${l.title}${l.key ? ` <kbd class="desk">${l.key}</kbd>` : ''}</h3><p>${l.boat ? l.goal : windText(l.goal)}</p></div>`
         + `<div class="lstars">${p ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : '☆☆☆'}<small>${p ? 'in ' + mmss(p.time) : 'da fare'}</small></div></div>`;
     }).join('');
     for (const c of $('lessonList').querySelectorAll('.lcard')) c.onclick = () => onPick(+c.dataset.i);

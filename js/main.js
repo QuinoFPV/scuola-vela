@@ -9,7 +9,7 @@ import { Audio } from './audio.js';
 import { Voice } from './voice.js';
 import { Ear } from './listen.js';
 import { renderHelp } from './help.js';
-import { LESSONS, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
+import { LESSONS, offered, LessonRun, placeForLesson, lessonWindIndex, loadProgress } from './lessons.js';
 import { loadSailLogo } from './textures.js';
 import { currentPlace, choosePlace, PLACE_IDS } from './places.js';
 import { clamp, norm180, twaOf, speedKn, Spec, useSpec, clearCapsize, kiteText } from './physics.js';
@@ -71,12 +71,14 @@ async function main() {
     sim.boat.cb = sim.boat.cbSet = 0;
     Object.assign(sim.boat, { fly: 0, flyRate: 0, lift: 0, vent: 0, flying: false });
     if (Spec.solo) Object.assign(sim.boat, { spi: 0, spiUp: 0, jibFurl: 0, farfalla: false, cappa: 0 });
+    document.body.classList.toggle('windsurf', !!Spec.windsurf);
+    if (Spec.windsurf) { st.steering = 0; Object.assign(sim, { gav: null, pier: null, call: null }); Object.assign(sim.boat, { backMain: 0 }); }
     document.body.classList.toggle('solo', !!Spec.solo);      // una vela sola: via i comandi del fiocco
     world.setBoat(B.sails);
     if (B.spec && st.steering === 2) st.steering = 0;
     if (Spec.dinghy) sim.boat.reef = 0;
   }
-  const steerings = () => BOATS[sim.settings.boat].spec ? 2 : 3;
+  const steerings = () => Spec.windsurf ? 1 : BOATS[sim.settings.boat].spec ? 2 : 3;
   setBoat(0);                                    // a Dongo si parte con la barca di Marvelia
   const hud = new HUD(lake, TOUCH);
   const audio = new Audio();
@@ -209,6 +211,7 @@ async function main() {
     setBoat(boatSaved[0]); sim.settings.steering = boatSaved[1]; boatSaved = null;
   }
   function startLesson(def) {
+    if (!offered(def)) return;
     const st = sim.settings;
     lessonSaved ??= { windIndex: st.windIndex, gusts: st.gusts, aids: st.aids, capsize: st.capsize };
     // la lezione del gennaker si fa col J/70, quella della scuffia col 470; le altre con la barca che c'era
@@ -244,7 +247,7 @@ async function main() {
     show('lessonEnd');
   }
   const lessonAgain = () => startLesson(lesson.def);
-  const lessonNext = () => { const i = LESSONS.indexOf(lesson.def); startLesson(LESSONS[Math.min(LESSONS.length - 1, i + 1)]); };
+  const lessonNext = () => startLesson(LESSONS.find((l, i) => i > LESSONS.indexOf(lesson.def) && offered(l)) ?? lesson.def);
   // l'elenco di lezioni ed esercizi: dal menu, o dal mare (L). Dal mare il gioco aspetta e, senza scegliere, riprende com'era
   let listFrom = 'menu', wasPaused = false;
   const openLessons = (from) => {
@@ -326,6 +329,7 @@ async function main() {
       case 'KeyX': if (Spec.cbLift) sim.centreboard(-1); else sim.reef(-1); break;                // la aumenta (col 470 abbassa la deriva)
       case 'KeyG': st.gusts = !st.gusts; sim.applyWind(); sim.say(st.gusts ? 'RAFFICHE E SALTI DI VENTO' : 'VENTO COSTANTE', 'info'); break;
       case 'KeyB':
+        if (Spec.windsurf) { sim.say('NIENTE TIMONE: SI ORZA CON LA VELA INDIETRO, SI POGGIA CON LA VELA AVANTI', 'info'); break; }
         st.steering = (st.steering + 1) % steerings();
         sim.say(['BARRA SEMPLICE: LA FRECCIA INDICA DOVE VA LA PRUA', 'BARRA REALE: SPINGI A SINISTRA E LA PRUA VA A DRITTA', 'RUOTA: SI GIRA COME UN VOLANTE'][st.steering], 'info');
         break;

@@ -19,7 +19,7 @@ const SECTIONS = [
       d: 'Scotte libere del tutto: le vele sbattono e la barca rallenta. Di nuovo per riprenderle.',
       crew: 'libera le scotte e, con le vele automatiche, le riprende.' },
     { t: 'Riduci o aumenta la tela', k: [['Z', 'riduci'], ['X', 'aumenta']], b: [['RIDUCI', 'in alto'], ['AUMENTA', 'in alto']],
-      v: ['prendi una mano di terzaroli', 'sciogli i terzaroli'], d: 'Una mano di terzaroli, due mani, due mani e tormentina al posto del fiocco. Su 470, Laser 4000, 49er e Moth non si può: si lasca la randa e ci si sporge (Z e X muovono la deriva, fissa sul Moth).',
+      v: ['prendi una mano di terzaroli', 'sciogli i terzaroli'], d: 'Una mano di terzaroli, due mani, due mani e tormentina al posto del fiocco. Su 470, Laser 4000, 49er, Moth e windsurf non si può: si lasca la randa e ci si sporge (Z e X muovono la deriva, fissa sul Moth).',
       crew: 'prende la mano: la randa sbatte qualche secondo.', you: 'tieni la barca dritta finché ha finito.' },
   ]],
   ['MANOVRE', [
@@ -40,6 +40,9 @@ const SECTIONS = [
     { t: 'Moth: volare sui foil', k: [['V', 'cambia barca'], ['T', 'vele manuali']], b: [['MENU', 'riga BARCA']],
       d: 'Una persona e una vela sola: niente fiocco, spi, deriva mobile e chiamate. Servono almeno 8 nodi di vento. Verso i 7 nodi di barca le ali sott\'acqua la reggono tutta e lo scafo esce.',
       you: 'poggia fin quasi al traverso e lasciala accelerare; quando vola orza o poggia piano. Si va sbandati sopravento. In virata si torna in acqua, in abbattuta con 15 nodi si può restare in volo. Per scendere: vele in bando.', crew: 'non c\'è: il corpo si sposta da solo sull\'ala giusta.' },
+    { t: 'Windsurf iQFOiL: tavola e foil', k: [['V', 'cambia barca'], ['←', 'prua a sinistra'], ['→', 'prua a dritta'], ['SPAZIO', 'apre e richiude la vela']], b: [['MENU', 'riga BARCA']],
+      d: 'Una tavola di 2,20 m, una vela da 8 metri quadri e un foil. Non ci sono timone, scotte e boma da schivare: con la vela indietro si orza, con la vela avanti si poggia, e la mano di poppa la apre e la chiude. Con 8 nodi di vento e la tavola al traverso si vola; la quota si regola da sola. In virata si passa davanti all\'albero e si torna in acqua, in abbattuta la vela gira davanti alla prua. Per ora non si cade.',
+      you: 'poggia fin quasi al traverso, lasciala accelerare e quando vola orza piano. Per fermarti apri la vela.', crew: 'non c\'è: il corpo si appende al boma da solo. Niente gavitello e pontile: una tavola si tira a riva.' },
     { t: 'Scuffia (470, Laser 4000, 49er e Moth)', k: [['9']], b: [['RADDRIZZA LA BARCA', 'in basso a destra', 'blue']], v: ['raddrizza la barca'],
       d: 'Col vento forte un\'abbattuta di colpo, le scotte cazzate a mano al traverso o lo spi di troppo sdraiano la deriva. Le scotte scappano di mano e lo spi viene giù. Dopo 40 secondi (12 col Laser 4000, 8 col 49er, 25 col Moth) si rovescia del tutto. Si spegne dal menu, riga SCUFFIA.',
       you: 'dai il comando di raddrizzarla, poi riprendi le scotte (vele in bando, di nuovo).', crew: 'chi timona sale sulla deriva e si butta indietro; a prua si tiene la barca verso il vento (su Laser 4000 e 49er si sale in due sulla deriva); poi si risale.' },

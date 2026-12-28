@@ -73,6 +73,8 @@ export const L4000_MAIN_W = [[0, 2.6], [0.25, 2.27], [0.5, 1.89], [0.75, 1.37], 
 export const S49_MAIN_W = [[0, 2.62], [0.25, 2.55], [0.5, 2.4], [0.75, 2.05], [0.9, 1.62], [1, 1.12]];
 /** Vela del Moth: 8,25 m² su 5,1 m d'inferitura sopra il boma, piena di stecche, con la penna quadra. */
 export const MOTH_MAIN_W = [[0, 2.12], [0.25, 2.0], [0.5, 1.72], [0.75, 1.3], [0.9, 0.98], [1, 0.62]];
+/** Vela dell'iQFOiL: 8 m² su 4,7 m d'inferitura, dal piede dell'albero; piu' larga all'altezza del boma, penna stretta e tonda. */
+export const IQ_MAIN_W = [[0, 1.42], [0.1, 1.72], [0.2, 1.95], [0.27, 2.02], [0.4, 1.96], [0.55, 1.77], [0.7, 1.48], [0.85, 1.08], [0.95, 0.72], [1, 0.42]];
 export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
   let i = 0;
@@ -389,6 +391,59 @@ function mothSail() {
   return tex(c);
 }
 
+/** Vela dell'iQFOiL: tasca arancio, pannelli alti rosso scuro trasparente, in basso pellicola quasi incolore coi fili, stecche
+ *  arancio passanti; tricolore, nazione e nome della classe. */
+function iqSail() {
+  const W = 1024, H = 2048, [c, g] = canvas(W * 2, H), pxH = H / 4.71, yOf = (f) => H * (1 - f), chord = (f) => mainChord(f, IQ_MAIN_W);
+  const battens = [0.105, 0.225, 0.36, 0.5, 0.64, 0.78, 0.9], drop = 0.022;            // le stecche scendono un po' verso la balumina
+  const orange = 'rgba(232,74,28,0.97)';
+  for (const back of [false, true]) {
+    const X = (x) => back ? W * 2 - W * x : W * x, line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
+    const path = (P) => { g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); };
+    const poly = (P, col) => { path(P); g.fillStyle = col; g.fill(); };
+    g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
+    g.fillStyle = 'rgba(176,194,206,0.3)'; g.fillRect(0, 0, W * 2, H);
+    poly([[0, 0.5], [1, 0.5 - drop], [1, 1], [0, 1]], 'rgba(150,20,26,0.86)');
+    poly([[0, 0.64], [1, 0.64 - drop], [1, 0.78 - drop], [0, 0.78]], 'rgba(196,34,32,0.35)');
+    poly([[0, 0], [1, 0], [1, 0.105 - drop], [0, 0.105]], 'rgba(214,58,30,0.5)');
+    // fili della pellicola
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(240,246,250,0.34)';
+    for (let k = -40; k < 60; k++) { line(0, k / 56, 1, k / 56 + 0.3); line(0, k / 56 + 0.3, 1, k / 56); }
+    g.strokeStyle = 'rgba(30,36,42,0.2)'; g.lineWidth = 2;
+    for (let k = 0; k <= 20; k++) line(1, 0.27, 0.05, k / 20);
+    // rinforzo alla bugna, all'altezza del boma, e in penna
+    for (const [r, al] of [[0.26, 0.3], [0.18, 0.55], [0.11, 0.95]]) { g.fillStyle = `rgba(210,48,26,${al})`; g.beginPath(); g.ellipse(X(1), yOf(0.268), W * r, H * r * 0.42, 0, 0, 2 * Math.PI); g.fill(); }
+    poly([[0, 1], [1, 1], [1, 0.95], [0.4, 0.93], [0, 0.92]], orange);
+    // la tasca, larga 24 cm in basso e 12 in alto, e la finestra per il boma
+    const edge = Array.from({ length: 25 }, (_, k) => [0.25 * (1 - 0.5 * k / 24) / chord(k / 24), k / 24]);
+    poly([[0, 0], ...edge, [0, 1]], orange);
+    g.strokeStyle = 'rgba(255,150,90,0.8)'; g.lineWidth = 6; g.beginPath(); edge.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.stroke();
+    poly([[0.976, 0], [1, 0], [1, 1], [0.955, 1]], orange); poly([[0, 0], [1, 0], [1, 0.016], [0, 0.016]], orange);
+    for (const f of battens) { g.strokeStyle = orange; g.lineWidth = 20; line(0.02, f, 1, f - drop); g.strokeStyle = 'rgba(255,190,150,0.7)'; g.lineWidth = 3; line(0.1, f + 0.002, 0.98, f - drop + 0.002); }
+    g.strokeStyle = 'rgba(24,26,30,0.9)'; g.lineWidth = 9; for (const f of [0.165, 0.43, 0.57, 0.71]) line(0.86, f - drop * 0.86, 1, f - drop);
+    // tricolore fra due stecche in alto
+    ['#118a43', '#f3f4f3', '#cf2730'].forEach((col, k) => poly([[0.3 + k * 0.2, 0.775 - drop * 0.4], [0.5 + k * 0.2, 0.775 - drop * 0.6], [0.5 + k * 0.2, 0.715 - drop * 0.6], [0.3 + k * 0.2, 0.715 - drop * 0.4]], col));
+    g.lineWidth = 5; for (const [x, f] of [[0.45, 0.31], [0.45, 0.56]]) { g.strokeStyle = back ? '#35b257' : '#ffffff'; line(x, f, x + 0.12, f - 0.004); }
+    g.restore();
+    const put = (text, f, h, font, color, x, ink) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / chord(f)) / pxH, 1); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (ink) { g.strokeStyle = ink; g.lineWidth = 16; g.lineJoin = 'round'; g.strokeText(text, 0, 0); } g.fillStyle = color; g.fillText(text, 0, 0); g.restore(); };
+    put('ITA', 0.6, 0.34, 'bold', '#f5f6f6', 0.6, '#17191d'); put('iQFOiL', 0.42, 0.38, 'italic 900', '#17191d', 0.57, 'rgba(245,246,246,0.9)');
+  }
+  return tex(c);
+}
+
+/** Coperta dell'iQFOiL: prua azzurra e bianca, antisdrucciolo scuro dal piede dell'albero a poppa, nome della classe. u di traverso, v da poppa a prua. */
+export function iqDeck() {
+  const W = 512, H = 1184, [c, g] = canvas(W, H);
+  g.fillStyle = '#e4e9ec'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#1689c4'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.2); g.quadraticCurveTo(W / 2, H * 0.34, 0, H * 0.2); g.fill();
+  g.fillStyle = '#12304c'; g.fillRect(0, H * 0.37, W, H * 0.63);
+  g.fillStyle = '#20242a'; for (const x of [0.03, 0.55]) { g.beginPath(); g.roundRect(W * x, H * 0.6, W * 0.42, H * 0.38, 28); g.fill(); }
+  g.strokeStyle = 'rgba(255,255,255,0.09)'; g.lineWidth = 3; for (let y = H * 0.61; y < H * 0.975; y += 12) for (const x of [0.05, 0.57]) { g.beginPath(); g.moveTo(W * x, y); g.lineTo(W * (x + 0.38), y); g.stroke(); }
+  g.fillStyle = '#e8501e'; g.fillRect(0, H * 0.365, W, 12);
+  g.save(); g.translate(W / 2, H * 0.3); g.font = 'italic 900 84px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#12304c'; g.fillText('iQFOiL', 0, 14); g.restore();
+  return tex(c);
+}
+
 /** Rete delle ali del Moth: tessuto chiaro a maglia fitta, cuciture e bordi scuri. u da scafo a bordo, v da prua a poppa. */
 export function mothNet() {
   const W = 512, H = 768, [c, g] = canvas(W, H);
@@ -463,6 +518,7 @@ export function sailTexture(style, main) {
   if (style === 'r4000') return r4000Sail(main);
   if (style === 's49') return s49Sail(main);
   if (style === 'moth') return mothSail();
+  if (style === 'iqfoil') return iqSail();
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
   const black = style === 'black', marv = style === 'marvelia';
@@ -690,6 +746,10 @@ export function hullTexture(style) {
     g.fillStyle = '#f2f3f3'; g.fillRect(0, yPx(-0.005), W, yPx(-0.02) - yPx(-0.005));
     put('MOTH', 0.36, 0.27, 'italic 900 52px "Helvetica Neue", Arial, sans-serif', '#f5f6f6');
     put('ITA', 0.17, 0.2, 'bold 34px "Helvetica Neue", Arial, sans-serif', '#f5f6f6');
+  } else if (style === 'iqfoil') {
+    // tavola: azzurra sotto e sui bordi, con un filo chiaro sullo spigolo
+    g.fillStyle = '#1689c4'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#14324f'; g.fillRect(0, 0, W, yPx(0.06));
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);

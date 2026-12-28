@@ -4,6 +4,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib, flight, Spec } from './physics.js';
 import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W, R4000_MAIN_W, S49_MAIN_W, MOTH_MAIN_W, mothNet, s49Wing, gripTexture } from './textures.js';
 
+import { IQFOIL, buildFoil, buildTop, buildRig as buildWindRig, buildRider, stow, poseRig, poseRider } from './windsurf.js';
+
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // Le misure di ogni barca. Protagonist 7.50, dal certificato ORC: lunghezza 7,495 m, larghezza 2,422 m, pescaggio 1,76 m;
@@ -139,12 +141,12 @@ const MOTH = {
 };
 // spinnaker della Protagonist: tangone, quota, base, bugna, penna, quanto sta davanti, grasso, distanze dalla randa in poppa
 const SPI = { pole: 3.25, y: 1.25, foot: 6.0, clewY: 2.3, from: 1.6, head: 9.39, ahead: [1.1, 0.6], depth: 2.7, headZ: 1.0, clear: [2.2, 1.2, 3], out: 0.6, lee: 1.6, end: [1.15, 0.75, 3.3] };
-const SHAPES = { protagonist: PROTAGONIST, j70: J70, d470: D470, l4000: L4000, r4000: R4000, s49: S49, moth: MOTH };
+const SHAPES = { protagonist: PROTAGONIST, j70: J70, d470: D470, l4000: L4000, r4000: R4000, s49: S49, moth: MOTH, get iqfoil() { return IQFOIL; } };
 
 // Le misure della barca in uso: chi le importa vede sempre quelle attuali. useShape le cambia tutte insieme.
 export let D;
-export let LOA, HL, BEAM, MAST_Z, BOOM_Y, HEAD_Y, halfBeam, sheer;
-let STAY0, STAY1, TACK, JIB_FOOT, COCKPIT_Z, FLOOR_Y, SIDE_DECK, TILLER_L, TILLER_Y, MS_BOOM, MS_Z, MS_Y, WINCH_Z, BOW_Z, keelLine;
+export let LOA, HL, BEAM, MAST_Z, BOOM_Y, HEAD_Y, halfBeam, sheer, keelLine;
+let STAY0, STAY1, TACK, JIB_FOOT, COCKPIT_Z, FLOOR_Y, SIDE_DECK, TILLER_L, TILLER_Y, MS_BOOM, MS_Z, MS_Y, WINCH_Z, BOW_Z;
 function useShape(id) {
   D = SHAPES[id];
   ({ LOA, BEAM, MAST_Z, BOOM_Y, HEAD_Y, halfBeam, sheer, STAY0, STAY1, TACK, JIB_FOOT, COCKPIT_Z, FLOOR_Y, SIDE_DECK,
@@ -184,9 +186,9 @@ export function waterlineHalf(t) {
   return halfBeam(t) * Math.pow(Math.sqrt(Math.max(0, 1 - Math.min(1, sn * sn))), 0.62);
 }
 
-const std = (color, rough = 0.5, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-function mesh(geo, mat, cast = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; }
-function geometry(pos, idx, uv = null, normals = null) {
+export const std = (color, rough = 0.5, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+export function mesh(geo, mat, cast = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; }
+export function geometry(pos, idx, uv = null, normals = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -205,7 +207,7 @@ export function rod(a, b, radius, mat, seg = 8) {
 }
 
 /** Montante, deriva o pala: profilo a goccia sottile (bordo d'entrata tondo, d'uscita affilato), un po' rastremato in basso. */
-function foilBlade(top, bottom, chord, taper = 0.18, round = false) {
+export function foilBlade(top, bottom, chord, taper = 0.18, round = false) {
   const pos = [], idx = [], N = 14, M = 18;
   for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) {
     const q = k / N, a = m / M * 2 * Math.PI, x = (1 - Math.cos(a)) / 2, c = chord * (1 - taper * q) * (round ? Math.sqrt(Math.max(0.03, 1 - q ** 14)) : 1), th = 0.6 * c * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
@@ -213,6 +215,21 @@ function foilBlade(top, bottom, chord, taper = 0.18, round = false) {
     if (k && m) { const v = k * (M + 1) + m, r = v - M - 1; idx.push(r - 1, v - 1, r, r, v - 1, v); }
   }
   return mesh(geometry(pos, idx), new THREE.MeshStandardMaterial({ color: 0xe6e9ea, roughness: 0.22, side: THREE.DoubleSide }));
+}
+
+/** Ala del foil: pianta rastremata, punte arrotondate, spessore di un paio di centimetri. droop: di quanto scendono le punte;
+ *  flap: la parte mobile sul bordo d'uscita e l'ogiva del Moth. */
+export function foilWing(span, chord, droop = 0.02, flap = true) {
+  const pos = [], idx = [], N = 24, M = 12, g = new THREE.Group();
+  for (let k = 0; k <= N; k++) {
+    const u = k / N * 2 - 1, c = chord * Math.sqrt(Math.max(0.02, 1 - Math.abs(u) ** 3.2)) * (1 - 0.18 * Math.abs(u)), th = c * 0.13;
+    for (let m = 0; m < M; m++) { const a = m / M * 2 * Math.PI, x = Math.cos(a); pos.push(u * span / 2, th * Math.sin(a) * (1 - 0.45 * x) - droop * (flap ? u * u : Math.abs(u) ** 3), c * 0.5 * x + chord * (flap ? 0.06 : 0.35) * u * u); if (k) { const q = k * M + m, r = k * M + (m + 1) % M; idx.push(q - M, r - M, q, r - M, r, q); } }
+  }
+  g.add(mesh(geometry(pos, idx), new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.25, side: THREE.DoubleSide })));
+  if (!flap) return g;
+  const f = mesh(new THREE.BoxGeometry(span * 0.8, 0.007, chord * 0.26), std(0x3a3f46, 0.35)); f.position.set(0, 0, chord * 0.42); g.add(f);
+  const pod = mesh(new THREE.CapsuleGeometry(0.017, chord * 1.1, 4, 10), std(0x16181b, 0.25, 0.15)); pod.rotation.x = Math.PI / 2; g.add(pod);
+  return g;
 }
 
 /** Materiale delle vele: la tela in controluce si illumina (il sole passa attraverso). */
@@ -227,7 +244,7 @@ function sailMaterial(map, sunDir) {
 }
 
 /** Una persona dell'equipaggio: gambe e braccia snodate, cerata e giubbotto salvagente. Guarda verso -Z. */
-class Sailor {
+export class Sailor {
   /** wet: in muta aderente e casco, giubbotto stretto (Moth); 'muta': solo la muta e il cappello australiano, o con peak il
    *  cappellino con la visiera (4000 nuovo); allora vest e' il colore dei pannelli sulle spalle e sulle braccia. */
   constructor(vest, jacket, cap, wet = false, peak = false) {
@@ -403,6 +420,7 @@ export class BoatModel {
     this.buildFittings();
     this.buildCrew();
     this.buildSails();
+    if (D.WIND) stow(this);
     this.parts = this.tilt.children.filter((o) => !before.has(o));
   }
 
@@ -421,7 +439,7 @@ export class BoatModel {
     const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'l4000' ? 'LASER 4000' : style === 'r4000' ? '4000' : style === 's49' ? '49er' : style === 'moth' ? 'MOTH' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
     this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70 || style === 's49' || style === 'moth' || style === 'r4000')); m.needsUpdate = true; });
     // la randa del Laser 4000 e' di pellicola: ci si vede un po' attraverso; nella versione nuova l'alfa e' gia' nel disegno
-    this.mainMat.transparent = style === 'l4000' || style === 'r4000' || style === 's49' || style === 'moth'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
+    this.mainMat.transparent = style === 'l4000' || style === 'r4000' || style === 's49' || style === 'moth' || style === 'iqfoil'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
     this.jibMat.transparent = style === 's49';                // la finestra del fiocco
     for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
@@ -449,6 +467,7 @@ export class BoatModel {
   }
 
   buildTransom() {
+    if (D.WIND) { buildFoil(this); this.buildHelm(); return; }
     if (D.SECTION) { this.buildOpenTransom(); return; }
     // specchio di poppa aperto sul pozzetto
     const tb = halfBeam(1), ttop = sheer(1), tbot = keelLine(1), inner = tb - deckIn(1), cell = 0.035;
@@ -494,20 +513,9 @@ export class BoatModel {
   /** Moth: due montanti verticali con l'ala a T in fondo (quella davanti porta quasi tutto il peso, il flap sta sul bordo
    *  d'uscita), il castelletto del timone, il buttafuori con l'astina a prua. */
   buildMothFoils() {
-    const carbon = std(0x16181b, 0.25, 0.15), flap = std(0x3a3f46, 0.35), steel = std(0xd1d1d1, 0.2, 1), pale = std(0xe6e9ea, 0.22);
+    const carbon = std(0x16181b, 0.25, 0.15), steel = std(0xd1d1d1, 0.2, 1);
     const strut = foilBlade;
-    // ala: pianta rastremata, punte arrotondate, spessore di un paio di centimetri
-    const wing = (span, chord) => {
-      const pos = [], idx = [], N = 24, M = 12, g = new THREE.Group();
-      for (let k = 0; k <= N; k++) {
-        const u = k / N * 2 - 1, c = chord * Math.sqrt(Math.max(0.02, 1 - Math.abs(u) ** 3.2)) * (1 - 0.18 * Math.abs(u)), th = c * 0.13;
-        for (let m = 0; m < M; m++) { const a = m / M * 2 * Math.PI, x = Math.cos(a); pos.push(u * span / 2, th * Math.sin(a) * (1 - 0.45 * x) - 0.02 * u * u, c * 0.5 * x + chord * 0.06 * u * u); if (k) { const q = k * M + m, r = k * M + (m + 1) % M; idx.push(q - M, r - M, q, r - M, r, q); } }
-      }
-      g.add(mesh(geometry(pos, idx), new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.25, side: THREE.DoubleSide })));
-      const f = mesh(new THREE.BoxGeometry(span * 0.8, 0.007, chord * 0.26), flap); f.position.set(0, 0, chord * 0.42); g.add(f);
-      const pod = mesh(new THREE.CapsuleGeometry(0.017, chord * 1.1, 4, 10), carbon); pod.rotation.x = Math.PI / 2; g.add(pod);
-      return g;
-    };
+    const wing = foilWing;
     this.board = new THREE.Group(); this.board.position.set(0, 0, D.BOARD_Z); this.tilt.add(this.board);
     this.board.add(strut(0.1, -D.STRUT, 0.115)); const main = wing(0.98, 0.125); main.position.y = -D.STRUT; this.board.add(main);
     this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
@@ -573,6 +581,7 @@ export class BoatModel {
 
   /** Coperta piatta con passavanti, pozzetto aperto a poppa, tuga bassa con oblo' tondi. */
   buildDeck() {
+    if (D.WIND) { buildTop(this); return; }
     const zs = [];
     for (let i = 0; i <= 56; i++) zs.push(-HL + LOA * i / 56);
     zs.push(COCKPIT_Z); zs.sort((a, b) => a - b);
@@ -870,17 +879,22 @@ export class BoatModel {
   buildRig() {
     const j70 = this.shape === 'j70', d470 = !!D.DINGHY;
     const paint = j70 || D.TWIN || D.SOLO || D.DARK_RIG ? std(0x17181b, 0.25, 0.2) : d470 ? std(0xb4b9be, 0.35, 0.7) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
-    this.sleeve = null;                                       // cambiando barca non resta la tasca di quella di prima
+    this.rig = this.sleeve = null;                            // cambiando barca non resta la tasca di quella di prima
+    // tasca d'inferitura: gira con la vela, la aggiorna updateMain
+    const pocket = () => {
+      const n = SLEEVE_R + 1, idx = [];
+      for (let r = 1; r < n; r++) for (let m = 0; m < SLEEVE_M; m++) { const a = (r - 1) * SLEEVE_M + m, b = (r - 1) * SLEEVE_M + (m + 1) % SLEEVE_M; idx.push(a, b, a + SLEEVE_M, b, b + SLEEVE_M, a + SLEEVE_M); }
+      const s = mesh(geometry(new Array(n * SLEEVE_M * 3).fill(0), idx), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.55, side: THREE.DoubleSide }));
+      s.frustumCulled = false; return s;
+    };
+    if (D.WIND) {
+      buildWindRig(this, pocket());
+      this.reefBundle = mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), paint); return;
+    }
     if (D.BEND) {
       const pts = Array.from({ length: 12 }, (_, k) => { const y = FLOOR_Y + (D.MAST_TOP - FLOOR_Y) * k / 11; return V(0, y, mz + D.BEND(y)); });
       this.tilt.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, D.MAST_R, 12), paint));
-      // tasca d'inferitura: gira con la vela, la aggiorna updateMain
-      if (D.SOLO) {
-      const n = SLEEVE_R + 1, idx = [];
-      for (let r = 1; r < n; r++) for (let m = 0; m < SLEEVE_M; m++) { const a = (r - 1) * SLEEVE_M + m, b = (r - 1) * SLEEVE_M + (m + 1) % SLEEVE_M; idx.push(a, b, a + SLEEVE_M, b, b + SLEEVE_M, a + SLEEVE_M); }
-      this.sleeve = mesh(geometry(new Array(n * SLEEVE_M * 3).fill(0), idx), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.55, side: THREE.DoubleSide }));
-      this.sleeve.frustumCulled = false; this.tilt.add(this.sleeve);
-      }
+      if (D.SOLO) { this.sleeve = pocket(); this.tilt.add(this.sleeve); }
     } else this.tilt.add(rod(V(0, j70 ? 0.9 : d470 ? FLOOR_Y : 1.0, mz), V(0, D.MAST_TOP, mz), D.MAST_R ?? 0.06, paint, 12));
     if (j70) {
       // una crocetta inclinata verso poppa, paterazzo sdoppiato in basso, asta in testa che lo tiene lontano dalla randa
@@ -1031,6 +1045,7 @@ export class BoatModel {
   bowEye() { return this.tilt.localToWorld(V(0, sheer(0) + 0.03, -HL + 0.15)); }
 
   buildCrew() {
+    if (D.WIND) { buildRider(this); return; }
     if (D.SOLO) { this.crew = [new Sailor(0x1f6fd0, 0x17191d, 0xf4f5f5, true)]; this.out = 0; this.crew[0].root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(this.crew[0].root); return; }
     if (D.TWIN) {
       // in muta e casco, con la cintura del trapezio e il suo gancio
@@ -1130,9 +1145,9 @@ export class BoatModel {
     const calm = 1 - 0.8 * flight(s); this.root.position.set(x, sm.heave * calm + (s.fly || 0), z);
     this.root.rotation.set(0, -rad(s.heading), 0);
     this.tilt.rotation.set(sm.pitch * calm, 0, -(rad(s.heel) + sm.roll * calm));
-    if (D.SOLO) { const h = 0.4 + Math.max(0, s.fly), a = Math.acos(clamp(h / 1.3, 0.05, 1)), p = V(0, 0.4, -HL - 0.4); this.setLine(this.wand, p, p.clone().add(V(0, -1.3 * Math.cos(a), 1.3 * Math.sin(a)))); }
+    if (D.SOLO && !D.WIND) { const h = 0.4 + Math.max(0, s.fly), a = Math.acos(clamp(h / 1.3, 0.05, 1)), p = V(0, 0.4, -HL - 0.4); this.setLine(this.wand, p, p.clone().add(V(0, -1.3 * Math.cos(a), 1.3 * Math.sin(a)))); }
     // deriva del 470: ruota sul perno; lama del 4000: si sfila in su
-    if (D.BOARD_UP) this.board.position.y = D.BOARD_UP * (s.cb || 0); else if (D.DINGHY) this.board.rotation.x = -rad(78) * (s.cb || 0);
+    if (D.WIND) { /* il foil e' fisso */ } else if (D.BOARD_UP) this.board.position.y = D.BOARD_UP * (s.cb || 0); else if (D.DINGHY) this.board.rotation.x = -rad(78) * (s.cb || 0);
     // scuffiata: sdraiata galleggia alta su un fianco (le casse d'aria), rovesciata un po' meno
     const over = Math.abs(s.heel), lie = clamp((over - 50) / 35, 0, 1);
     if (this.lid) this.lid.visible = over < 45;
@@ -1140,10 +1155,10 @@ export class BoatModel {
     this.root.updateMatrixWorld(true);
 
     this.rudderPivot.rotation.y = rad(s.rudder);
-    this.tillerNode.visible = !this.wheel;
-    this.wheelNode.visible = this.wheel;
+    this.tillerNode.visible = !this.wheel && !D.WIND;
+    this.wheelNode.visible = this.wheel && !D.WIND;
     this.wheelSpin.rotation.z = -rad(s.rudder) * 4;
-    this.boomPivot.rotation.y = rad(s.mainAngle);
+    if (D.WIND) { poseRig(this, s, dt); s = { ...s, mainAngle: this.sailAngle }; } else this.boomPivot.rotation.y = rad(s.mainAngle);
     this.windex.rotation.y = -rad(s.awa);
 
     this.updateMain(s, time);
@@ -1173,6 +1188,7 @@ export class BoatModel {
     // equipaggio sopravento, sporto fuori quando la barca sbanda
     // seduti sul passavanti dalla parte opposta al boma (anche in poppa, quando la barca non sbanda); in virata e in
     // abbattuta passano dall'altra parte in mezzo secondo, mentre il terzo uomo va al winch del fiocco
+    if (D.WIND) { poseRider(this, s, dt); this.updateSpray(s, waves, dt); return; }
     if (D.DINGHY) { if (s.cap) this.capsizedCrew(s, dt); else { this.dinghyCrew(s, dt, car); this.climbAboard(s); } this.lastMainSheet = s.mainSheet; this.updateSpray(s, waves, dt); return; }
     this.jibJobUpdate(s);
     const target = -s.mainSide || 1;
@@ -1568,7 +1584,7 @@ export class BoatModel {
     // scontrata, il vento la gonfia dalla parte di fuori: il grasso e lo svergolamento vanno verso l'interno
     const side = s.mainBacked ? -s.mainSide : s.mainSide, twist = 3 + 16 * s.mainSheet, fill = 1 - s.mainLuff;
     // terzaroli: la randa si abbassa di 1,35 m per mano; la parte bassa resta piegata sul boma
-    const reefs = mainReefs(s), H = HEAD_Y - BOOM_Y, drop = 1.35 * reefs, Hv = H - drop;
+    const reefs = mainReefs(s), low = D.FOOT_Y ?? BOOM_Y, H = HEAD_Y - low, drop = 1.35 * reefs, Hv = H - drop;
     this.reefBundle.visible = reefs > 0;
     this.reefBundle.scale.set(0.06 + 0.04 * reefs, 1, 0.06 + 0.04 * reefs);
     if (this.main.reef !== reefs) {
@@ -1582,7 +1598,7 @@ export class BoatModel {
     }
     let i = 0;
     for (let r = 0; r <= R; r++) {
-      const f = r / R, y = BOOM_Y + f * Hv, fo = (drop + f * Hv) / H;
+      const f = r / R, y = low + f * Hv, fo = (drop + f * Hv) / H;
       const chord = mainChord(fo, D.MAIN_W);
       const a = rad(s.mainAngle + side * twist * f);
       const dx = Math.sin(a), dz = Math.cos(a), nx = Math.cos(a) * side, nz = -Math.sin(a) * side, luffZ = MAST_Z + (D.BEND ? D.BEND(y) : 0);
@@ -1591,7 +1607,7 @@ export class BoatModel {
         let belly = 0.1 * chord * prof * (1 - 0.3 * f) * fill;
         if (s.mainLuff > 0) belly += 0.07 * chord * prof * s.mainLuff * Math.sin(time * 13 - xc * 9 + f * 5);
         pts[i++] = dx * xc * chord + nx * belly;
-        pts[i++] = y;
+        pts[i++] = y + (D.FOOT_RISE ? D.FOOT_RISE * xc * xc * Math.max(0, 1 - f / 0.27) : 0);      // la base del windsurf sale verso la bugna
         pts[i++] = luffZ + dz * xc * chord + nz * belly;
       }
     }
@@ -1599,7 +1615,7 @@ export class BoatModel {
       // profilo a goccia lungo 20 cm intorno all'albero, girato come la vela a quella quota
       const p = this.sleeve.geometry.attributes.position;
       for (let r = 0; r <= SLEEVE_R; r++) {
-        const y = BOOM_Y - 0.5 * (r === 0) + (HEAD_Y - BOOM_Y) * r / SLEEVE_R, f = clamp((y - BOOM_Y) / H, 0, 1), a = rad(s.mainAngle + side * twist * f), k = 1 - 0.35 * f, z = MAST_Z + D.BEND(y), chord = mainChord(f, D.MAIN_W);
+        const y = low - (D.WIND ? 0 : 0.5) * (r === 0) + H * r / SLEEVE_R, f = clamp((y - low) / H, 0, 1), a = rad(s.mainAngle + side * twist * f), k = 1 - 0.35 * f, z = MAST_Z + D.BEND(y), chord = mainChord(f, D.MAIN_W);
         for (let m = 0; m < SLEEVE_M; m++) {
           const g = m / SLEEVE_M * 2 * Math.PI, q = (1 - Math.cos(g)) / 2, along = (q * 0.24 - 0.04) * k, xc = clamp(along / chord, 0, 1);
           const w = Math.sin(g) * 0.042 * k * Math.sqrt(1 - q * 0.9) + side * 0.1 * chord * 4.83 * xc * Math.pow(1 - xc, 1.3) * (1 - 0.3 * f) * fill;

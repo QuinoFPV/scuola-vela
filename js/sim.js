@@ -291,6 +291,7 @@ export class Simulation {
    *  il vento la prende al contrario e la barca va indietro; di nuovo per mollarlo. */
   toggleBackMain(side = 0) {
     if (this.capsized()) return;
+    if (Spec.windsurf) { this.say('PRUA AL VENTO? INCLINA TUTTA LA VELA DA UNA PARTE E LA PRUA CADE', 'info'); return; }
     const b = this.boat;
     if (b.backMain && (side === 0 || side === b.backMain)) {
       // il boma torna libero sottovento: non e' una virata
@@ -371,6 +372,7 @@ export class Simulation {
    *  prua al vento quasi fermi; preso, la barca resta ormeggiata. Di nuovo per annullare o, da ormeggiati, per mollarlo. */
   mooring() {
     if (this.capsized()) return;
+    if (Spec.windsurf) { this.say('IL WINDSURF NON SI ORMEGGIA: SI TIRA A RIVA', 'info'); return; }
     if (this.replay !== null) return;
     if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
     if (this.gav) {
@@ -389,7 +391,10 @@ export class Simulation {
 
   /** Pontile: attracco e partenza a vela (pier.js). Comincia, annulla o, da ormeggiati, molla le cime. */
   docking() {
-    if (this.capsized()) return; pierCommand(this); }
+    if (this.capsized()) return;
+    if (Spec.windsurf) { this.say('IL WINDSURF NON SI ORMEGGIA: SI TIRA A RIVA', 'info'); return; }
+    pierCommand(this);
+  }
   get dockedShown() { return this.replay !== null ? !!this.shown.docked : this.pier?.phase === 'moored'; }
   /** Vicino al pontile durante l'esercizio: si va piano e prua al vento apposta. */
   get atPier() { return !!this.pier && len(sub(this.pier.plan.spot, this.boat.pos)) < 40; }
@@ -403,6 +408,7 @@ export class Simulation {
     const quiet = !this.talking;
     if (this.replay !== null) return;
     if (this.boat.cap) { this.right(); return; }          // da scuffiati il tasto delle chiamate raddrizza la barca
+    if (Spec.windsurf) { this.say('SUL WINDSURF NON SI CHIAMA: VIRA O ABBATTI QUANDO VUOI', 'info'); return; }
     if (Spec.solo && kind === 'tack') { this.say('DA SOLI NON SI CHIAMA: VIRA QUANDO VUOI', 'info'); return; }
     if (quiet && kind !== 'gybe') return;
     if (this.pier?.phase === 'moored') { this.say('ORMEGGIATI: PRIMA SI MOLLANO LE CIME (.)', 'warn'); return; }
@@ -668,7 +674,8 @@ export class Simulation {
       }
       if (kn > MOB.slow) return;
     }
-    if (along < 0.35 - Spec.bowAt || along > Spec.bowAt - 1.15 || Math.abs(across) > half + MOB.reach) return;
+    // dalla tavola, che e' cortissima, ci si arriva da poppa fin davanti all'albero
+    if (along < (Spec.windsurf ? -1.2 : 0.35 - Spec.bowAt) || along > (Spec.windsurf ? 0.7 : Spec.bowAt - 1.15) || Math.abs(across) > half + MOB.reach) return;
     if (kn > MOB.slow) {
       if (this.time - mob.miss > 6 && this.time - mob.hit > 3) {
         mob.miss = this.time;
@@ -854,6 +861,18 @@ export class Simulation {
 /** Moth: decollare, restare in volo e portare la barca sbandata sopravento. */
 function foilTip(s, twa, kn) {
   const lee = leeHeel(s);
+  if (Spec.windsurf) {
+    if (lee > 10) return ['La tavola va sottovento: apri la vela e porta il peso fuori, in volo si sta sbandati dalla parte del vento', lee > 18 ? 'bad' : 'warn'];
+    if (flight(s) < 0.5) {
+      if (twa < 33) return null;
+      if (s.tws < 7.5) return ['Con meno di 8 nodi di vento non si vola: tavola piatta, vela dritta e niente strappi', 'info'];
+      if (twa < 60) return ['Per decollare poggia fin quasi al traverso e prendi velocità: quando voli, orza', 'info'];
+      if (twa > 115) return ['Per decollare orza verso il traverso: a quest\'andatura manca vento apparente', 'info'];
+      return kn > 5 ? ['Ci siamo: tavola piatta, peso sui piedi, ancora un nodo o due e si decolla', 'good'] : ['Traverso: chiudi la vela con la mano di poppa e lascia accelerare, poi la tavola esce da sola', 'info'];
+    }
+    if (twa > 150 && s.tws < 14) return ['Troppo in poppa per restare in volo: orza un poco e tieni alto il vento apparente', 'warn'];
+    return [twa < 75 ? 'In volo di bolina: corpo tutto fuori, vela inclinata sopravento' : 'In volo: per orzare vela indietro, per poggiare vela avanti, sempre piano', 'good'];
+  }
   if (lee > 10) return ['La barca va sottovento: lasca la randa e sporgiti, sui foil si sta sbandati dalla parte del vento', lee > 18 ? 'bad' : 'warn'];
   if (flight(s) < 0.5) {
     if (twa < 33) return null;

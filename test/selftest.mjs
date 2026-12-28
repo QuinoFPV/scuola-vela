@@ -2,20 +2,20 @@
 // Uso: node test/selftest.mjs
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee, Spec, useSpec, leeway, leeHeel } from '../js/physics.js';
+import { Wind, newBoat, step, idealSheets, norm180, norm360, clamp, speedKn, twaOf, dirVec, len, sub, add, mul, bearing, SAIL_PLANS, byLee, Spec, useSpec, leeway, leeHeel, kiteText } from '../js/physics.js';
 import { pierFix, pierLuff, hullTouch } from '../js/pier.js';
 import { Lake } from '../js/lake.js';
 import { Simulation, Coach, COURSE, WINDS, MOB, mobPlan, GAV, gavPlan, CALL } from '../js/sim.js';
 import { speechText, Voice } from '../js/voice.js';
 import { heardCommands, Ear } from '../js/listen.js';
-import { LESSONS, LessonRun, placeForLesson, lessonWindIndex } from '../js/lessons.js';
+import { LESSONS, offered, LessonRun, placeForLesson, lessonWindIndex } from '../js/lessons.js';
 import { PLACES, currentPlace } from '../js/places.js';
 
 const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
 let failures = 0;
-// `node test/selftest.mjs j70` (o d470, l4000, s49, moth) rifa' tutte le manovre, gli esercizi e le lezioni con quella barca (le polari le
+// `node test/selftest.mjs j70` (o d470, l4000, s49, moth, iqfoil) rifa' tutte le manovre, gli esercizi e le lezioni con quella barca (le polari le
 // guarda la prova normale)
-const BOAT = process.argv[2] ?? 'protagonist', J70 = BOAT === 'j70', S49 = BOAT === 's49', MOTH = BOAT === 'moth', L4000 = BOAT === 'l4000' || S49 || MOTH, D470 = BOAT === 'd470' || L4000, OTHER = J70 || D470;      // D470: una deriva
+const BOAT = process.argv[2] ?? 'protagonist', J70 = BOAT === 'j70', S49 = BOAT === 's49', WIND = BOAT === 'iqfoil', MOTH = BOAT === 'moth' || WIND, L4000 = BOAT === 'l4000' || S49 || MOTH, D470 = BOAT === 'd470' || L4000, OTHER = J70 || D470;      // D470: una deriva
 // uomo a mare: a quanti metri si da' l'ultima orzata (il Laser 4000, piu' veloce, la anticipa se arriva ancora forte)
 const last = (kn) => L4000 && kn > 4 ? 8 : D470 ? 5 : 10;
 let polars = true;
@@ -24,6 +24,15 @@ const check = (ok, what) => { if (OTHER && polars) return; console.log((ok ? '  
 const crewed = (ok, what) => { if (!MOTH) check(ok, what); };
 // angolo a cui il pilota risale: il Moth, che dopo la virata riparte da fermo, va tenuto piu' poggiato
 const closeTo = (kn) => MOTH && kn > 12 ? 48 : 42;
+// il windsurf non ha boma da scontrare, ormeggi, chiamate e scuffia: quelle prove per lui non valgono
+const moored = (ok, what) => { if (!WIND) check(ok, what); };
+// ... e tutto quello che gli si dice non deve parlare di barra, scotte e randa
+const spoken = new Set();
+if (WIND) {
+  const say = Simulation.prototype.say, tips = Coach.tips;
+  Simulation.prototype.say = function (...a) { say.apply(this, a); if (Spec.windsurf) spoken.add(this.message); };
+  Coach.tips = (...a) => { const out = tips(...a); if (Spec.windsurf) for (const [x] of out) spoken.add(x); return out; };
+}
 const f1 = (x) => x.toFixed(1), f0 = (x) => x.toFixed(0);
 
 const steady = (kn) => { const w = new Wind(kn, 0); w.shifts = false; return w; };
@@ -164,6 +173,21 @@ check(speed(6, 45).heel < speed(15, 45).heel, "piu' vento, piu' sbandamento");
   check(gybe.low > 0.3 && !gybe.cap && tack.low < 0.2 && tack.end > 0.4 && !tack.cap, `Moth, 15 nodi: l'abbattuta resta in volo (minimo ${f0(gybe.low * 100)} cm), la virata scende in acqua e poi riparte`);
   useSpec('protagonist');
 }
+// Windsurf iQFOiL: in acqua con 6 nodi, in volo da 8; velocita' stimate, non ci sono misure pubblicate. Virata e abbattuta non fanno cadere
+{
+  useSpec('iqfoil');
+  const at = (tws, twa) => { const b = newBoat(), ww = steady(tws); b.heading = norm360(-twa); b.u = 3; b.mainSide = -1; run(b, ww, 45, true, (x) => hold(x, twa)); let lo = 9, hi = -9, sum = 0, n = 0; run(b, ww, 15, true, (x) => { hold(x, twa); lo = Math.min(lo, x.fly); hi = Math.max(hi, x.fly); sum += speedKn(x); n++; }); return { kn: sum / n, lo, hi, lee: leeHeel(b) }; };
+  const calm = at(6, 90), eight = at(8, 90);
+  check(calm.hi < 0.15 && calm.kn < 6.5 && eight.lo > 0.4 && eight.kn > 11, `iQFOiL: con 6 nodi di vento in acqua a ${f1(calm.kn)} kn, con 8 vola a ${f1(eight.kn)} kn`);
+  for (const [tws, twa, lo, hi] of [[12, 48, 11, 16], [12, 90, 16, 23], [15, 120, 19, 27], [20, 135, 20, 30], [20, 48, 11, 16]]) {
+    const q = at(tws, twa);
+    check(q.kn > lo && q.kn < hi && q.lo > 0.35 && q.hi - q.lo < 0.15 && q.lee < 2, `iQFOiL, ${tws} nodi a ${twa}°: ${f1(q.kn)} kn (fra ${lo} e ${hi}), tavola a ${f0(q.lo * 100)} cm, sbandata sopravento ${f0(-q.lee)}°`);
+  }
+  const turn = (from, to) => { const b = newBoat(), ww = steady(15); b.heading = norm360(-from); b.u = 3; b.mainSide = -1; run(b, ww, 40, true, (x) => hold(x, from)); let low = 9; run(b, ww, 25, true, (x) => { hold(x, to); low = Math.min(low, x.fly); }); return { low, end: b.fly, cap: b.cap }; };
+  const gybe = turn(135, -135), tack = turn(50, -70);
+  check(gybe.low > 0.3 && !gybe.cap && tack.low < 0.2 && tack.end > 0.4 && !tack.cap, `iQFOiL, 15 nodi: l'abbattuta resta in volo (minimo ${f0(gybe.low * 100)} cm), la virata scende in acqua e poi riparte`);
+  useSpec('protagonist');
+}
 polars = false;
 if (OTHER) useSpec(BOAT);
 
@@ -197,7 +221,7 @@ check(s.mainLuff > (D470 ? 0.4 : 0.5) && speedKn(s) < good * 0.5, `scotte lascat
 s = newBoat(); Object.assign(s, { heading: 190, u: 2, mainSide: 1, jibSide: 1, mainAngle: 80 });
 run(s, w, 40, true, (b) => hold(b, -165));
 let gy = run(s, w, 20, true, (b) => hold(b, 160));
-check(gy.some((e) => e.type === 'gybe' && e.violent) && s.mainSide < 0, 'al lee con la randa lascata il boma passa di colpo');
+moored(gy.some((e) => e.type === 'gybe' && e.violent) && s.mainSide < 0, 'al lee con la randa lascata il boma passa di colpo');
 s = newBoat(); Object.assign(s, { heading: 190, u: 2, mainSide: 1, mainAngle: 80 });
 run(s, w, 40, true, (b) => hold(b, -165));
 gy = run(s, w, 20, false, (b) => { b.mainSheet = 0.05; hold(b, 160); });
@@ -332,7 +356,7 @@ for (let i = 0; i < 25 * 60; i++) simB.update(1 / 60, steer(simB));
 const bandoSpd = speedKn(simB.boat);
 check(simB.boat.mainSheet === 1 && simB.boat.jibSheet === 1 && bandoSpd < bandoFrom * 0.5,
   `vele in bando: scotte tutte fuori, la barca rallenta (${f1(bandoFrom)} → ${f1(bandoSpd)} kn)`);
-check(Coach.tips(simB.boat, lake).some(([t]) => t.includes('bando')), "l'istruttore spiega il bando");
+check(Coach.tips(simB.boat, lake).some(([t]) => t.includes(WIND ? 'Vela aperta' : 'bando')), "l'istruttore spiega il bando");
 simB.toggleBando();
 for (let i = 0; i < 30 * 60; i++) simB.update(1 / 60, steer(simB));
 check(!simB.boat.bando && speedKn(simB.boat) > bandoFrom * 0.85, `riprese le scotte riparte (${f1(speedKn(simB.boat))} kn)`);
@@ -360,7 +384,7 @@ for (const a of [130, 165]) {
   check(home === 'iseo' && como === 'dongo', `si parte da Iseo, Dongo solo se richiesto (${home}, ${como})`);
 }
 // randa scontrata: da fermi prua al vento, vento costante, lontano dalle boe
-{
+if (!WIND) {
 const irons = (kn) => {
   const sm = new Simulation(lake);
   sm.settings.gusts = false; sm.settings.windIndex = WINDS.findIndex((x) => x[1] === kn); sm.reset(); sm.wind.shifts = false;
@@ -444,10 +468,10 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   check(byLee(b) === 0 && !Coach.tips(b, lake).some(([t]) => t.includes('False mure')), `in poppa con la randa sottovento le mure sono giuste (${f0(twaOf(b))}°)`);
   const side = b.mainSide;
   run(b, w, 12, true, (x) => hold(x, -174));
-  check(b.mainSide === side && byLee(b) > 2 && Coach.tips(b, lake).some(([t]) => t.includes('False mure')),
+  moored(b.mainSide === side && byLee(b) > 2 && Coach.tips(b, lake).some(([t]) => t.includes('False mure')),
     `passato il vento in poppa, randa ancora dalla stessa parte: false mure di ${f0(byLee(b))}° e l'istruttore lo dice`);
   const ev = run(b, w, 12, true, (x) => hold(x, -150));
-  check(ev.some((e) => e.type === 'gybe') && byLee(b) === 0, 'poggiando ancora il boma passa da solo (abbattuta involontaria) e le mure tornano giuste');
+  moored(ev.some((e) => e.type === 'gybe') && byLee(b) === 0, 'poggiando ancora il boma passa da solo (abbattuta involontaria) e le mure tornano giuste');
 }
 // spinnaker: issata e ammainata, fiocco avvolto, si chiude orzando, abbattuta col tangone, straorzata
 {
@@ -529,6 +553,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     sm.autoTrim = true;
     return sm;
   };
+  const side = WIND ? 2.2 : 2.5;                 // di lato, a portata di braccio: la tavola e' piu' stretta
   const near = (sm, along, across, u) => {
     const b = sm.boat, f = dirVec(b.heading), st = dirVec(b.heading + 90);
     Object.assign(b, { u, v: 0, r: 0 });
@@ -545,15 +570,15 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   for (let i = 0; i < 60 * 60; i++) sm.update(1 / 60, {});
   const moved = sub(sm.mob.pos, landed), down = dirVec(sm.wind.baseDir + 180), along = moved.x * down.x + moved.y * down.y;
   check(along > 6 && along < 14 && along > len(moved) * 0.95, `scarroccia sottovento (${f1(along)} m in un minuto con 10 nodi)`);
-  const fast = make(); fast.manOverboard(); near(fast, 0, -2.5, 2.6); fast.update(1 / 60, {});
+  const fast = make(); fast.manOverboard(); near(fast, 0, -side, 2.6); fast.update(1 / 60, {});
   check(fast.mob && fast.message.includes('TROPPO VELOCE'), 'a 5 nodi non lo si afferra');
   const hit = make(); hit.manOverboard(); near(hit, Spec.bowAt - 0.75, 0, 2.6); hit.update(1 / 60, {});
   const hrel = sub(hit.mob.pos, hit.boat.pos), hacross = Math.abs(hrel.x * dirVec(hit.boat.heading + 90).x + hrel.y * dirVec(hit.boat.heading + 90).y);
   check(hit.mob && hit.message.includes('INVESTITO') && hacross > 0.5, `preso di prua: investito e scostato dallo scafo (${f1(hacross)} m di lato)`);
   // twa > 0: vento da dritta, sottovento e' a sinistra (across < 0)
-  const lee = make(); lee.manOverboard(); near(lee, 0.5, -2.6, 0.4); lee.update(1 / 60, {});
+  const lee = make(); lee.manOverboard(); near(lee, 0.5, -side, 0.4); lee.update(1 / 60, {});
   check(!lee.mob && lee.lastMob !== null && lee.message.includes('RECUPERATO') && lee.message.includes('SOTTOVENTO') && lee.tone === 'good', 'quasi fermo, sottovento alle sartie: recuperato');
-  const wnd = make(); wnd.manOverboard(); near(wnd, 0.5, 2.6, 0.4);
+  const wnd = make(); wnd.manOverboard(); near(wnd, 0.5, side, 0.4);
   const wtip = Coach.mobTip(wnd.boat, wnd.mob)[0];
   wnd.update(1 / 60, {});
   check(!wnd.mob && wnd.message.includes('SOPRAVENTO') && wnd.tone === 'good' && wtip.includes('scarroccia via'), "anche sopravento va bene: l'istruttore avvisa che la barca scarroccia via");
@@ -594,13 +619,14 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     ap.boat.pos = add(ring, mul(dirVec(from), 90));
     Object.assign(ap.boat, { heading: norm360(from + 180), u: 3 });
     ap.manOverboard(); ap.mob.pos = ring; ap.mob.fly = 0;
-    let t = 0, said = '', advised = false;
+    let t = 0, said = '', advised = false, again = false;
     while (ap.mob && t < 150) {
       const b = ap.boat, rel = sub(ap.mob.pos, b.pos), d = len(rel), up = dirVec(b.twd);
       const tip = Coach.tips(b, lake, ap.mob).map(([x]) => x).join(' ');
-      const m = /a (\d+) m metti le vele in bando/.exec(tip);
+      const m = /a (\d+) m (?:metti le vele in bando|apri la vela)/.exec(tip);
       if (m) { said = m[1]; advised = true; }
-      if (said && d < +said && !b.bando) ap.toggleBando();
+      if (said && !b.bando && (again ? speedKn(b) > 2.2 || d < 3 : d < +said)) ap.toggleBando();
+      else if (WIND && b.bando && speedKn(b) < 0.8 && d > 3) { ap.toggleBando(); again = true; }
       const aim = add(ap.mob.pos, mul(up, d > 15 ? 2 : 1));
       let c = { tillerTarget: clamp(norm180(bearing(sub(aim, b.pos)) - b.heading) * 1.2 - b.r * 0.8, -25, 25) };
       if (d < last(speedKn(b)) && speedKn(b) > 2) c = { tillerTarget: clamp(norm180(twaOf(b) - 30 * Math.sign(twaOf(b))) * 1.2 - b.r * 0.8, -25, 25) };   // all'ultimo orza
@@ -611,7 +637,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
 }
 
 // gavitello: si risale di bolina, si orza prua al vento dove dice l'istruttore, si arriva per abbrivio e lo si prende a prua
-{
+if (!WIND) {
   const g0 = lake.base.gav, st = lake.startPoint(), out = dirVec(lake.shoreOut), r0 = sub(g0, st);
   const fromStart = Math.abs(r0.x * out.y - r0.y * out.x);
   const moored = Math.min(...lake.base.moorings.map((m) => len(sub(m, g0))));
@@ -747,7 +773,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
 
 // voci: un pilota che obbedisce solo a cio' che sente dire dall'istruttore (con mezzo secondo di reazione) prende il
 // gavitello come quello che legge i consigli; l'equipaggio passa davanti all'istruttore
-{
+if (!WIND) {
   let T = 0, cur = null;
   const heard = [], realPerf = globalThis.performance;
   Object.defineProperty(globalThis, 'performance', { value: { now: () => T * 1000 }, configurable: true, writable: true });
@@ -806,7 +832,8 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     return sm;
   };
   const crash = (sm, t) => { if (t < 8) return 150; sm.autoTrim = false; sm.boat.mainSheet = 0.9; return -140; };
-  if (D470) {
+  if (WIND) check([20, 30].every((kn) => [45, 90, 150].every((a) => !sail(kn, a).boat.cap)) && !sail(25, 150, crash).boat.cap, 'windsurf: per ora non si cade, neanche con 30 nodi');
+  else if (D470) {
     check([10, 20, 25].every((kn) => [42, 60, 90, 130, 165].every((a) => !sail(kn, a).boat.cap)), 'vele regolate: con 10, 20 e 25 nodi il 470 non scuffia a nessuna andatura');
     check(!sail(10, 150, crash).boat.cap && sail(25, 150, crash).boat.cap === 1, 'abbattuta di colpo: con 10 nodi si resta dritti, con 25 si scuffia');
     check(!sail(25, 150, crash, false).boat.cap, 'scuffia spenta nel menu: la barca non si rovescia');
@@ -920,7 +947,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   for (let i = 0; i < 60; i++) sm.update(1 / 60, {});
   const half = sm.boat.mainSheet;
   for (let i = 0; i < 120; i++) sm.update(1 / 60, {});
-  check(!sm.autoTrim && msg.includes('VELE MANUALI') && half > m0 + 0.15 && half < goal && Math.abs(sm.boat.mainSheet - goal) < 0.01,
+  check(!sm.autoTrim && msg.includes(WIND ? 'VELA MANUALE' : 'VELE MANUALI') && half > m0 + 0.15 && half < goal && Math.abs(sm.boat.mainSheet - goal) < 0.01,
     `«molla la randa»: vele manuali, scotta da ${f1(m0 * 100)} a ${f1(goal * 100)}% in ${f1(0.3 / 0.22)} s`);
 }
 
@@ -964,7 +991,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     if (Math.sign(want) !== Math.sign(cur) && Math.abs(speedKn(b)) > 1.2) {
       const kind = Math.abs(cur) + Math.abs(want) < 180 ? 'tack' : 'gybe';
       if (sm.call?.kind !== kind) sm.announce(kind);
-      if (!sm.call?.ready && !(MOTH && kind === 'tack')) want = cur;       // da soli la virata non si chiama
+      if (!sm.call?.ready && !(MOTH && (WIND || kind === 'tack'))) want = cur;       // da soli la virata non si chiama
     }
     return { tillerTarget: clamp(norm180(cur - want) * 1.2 - b.r * 0.8, -25, 25) };
   };
@@ -1001,7 +1028,8 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       if (st === 'SOTTO AL SALVAGENTE') return helm(sm, 150 * m.side);
       if (!sm.mob) return {};
       const d = len(sub(sm.mob.pos, b.pos)), aim = add(sm.mob.pos, mul(dirVec(b.twd), d > 15 ? 2 : 1));
-      if (d < mobPlan(sm.windKn).stop && !b.bando) sm.toggleBando();
+      if (!b.bando && (m.again ? speedKn(b) > 2.2 || d < 3 : d < mobPlan(sm.windKn).stop)) sm.toggleBando();
+      else if (WIND && b.bando && speedKn(b) < 0.8 && d > 3) { sm.toggleBando(); m.again = true; }      // ferma prima: richiude un attimo la vela, come dice l'istruttore
       return helm(sm, d < last(speedKn(b)) && speedKn(b) > 2 ? 30 * Math.sign(twaOf(b)) : norm180(b.twd - bearing(sub(aim, b.pos))));
     },
     // come il pilota del gavitello: bolina stretta fino alla linea del vento del gavitello, virando (chiamato) se la
@@ -1092,7 +1120,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     }
     return { run, sm, t };
   };
-  for (const id of ['prua', 'manuali', 'uomo', 'gavitello', 'boe']) {
+  for (const id of ['prua', 'manuali', 'uomo', 'gavitello', 'boe'].filter((x) => !WIND || x !== 'gavitello')) {
     // il gavitello e il giro delle boe partono da posti propri: col vento da sud (Ora) e da nord (Sover)
     for (const windFrom of id === 'gavitello' || id === 'boe' ? [0, 1] : [0]) {
       const { run, sm, t } = lesson2(id, windFrom);
@@ -1134,7 +1162,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   let thrown = 0;
   const mo = lesson2('uomo', 0, (sm, run, t) => { if (run.step.title === 'UOMO A MARE' && t > (MOTH ? 5 : 12) && !thrown) { thrown = t; sm.manOverboard(); } });
   check(mo.run.done && mo.run.stars === 3 && thrown && !pr.run.errors(pr.sm).length,
-    `prua al vento apposta non conta come errore; salvagente annullato a ${f0(thrown)} s e ributtato, lezione finita in ${f0(mo.t)} s`);
+    `prua al vento apposta non conta come errore; salvagente annullato a ${f0(thrown)} s e ributtato, lezione finita in ${f0(mo.t)} s${mo.run.done ? '' : ` (ferma a ${mo.run.step.title}, ${f0(len(sub(mo.sm.boat.pos, mo.sm.mob?.pos ?? mo.sm.boat.pos)))} m)`}`);
 
   // Lago di Como, centro Marvelia di Dongo: si parte in acqua verso il largo, le boe e il gavitello sono in acqua
   // libera, il corridoio d'uscita e' libero, i venti sono la Breva e il Tivano; le lezioni che partono da posti propri
@@ -1171,7 +1199,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   check(lakeD.depth(st0) > 3 && lakeD.depth(add(st0, mul(out, 150))) > 15 && dg.marks.every((m) => lakeD.depth(m) > 15) && lakeD.depth(lakeD.base.gav) > 8 && corridor
     && names.join() === 'BREVA,TIVANO' && lakeD.base.dinghies.length > 10 && PLACES.dongo.boats[0].sails === 'marvelia' && PLACES.iseo.boats[0].sails === 'black',
     `Dongo: partenza con ${f1(lakeD.depth(st0))} m di fondo verso ${f0(lakeD.shoreOut)}°, boe a ${dg.marks.map((m) => f0(lakeD.depth(m))).join('/')} m di fondo, gavitello a ${f0(lakeD.depth(lakeD.base.gav))} m, ${lakeD.base.moorings.length} barche all'ormeggio fuori dal corridoio, venti ${names.join(' e ')}, si parte con la barca di Marvèlia`);
-  for (const id of ['gavitello', 'boe', 'uomo']) for (const windFrom of [0, 1]) {
+  for (const id of ['gavitello', 'boe', 'uomo'].filter((x) => !WIND || x !== 'gavitello')) for (const windFrom of [0, 1]) {
     const { run, sm, t } = lesson2(id, windFrom, null, lakeD);
     check(run.done && run.stars === 3 && t < run.def.par * (OTHER ? 0.85 : 0.7) && !sm.stats.aground,
       `Dongo, lezione «${run.def.title}» con ${names[windFrom].toLowerCase()}: ${f0(t)} s, ${run.stars ?? 0} stelle${run.done ? '' : ` (ferma a ${run.step.title})`}${run.errors(sm).map(([l, n]) => `, ${n} ${l}`).join('')}`);
@@ -1179,7 +1207,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
 
   // pontile: attracco e partenza sui due laghi, coi due venti e da 6 a 20 nodi (con una mano da 15 in su); lo scafo non
   // entra mai nel pontile
-  for (const [lk, name] of [[lake, 'Castro'], [lakeD, 'Dongo']]) for (const windFrom of [0, 1]) {
+  for (const [lk, name] of WIND ? [] : [[lake, 'Castro'], [lakeD, 'Dongo']]) for (const windFrom of [0, 1]) {
     let inside = 0, how = '';
     const res = [6, 10, 15, 20].map((kn) => lesson2('pontile', windFrom, (sm) => {
       inside = Math.max(inside, hullTouch(sm.boat, lk.base.docks)?.pen ?? 0);
@@ -1188,7 +1216,7 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
     check(res.every((x) => x.run.done && x.run.stars === 3) && inside < 0.12 && how === (lk === lake ? 'di prua' : 'di fianco'),
       `${name}, pontile con ${lk.winds[windFrom][0]}: ${how}, attracco e partenza con 6/10/15/20 nodi in ${res.map((x) => f0(x.t)).join('/')} s, stelle ${res.map((x) => (x.run.stars ?? x.run.step.title) + x.run.errors(x.sm).map(([l, n]) => ` (${n} ${l})`).join('')).join('/')}, scafo mai oltre ${f0(inside * 100)} cm nei parabordi`);
   }
-  {
+  if (!WIND) {
     const make = () => { const sm = new Simulation(lakeD); sm.settings.gusts = false; sm.reset(); sm.wind.shifts = false; sm.docking(); return sm; };
     const put = (sm, u, turn = 0) => { const p = sm.pier.plan; Object.assign(sm.boat, { pos: add(p.spot, mul(p.n, 0.6)), heading: norm360(p.heading + turn), u, v: 0, r: 0 }); sm.update(1 / 60, {}); };
     const fast = make(); put(fast, 1.6);
@@ -1206,5 +1234,14 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   }
 }
 
+if (WIND) {
+  const sm = new Simulation(lake);
+  sm.mooring(); sm.docking(); sm.announce('gybe'); sm.toggleBackMain(1); sm.reef(1); sm.centreboard(1); sm.toggleSpi(); sm.toggleBando(); sm.toggleBando(); sm.trimBy('main', -0.1);
+  check(!sm.gav && !sm.pier && !sm.call && !sm.boat.backMain && LESSONS.filter(offered).length === LESSONS.length - 2, 'windsurf: niente gavitello, pontile, chiamate e vela scontrata');
+  for (const l of LESSONS.filter((x) => offered(x) && !x.boat)) { spoken.add(kiteText(l.goal)); for (const st of l.steps(sm)) { spoken.add(kiteText(st.text)); spoken.add(kiteText(st.title)); } }
+  const wrong = [...spoken].filter((x) => /timone|\bbarra\b|\branda|scott[ae]|\bbando|\bboma\b|scafo|sartie|fiocco|equipaggio|chi è a prua|mezzo marinaio|\bvele\b|\bbarca\b(?! in porto| all'ormeggio)|cazza|lasca\b|scontra|undefined/i.test(x));
+  check(!wrong.length && spoken.size > 60, `windsurf: ${spoken.size} testi senza barra, scotte e randa` + wrong.map((x) => '\n      ' + x).join(''));
+  if (process.env.TESTI) console.log([...spoken].sort().join('\n'));
+}
 console.log(failures === 0 ? 'TUTTO OK' : `${failures} ERRORI`);
 process.exit(failures === 0 ? 0 : 1);

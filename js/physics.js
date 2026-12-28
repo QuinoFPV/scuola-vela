@@ -173,7 +173,26 @@ const MOTH = {
   mobStop: [[6, 10], [8, 25], [15, 30], [30, 30]], coast: [0.00436, 1.6, 0.0814], coastFree: [0.0121, 1.5, 0.0895],
   gavLuff: [[6, 6], [20, 6], [30, 5]], pierLuff: [[6, 5], [20, 5], [30, 4]],
 };
-const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 }, l4000: { ...PROTAGONIST, ...D470, ...L4000 }, s49: { ...PROTAGONIST, ...D470, ...S49 }, moth: { ...PROTAGONIST, ...D470, ...MOTH } };
+/** Windsurf foil iQFOiL, la tavola olimpica: 2,20 x 0,95 m e 11 kg, vela da 8 m2 su un albero di 4,90, foil con un montante solo
+ *  di 95 cm, ala davanti da 900 cm2 e una piccola dietro. Niente timone: si orza e si poggia inclinando vela e corpo, e nel conto
+ *  (rudder) e' l'inclinazione dell'attrezzatura. Misure della classe; le velocita' sono una stima, perche' dati misurati
+ *  pubblicati non se ne sono trovati: portanza dell'ala = peso verso gli 8-9 nodi di tavola. Per ora non si cade (capAt 0). */
+const IQFOIL = {
+  windsurf: true, length: 2.2, mass: 108, mainArea: 8, ceHeight: 1.7, clrDepth: 0.5, mainX: -0.04, windage: 0.3,
+  bowAt: 1.1, halfBeam: 0.48, draft: 1.05, draftUp: 1.05, mainCeAlong: 0.12,
+  // larga e piatta: da ferma e' lenta, poi plana
+  hullSpeed: 1.85, hullQuad: 2.6, hullLin: 4, hullWall: 26, planeRatio: 1.25,
+  keelLift: [330, 330, 45], keelInduced: 0.0005,
+  rudderArea: 0.03, rudderArm: 1.5, yawInertia: 90, yawDamp: [75, 55, 14],
+  gzCurve: [[0, 0], [10, 0.13], [20, 0.2], [30, 0.2], [45, 0.12], [60, 0.02], [90, -0.1]],
+  // il corpo appeso al trapezio, a piu' di un metro dal foil, e la vela inclinata sopravento che pesa dalla stessa parte
+  crewWeight: 128, crewHeel: 6, crewLead: 0.35, easeHeel: -9, heelInertia: 130, heelDamping: 1500,
+  flatStart: 14, flatRate: 0.045,
+  foil: { k: 60, from: 2.2, height: 0.5, strut: 0.95, drag: 1.05, strutDrag: 1.3, induced: 0.0009, cg: 1.25, heelUp: 18, heelDown: 4, vent: 20 },
+  mobStop: [[6, 10], [8, 20], [10, 25], [20, 30], [30, 20]],
+  gybeKick: 0, capAt: 0,
+};
+const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 }, l4000: { ...PROTAGONIST, ...D470, ...L4000 }, s49: { ...PROTAGONIST, ...D470, ...S49 }, moth: { ...PROTAGONIST, ...D470, ...MOTH }, iqfoil: { ...PROTAGONIST, ...D470, ...MOTH, ...IQFOIL } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
 export const Spec = { ...PROTAGONIST };
 /** Rimette dritta una barca scuffiata senza manovra (cambio di barca). */
@@ -184,6 +203,7 @@ export function useSpec(id) {
 }
 /** I testi parlano di spi: col J/70 lo spi e' un gennaker, sul bompresso e senza tangone. */
 export function kiteText(t) {
+  if (Spec.windsurf && t) return windText(t);
   if (Spec.solo && t) return SOLO_TEXT.reduce((x, [a, b]) => x.replace(a, b), t);
   if (!Spec.gennaker || !t) return t;
   return t.replace(/\bcon lo spi\b/g, 'col gennaker').replace(/\bCON LO SPI\b/g, 'COL GENNAKER')
@@ -198,6 +218,49 @@ const SOLO_TEXT = [
   [/, (?:l'equipaggio tiene il fiocco|col fiocco) a collo/g, ''], [/, le regola di nuovo l'equipaggio/, ': la randa si regola da sola'],
   [/Chiama la virata \(9\) e vira/, 'Vira'], [/chiama l'abbattuta \(8\) prima/, 'metti la randa al centro (8) prima'], [/Se hai lo spi ammainalo prima \(E\); girata/, 'Girata'],
 ];
+/** E per il windsurf: niente barra, scotte e boma da schivare. La vela si apre e si chiude con la mano di poppa. Prima le frasi
+ *  intere, poi quelle di chi e' da solo, infine le parole che restano. */
+const WIND_FIRST = [
+  [/VELE IN BANDO: LA RANDA SPINGE ANCORA, ORZA PER FERMARTI/, 'VELA APERTA: SPINGE ANCORA, ORZA PER FERMARTI'], [/VELE IN BANDO: SCOTTE LIBERATE DEL TUTTO, LA BARCA RALLENTA/, 'VELA APERTA: LA MANO DI POPPA MOLLA E LA TAVOLA RALLENTA'],
+  [/SI RIPRENDONO LE SCOTTE: LE VELE SI REGOLANO DA SOLE/, 'VELA CHIUSA: SI REGOLA DA SOLA'], [/SCOTTE IN MANO: ORA CAZZA RANDA E FIOCCO/, 'ORA CHIUDI LA VELA CON LA MANO DI POPPA'],
+  [/VELE AUTOMATICHE: L'ALLIEVO PENSA SOLO AL TIMONE/, 'VELA AUTOMATICA: SI PENSA SOLO ALLA ROTTA'], [/Q CAZZA E A LASCA LA RANDA/, 'Q LA CHIUDE E A LA APRE'], [/CAZZA E LASCA IN BASSO/, 'CHIUDI E APRI IN BASSO'],
+  [/SI VOLA! SPORGITI E TIENI LA BARCA SBANDATA SOPRAVENTO/, 'SI VOLA! PESO FUORI E VELA INCLINATA SOPRAVENTO'], [/TROPPO SBANDATI SOTTOVENTO: IL FOIL PRENDE ARIA E MOLLA\. LASCA!/, 'TROPPO SBANDATI SOTTOVENTO: IL FOIL PRENDE ARIA E MOLLA. APRI LA VELA!'],
+  [/NIENTE TERZAROLI: SI LASCA E CI SI SPORGE/, 'NIENTE TERZAROLI: SI APRE LA VELA E CI SI SPORGE'], [/QUESTA BARCA HA UNA VELA SOLA: LA RANDA/, 'IL WINDSURF HA UNA VELA SOLA'],
+  [/I FOIL RESTANO GIÙ: IN ACQUA NON SI ALZANO/, 'IL FOIL RESTA GIÙ: IN ACQUA NON SI ALZA'], [/I FOIL HANNO TOCCATO/, 'IL FOIL HA TOCCATO'], [/CHE LE VELE LASCIANO/, 'CHE LA VELA LASCIA'],
+  [/, rischio di abbattuta involontaria|: rischio di abbattuta involontaria/, ''], [/, per abbattere avvisa e poggia|: avvisa e abbatti/, ''],
+  [/Barra tutta: la barca va indietro e la prua cade, l'equipaggio tiene il fiocco a collo\. Quando riparte raddrizza la barra/, 'Vela inclinata tutta da una parte: la prua cade. Quando riparte raddrizza la vela'],
+  [/Barra tutta da una parte: la barca va indietro e la prua cade, l'equipaggio tiene il fiocco a collo\. Caduta la prua, raddrizza la barra/, 'Inclina la vela tutta da una parte finché la prua cade di lato, poi raddrizzala'],
+  [/metti la barra tutta da una parte e lascia cadere la prua, o scontra la randa \(K\)/, 'inclina la vela tutta da una parte e lascia cadere la prua'], [/RIPARTI COL TIMONE/, 'RIPARTI CON LA VELA'],
+  [/Barca ardente \(tira all'orza\): lasca un po' di randa/, "La tavola tira all'orza: apri un po' la vela"], [/Tanto timone frena la barca: correzioni più dolci/, 'Inclina la vela con dolcezza: gli strappi frenano la tavola'],
+  [/In secca: barra al centro, lasca le vele e fatti scadere all'indietro/, 'In secca, il foil tocca: apri la vela e fatti portare indietro'], [/Barca regolata bene/, 'Tutto a posto'],
+  [/Vele in bando: senza scotte la barca rallenta \(in poppa poco\)\. Per ripartire riprendi le scotte \(SPAZIO\)/, 'Vela aperta: la tavola rallenta (in poppa poco). Per ripartire richiudila (SPAZIO)'],
+  [/[,:] chiama l'abbattuta \(8\) prima[^.]*/, ''], [/Se hai lo spi ammainalo prima \(E\); girata/, 'Girata'], [/Attento a non abbattere: se la randa passa dalla parte del vento, orza un poco/, 'Se la vela resta dalla parte del vento orza un poco'],
+  [/metti la barra e porta la prua/, 'inclina la vela indietro, porta la prua'], [/oltre il vento, senza fermarti, fino alla bolina/, 'oltre il vento passando davanti all\'albero, e poggia fino alla bolina'], [/poggia piano finché il boma passa dall'altra parte/, 'poggia piano: la vela gira davanti alla prua e torna dall\'altra parte'],
+  [/Tre virate chiamate come a scuola: «pronti a virare\?», «pronti!», «viro!»/, 'Tre virate: la prua passa nel vento e si gira davanti all\'albero'], [/Due abbattute chiamate e controllate, col boma che passa piano/, 'Due abbattute: la poppa passa nel vento e la vela gira davanti alla prua'],
+  [/ripartire col timone e andare indietro con la randa scontrata/, 'e ripartire inclinando la vela'], [/Fermarsi prua al vento, e/, 'Fermarsi prua al vento e'], [/Randa al limite del fileggiare e fiocco coi filetti dritti/, 'La vela al limite del fileggiare'], [/, con l'abbattuta chiamata/, ''],
+  [/Passa alle vele manuali \(T\): da qui le scotte le regoli tu/, 'Passa alla vela manuale (T): da qui la apri e la chiudi tu'], [/ripassa alle vele automatiche \(T\), le regola di nuovo l'equipaggio/, 'ripassa alla vela automatica (T)'],
+  [/, col mezzo marinaio all'altezza delle sartie| col mezzo marinaio all'altezza delle sartie/, ''], [/sul fianco, all'altezza delle sartie/, 'sul fianco della tavola'],
+  [/riprendi un attimo le scotte \(SPAZIO\)/, 'richiudi un attimo la vela (SPAZIO)'], [/poi di nuovo in bando/, 'poi riaprila'], [/riprendi le scotte \(SPAZIO\) e mettile in bando a/, 'richiudila (SPAZIO) e riaprila a'], [/metti le vele in bando/, 'apri la vela'],
+  [/BARRA: LA PRUA VA DOVE SPOSTI IL DITO/, 'LA PRUA VA DOVE SPOSTI IL DITO'], [/vele in bando \(SPAZIO\)/, 'apri la vela (SPAZIO)'], [/8 randa al centro per abbattere\s+·\s+/, ''], [/trascina per il timone/, 'trascina per girare la prua'], [/Vista: TIMONIERE/, 'Vista: A BORDO'], [/RIPRENDI LE SCOTTE|RIPRENDI SCOTTE/, 'RICHIUDI LA VELA'], [/riprendi le scotte/g, 'richiudi la vela'],
+];
+const WIND_LAST = [
+  [/le vele sbattono/g, 'la vela sbatte'], [/le vele non portano/g, 'la vela non porta'], [/Le vele si lascano/g, 'La vela si apre'], [/\bvele in bando\b/g, 'vela aperta'], [/\bVele in bando\b/g, 'Vela aperta'], [/\bVELE IN BANDO\b/g, 'APRI LA VELA'], [/\bIN BANDO\b/g, 'APERTA'],
+  [/\bVELE AUTO\b/g, 'VELA AUTO'], [/\bVELE AUTOMATICHE\b/g, 'VELA AUTOMATICA'], [/\bVELE MANUALI\b/g, 'VELA MANUALE'], [/\bVELE MAN\./g, 'VELA MAN.'], [/\bVele: AUTOMATICHE\b/g, 'Vela: AUTOMATICA'], [/\bVele: MANUALI\b/g, 'Vela: MANUALE'], [/\bVele:/g, 'Vela:'],
+  [/\blascando le vele\b/g, 'aprendo la vela'], [/\ble vele\b/g, 'la vela'], [/\bLe vele\b/g, 'La vela'], [/\bVELE\b/g, 'VELA'], [/\bvele\b/g, 'vela'],
+  [/\bCAZZATA\b/g, 'CHIUSA'], [/\bLASCATA\b/g, 'APERTA'], [/\bcazzata\b/g, 'chiusa'], [/\blascata\b/g, 'aperta'], [/\bcazzala\b/g, 'chiudila'], [/\bcazza\b/g, 'chiudi'], [/\bCAZZA\b/g, 'CHIUDI'], [/\blasca (?=(?:la|un|finché|di|\())/g, 'apri '], [/\bLASCA\b/g, 'APRI'],
+  [/SI CHIUDI/, 'SI CHIUDE'], [/SI APRI/, 'SI APRE'], [/\bRANDA\b/g, 'VELA'], [/\branda\b/g, 'vela'], [/\bRanda\b/g, 'Vela'],
+  [/\blo scafo\b/g, 'la tavola'], [/\bscafo\b/g, 'tavola'], [/\bScafo\b/g, 'Tavola'], [/\bSCAFO\b/g, 'TAVOLA'], [/(?<!una )(?<!altra )\bbarca\b/g, 'tavola'], [/\bBarca\b/g, 'Tavola'], [/(?<!UNA )\bBARCA\b/g, 'TAVOLA'],
+];
+const windSaid = new Map();                      // le stesse scritte tornano a ogni fotogramma
+export function windText(t) {
+  if (!Spec.windsurf || typeof t !== 'string') return t;
+  let x = windSaid.get(t);
+  if (x === undefined) {
+    if (windSaid.size > 600) windSaid.clear();
+    windSaid.set(t, x = [WIND_FIRST, SOLO_TEXT, WIND_LAST].reduce((y, list) => list.reduce((z, [a, b]) => z.replace(a, b), y), t));
+  }
+  return x;
+}
 /** Metri di fondo che servono: col 470 dipende da quanto e' su la deriva. */
 export const draftOf = (s) => Spec.cbLift ? Spec.draft + (Spec.draftUp - Spec.draft) * s.cb : Spec.draft;
 /** La deriva mobile, a parole. */
@@ -464,7 +527,8 @@ export function step(s, wind, dt) {
   const absAwa = Math.abs(s.awa);
   const sideFor = (current, angle) => {
     if (current === leeSide) return current;
-    if (absAwa < 175 - angle * 0.15) return leeSide;
+    // la vela del windsurf la gira chi la tiene, senza aspettare che il vento la prenda bene da dietro
+    if (absAwa < (Spec.windsurf ? 172 : 175 - angle * 0.15)) return leeSide;
     return current;
   };
   // randa scontrata: il boma lo tiene fuori l'equipaggio, dal lato scelto, qualunque sia il vento
@@ -472,7 +536,7 @@ export function step(s, wind, dt) {
   if (newMainSide !== s.mainSide && !s.backMain) {
     // (chi vola ha il vento apparente davanti anche in poppa: li' conta il vento reale)
     if (Spec.foil ? Math.abs(twaOf(s)) > 90 : absAwa > 120) {
-      const violent = s.mainSheet > (Spec.foil ? 0.75 : 0.45);
+      const violent = !Spec.windsurf && s.mainSheet > (Spec.foil ? 0.75 : 0.45);     // la vela del windsurf passa davanti alla prua
       events.push({ type: 'gybe', violent });
       // sulla deriva il boma che passa di colpo la sdraia sottovento, tanto piu' quanto piu' vento c'e' (e il peso e' ancora
       // dalla parte sbagliata); sulle barche con la chiglia e' solo uno strattone
@@ -481,6 +545,8 @@ export function step(s, wind, dt) {
       else if (violent) { s.heelRate += -newMainSide * 22; s.r += newMainSide * -10; }
     } else {
       events.push({ type: 'tack' });
+      // sul windsurf in virata si passa davanti all'albero: il peso va a prua, l'ala perde portanza e la tavola torna in acqua
+      if (Spec.windsurf) s.vent = 0.8;
     }
     s.mainSide = newMainSide;
   }
@@ -587,7 +653,7 @@ export function step(s, wind, dt) {
     // il tastatore a prua legge la quota e muove il flap: piu' portanza se si e' bassi, meno se si e' alti. Sotto i 4-5 nodi
     // chi timona tiene il flap neutro, perche' chiedere portanza frenerebbe e basta
     const W = Spec.mass * 9.81, near = 1 - 0.4 * Math.exp(-(F.strut - s.fly) / 0.12);
-    const most = F.k * u * Math.abs(u) * near * clamp((u - 2.3) / 0.9, 0, 1) * (s.vent > 0 ? 0.2 : 1);
+    const most = F.k * u * Math.abs(u) * near * clamp((u - (F.from ?? 2.3)) / 0.9, 0, 1) * (s.vent > 0 ? 0.2 : 1);
     const want = clamp(W * (1 + 1.8 * (F.height - s.fly)) - 260 * s.flyRate, 0, Math.max(0, most));
     s.lift += (want - s.lift) * Math.min(1, dt * 9);
     s.vent = Math.max(0, s.vent - dt);

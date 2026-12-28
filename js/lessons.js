@@ -41,7 +41,7 @@ function manoeuvres(kind, rounds) {
       : { title: 'GRAN LASCO', text: 'Gran lasco, 135-165° dal vento: tienilo finché la barretta è piena.', hold: 5,
         check: (s) => pos(s) === 'GRAN LASCO' });
     // da soli (Moth) non c'e' equipaggio da avvisare: per abbattere basta la randa al centro
-    if (Spec.solo) { if (!t) steps.push({ title: 'RANDA AL CENTRO', text: `Metti la randa al centro${n} (8): il boma passerà senza strappi.`, check: (s) => s.call?.kind === 'gybe' && s.call.ready }); }
+    if (Spec.solo) { if (!t && !Spec.windsurf) steps.push({ title: 'RANDA AL CENTRO', text: `Metti la randa al centro${n} (8): il boma passerà senza strappi.`, check: (s) => s.call?.kind === 'gybe' && s.call.ready }); }
     else steps.push(t
       ? { title: 'PRONTI A VIRARE?', text: `Avvisa l'equipaggio${n}: «pronti a virare?» (9) e aspetta il «pronti!».`, check: (s) => s.call?.kind === 'tack' && s.call.ready }
       : { title: 'PRONTI AD ABBATTERE?', text: `Avvisa l'equipaggio${n}: «pronti ad abbattere?» (8) e aspetta il «pronti!». Con le vele automatiche la randa va al centro.`,
@@ -65,7 +65,7 @@ function irons() {
   const close = { title: 'BOLINA STRETTA', text: 'Riprendi la bolina stretta sopra i 3 nodi.', hold: 3, check: (s) => pos(s) === 'BOLINA STRETTA' && kn(s) > 3 };
   const stop = { title: 'PRUA AL VENTO', text: 'Orza piano fino a prua al vento: le vele sbattono e la barca si ferma.', hold: 1,
     check: (s) => twa(s) < 30 && kn(s) < 0.6 };
-  return [
+  const steps = [
     { ...close, text: 'Bolina stretta, 40-50° dal vento: tienila finché la barretta è piena.', hold: 5 },
     stop,
     { title: 'RIPARTI COL TIMONE', text: "Barra tutta da una parte: la barca va indietro e la prua cade, l'equipaggio tiene il fiocco a collo. Caduta la prua, raddrizza la barra.",
@@ -77,6 +77,7 @@ function irons() {
     { title: 'MOLLA IL BOMA', text: 'Quando la prua cade di lato molla il boma (K) e riparti.', check: (s) => !s.boat.backMain && twa(s) > 50 },
     close,
   ];
+  return Spec.windsurf ? steps.slice(0, 4) : steps;      // sul windsurf la vela non si scontra: basta ripartire
 }
 
 /** Vele manuali: la randa al limite del fileggiare, il fiocco coi filetti, in tre andature. Vale la regolazione giusta
@@ -300,6 +301,8 @@ function placeForGennaker(sim) {
   const m = sim.marks[1], W = sim.wind.baseDir;
   putBoat(sim, add(add(m, mul(dirVec(W), 280)), mul(dirVec(W - 90), 80)), 110);
 }
+/** Il windsurf non si ormeggia: niente gavitello ne' pontile. */
+export const offered = (def) => !Spec.windsurf || !['gavitello', 'pontile'].includes(def.id);
 export const lessonWindIndex = (def) => Math.max(0, WINDS.findIndex((w) => w[1] === def.wind));
 
 /** Una lezione in corso: la tappa attuale, quanto e' stata vera la sua condizione, gli errori dall'inizio. */

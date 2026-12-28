@@ -1,6 +1,6 @@
 // Computer: i comandi principali come pulsanti a sinistra, ognuno col tasto della tastiera che fa la stessa cosa. Chi gioca
 // per la prima volta puo' usare il mouse e intanto impara i tasti. Sui telefoni ci sono gia' i pulsanti a dito.
-import { twaOf, kiteText, Spec } from './physics.js';
+import { twaOf, kiteText, windText, Spec } from './physics.js';
 import { WINDS } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +31,8 @@ const ORDER3 = [['KeyH', 'KeyL', 'Tab', 'ArrowLeft', 'ArrowRight', 'KeyB', 'Digi
   'KeyZ', 'KeyX', 'KeyC', 'WindDown', 'WindUp', 'KeyR', 'ZoomOut', 'ZoomIn', 'KeyP', 'Escape']];
 /** Senza fiocco, spi, terzaroli e deriva mobile (Moth) questi non servono. */
 const JIB_KEYS = ['KeyW', 'KeyS', 'KeyE', 'KeyZ', 'KeyX'];
+/** Sul windsurf non si chiamano le manovre e non c'e' una barra da scegliere. */
+const BOAT_KEYS = ['Digit9', 'Digit8', 'KeyB'];
 const ROW = 29, STORE = 'scuolaVela.tasti';
 
 /** L'esercizio in corso: [comando che lo annulla o molla gli ormeggi, scritta]. LEZIONI GUIDATE diventa questo tasto. In
@@ -83,7 +85,7 @@ export class KeyPanel {
   }
 
   set(code, text, on = false, dim = false) {
-    const { b, text: t } = this.items[code];
+    const { b, text: t } = this.items[code]; text = windText(text);
     if (t.textContent !== text) t.textContent = text;
     b.classList.toggle('on', on); b.classList.toggle('dim', dim);
   }
@@ -99,6 +101,8 @@ export class KeyPanel {
     // il 470 non ha terzaroli: gli stessi due tasti muovono la deriva
     if (Spec.cbLift) { this.set('KeyZ', 'ALZA DERIVA', s.cbSet > 0, !!s.cap || s.cbSet === 1); this.set('KeyX', 'ABBASSA DERIVA', false, !!s.cap || s.cbSet === 0); }
     else { this.set('KeyZ', 'RIDUCI VELE'); this.set('KeyX', 'AUMENTA VELE'); }
+    for (const [k, side] of [['ArrowLeft', 'SINISTRA'], ['ArrowRight', 'DRITTA']]) this.set(k, Spec.windsurf ? `PRUA A ${side}` : 'TIMONE');
+    this.set('KeyQ', 'CAZZA RANDA'); this.set('KeyA', 'LASCA RANDA');
     this.set('KeyT', sim.autoTrim ? 'VELE AUTO' : 'VELE MANUALI', !sim.autoTrim);
     this.set('KeyE', kiteText(s.spi ? 'AMMAINA SPI' : 'ISSA SPI'), !!s.spi, !!s.cap || (!s.spi && twa <= 75));
     const ex = exerciseKey(sim, lesson);
@@ -119,14 +123,14 @@ export class KeyPanel {
   /** Quanti tasti e su quante colonne: lo spazio fra gli strumenti e il riquadro dell'istruttore. Di quel riquadro si tiene
    *  l'altezza massima vista, cosi' i tasti non cambiano posto a ogni consiglio. */
   fit(sim, lesson) {
-    const state = `${!!Spec.solo} ${innerWidth}x${innerHeight} ${sim.autoTrim} ${sim.settings.aids} ${!!lesson} ${this.off}`;
+    const state = `${!!Spec.solo} ${!!Spec.windsurf} ${innerWidth}x${innerHeight} ${sim.autoTrim} ${sim.settings.aids} ${!!lesson} ${this.off}`;
     if (state !== this.state) { this.state = state; this.tipsH = 0; }
     this.tipsH = Math.max(this.tipsH, $('tips').offsetHeight);
     const top = $('instruments').getBoundingClientRect().bottom + 8, room = $('controls').getBoundingClientRect().top - 8 - (this.tipsH ? this.tipsH + 10 : 0) - top;
     const sign = `${state} ${Math.round(top)} ${Math.round(room)}`;
     if (sign === this.sign) return;
     this.sign = sign;
-    const codes = Object.keys(this.items).filter((k) => (!sim.autoTrim || !this.items[k].man) && !(Spec.solo && JIB_KEYS.includes(k)));
+    const codes = Object.keys(this.items).filter((k) => (!sim.autoTrim || !this.items[k].man) && !(Spec.solo && JIB_KEYS.includes(k)) && !(Spec.windsurf && BOAT_KEYS.includes(k)));
     let show = this.off ? ['Tab'] : codes, cols = 2;
     if (!this.off) {
       const fits = () => Math.ceil(show.length / cols) * ROW - 4 <= room;

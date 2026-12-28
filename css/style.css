@@ -454,4 +454,5 @@ body.touch :is(#freeEx, .lcard) kbd { display: none; }
 @media (max-height: 345px) { body:has(#tipList .lstep) #extra { display: none; } #tbar #tLess.on { font-size: 8px; } }
 @media (max-height: 330px) { body:has(#tLess.on) #extra { display: none; } }
 /* Moth: una vela sola, senza fiocco, terzaroli e deriva mobile */
+body.windsurf :is(#tSteer, #freeEx [data-k="Digit0"], #freeEx [data-k="Period"]) { display: none !important; }
 body.solo :is(.bars .bar:nth-child(2), .cols .sheet:nth-child(2), #tReefIn, #tReefOut) { display: none; }

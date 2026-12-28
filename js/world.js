@@ -406,7 +406,7 @@ export class World {
 
   /** Aggiorna tutto per lo stato da mostrare. */
   /** Cambia barca: disegno e lunghezza della scia. */
-  setBoat(style) { this.boat.setStyle(style); this.wake.bow = LOA; this.wake.half = SHAPE.SOLO ? 0.22 : SHAPE.TWIN ? 0.75 : 0.95; this.wake.dense = SHAPE.TWIN ? 0.7 : 1; }
+  setBoat(style) { this.boat.setStyle(style); this.wake.bow = LOA; this.wake.half = SHAPE.WIND ? 0.42 : SHAPE.SOLO ? 0.22 : SHAPE.TWIN ? 0.75 : 0.95; this.wake.dense = SHAPE.TWIN ? 0.7 : 1; }
 
   update(sim, dt, time) {
     const s = sim.shown, waves = sim.waves;
@@ -444,7 +444,7 @@ export class World {
     // scia
     const fwd = dirVec(s.heading), stb = dirVec(s.heading + 90);
     // in volo resta solo il filo di schiuma dei due montanti
-    const aft = SHAPE.SOLO ? 2 : SHAPE.TWIN ? 2.4 : 3.7;
+    const aft = SHAPE.WIND ? 1.1 : SHAPE.SOLO ? 2 : SHAPE.TWIN ? 2.4 : 3.7;
     if (sim.replay === null) this.wake.update({ x: x - fwd.x * aft, y: z + fwd.y * aft }, { x: stb.x, y: -stb.y }, { x: fwd.x, y: -fwd.y }, Math.max(0, s.u) * (1 - 0.7 * flight(s)), s.time, 1 - flight(s));
     this.bowWave.update(s, s.time);
     // boe
@@ -533,13 +533,13 @@ export class World {
     cam.fov = mode === 1 ? 68 : 52;
     cam.updateProjectionMatrix();
     if (mode === 0) {
-      const dist = 16 * this.zoom, elev = rad(clamp(13 + this.orbitPitch, -5, 80)), yaw = this.camYaw + this.orbitYaw;
+      const dist = (SHAPE.WIND ? 10 : 16) * this.zoom, elev = rad(clamp(13 + this.orbitPitch, -5, 80)), yaw = this.camYaw + this.orbitYaw;
       const back = dirVec(yaw);
       const px = x - back.x * dist * Math.cos(elev), pz = z + back.y * dist * Math.cos(elev);
       const py = Math.max(2.5 + dist * Math.sin(elev), waves.sample(px, pz).h + 0.8);
       cam.position.set(px, this.liftOverLand(px, pz, py, dt), pz);
       cam.up.set(0, 1, 0);
-      cam.lookAt(x + back.x * 3, 1.2, z - back.y * 3);
+      cam.lookAt(x + back.x * 3, SHAPE.WIND ? 1.7 : 1.2, z - back.y * 3);
     } else if (mode === 1) {
       const m = this.helmMount;
       if (this.boat.wheel) m.position.set(s.crew * 0.12, 1.95, 3.45); else { const [ex, ey, ez] = SHAPE.HELM_EYE ?? [1, 1.55, 2.45]; m.position.set((SHAPE.HELM_EYE ? -s.mainSide * (0.6 + 0.4 * Math.abs(s.crew)) : s.crew) * ex, ey, ez); }
@@ -548,11 +548,11 @@ export class World {
       m.matrixWorld.decompose(cam.position, cam.quaternion, new THREE.Vector3());
     } else if (mode === 2) {
       const windward = twaOf(s) >= 0 ? 1 : -1;
-      const side = dirVec(s.heading + 90 * windward + this.orbitYaw), fwd = dirVec(s.heading), dist = 17 * this.zoom;
+      const side = dirVec(s.heading + 90 * windward + this.orbitYaw), fwd = dirVec(s.heading), dist = (SHAPE.WIND ? 10 : 17) * this.zoom;
       const px = x + side.x * dist + fwd.x * 2, pz = z - side.y * dist - fwd.y * 2;
       cam.position.set(px, this.liftOverLand(px, pz, 3 + dist * Math.sin(rad(clamp(8 + this.orbitPitch, -3, 80))), dt), pz);
       cam.up.set(0, 1, 0);
-      cam.lookAt(x, 3.8, z);
+      cam.lookAt(x, SHAPE.WIND ? 2.3 : 3.8, z);
     } else {
       const fx = x + this.topFocus.x, fz = z + this.topFocus.z;
       cam.position.set(fx, 34 * this.zoom, fz + 0.01);       // abbastanza vicino da vedere bene barca e frecce
