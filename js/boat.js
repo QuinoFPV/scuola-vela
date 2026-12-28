@@ -1188,7 +1188,7 @@ export class BoatModel {
     // equipaggio sopravento, sporto fuori quando la barca sbanda
     // seduti sul passavanti dalla parte opposta al boma (anche in poppa, quando la barca non sbanda); in virata e in
     // abbattuta passano dall'altra parte in mezzo secondo, mentre il terzo uomo va al winch del fiocco
-    if (D.WIND) { poseRider(this, s, dt); this.updateSpray(s, waves, dt); return; }
+    if (D.WIND) { poseRider(this, s, dt); if (s.cap === 1 && s.capT < 0.9) this.splash = 1; this.updateSpray(s, waves, dt); return; }
     if (D.DINGHY) { if (s.cap) this.capsizedCrew(s, dt); else { this.dinghyCrew(s, dt, car); this.climbAboard(s); } this.lastMainSheet = s.mainSheet; this.updateSpray(s, waves, dt); return; }
     this.jibJobUpdate(s);
     const target = -s.mainSide || 1;
@@ -1820,7 +1820,7 @@ export class BoatModel {
     if (this.splash) {
       this.splash = 0;
       for (let n = Math.min(12, Math.round(260 * dt)); n > 0; n--) {
-        const k = sp.next, p = V((Math.random() - 0.5) * 0.8, Math.random() * 4.5, MAST_Z + Math.random() * 2).applyMatrix4(this.tilt.matrixWorld);
+        const k = sp.next, p = (D.WIND ? V(s.capSide * Math.random() * 4.5, 0, MAST_Z + Math.random() * 1.6) : V((Math.random() - 0.5) * 0.8, Math.random() * 4.5, MAST_Z + Math.random() * 2)).applyMatrix4(this.tilt.matrixWorld);
         sp.next = (k + 1) % sp.n;
         arr[k * 3] = p.x; arr[k * 3 + 1] = Math.max(0.05, Math.min(p.y, 0.4)); arr[k * 3 + 2] = p.z;
         sp.vel[k * 3] = (Math.random() - 0.5) * 3; sp.vel[k * 3 + 1] = 1.5 + Math.random() * 3; sp.vel[k * 3 + 2] = (Math.random() - 0.5) * 3;

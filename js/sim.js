@@ -190,6 +190,7 @@ export class Simulation {
   /** Da scuffiati gli altri comandi non servono: prima si raddrizza. */
   capsized() {
     if (!this.boat.cap) return false;
+    if (Spec.windsurf) { this.say(this.boat.cap === 1 ? 'SEI IN ACQUA: PRIMA SI RIPARTE (SPAZIO)' : 'SI STA RIPARTENDO', 'warn'); return true; }
     this.say(this.boat.cap === 1 ? 'PRIMA SI RADDRIZZA LA BARCA (9)' : 'SI STA RADDRIZZANDO LA BARCA', 'warn');
     return true;
   }
@@ -197,6 +198,13 @@ export class Simulation {
   right() {
     const b = this.boat;
     if (this.replay !== null || !b.cap) return;
+    if (Spec.windsurf) {
+      if (b.cap === 2) { this.say('SI STA RIPARTENDO', 'info'); return; }
+      if (b.capT < 1.5) { this.say('UN ATTIMO: PRIMA SI TORNA ALLA TAVOLA', 'info'); return; }
+      b.cap = 2; b.capT = 0; b.swim = 0;
+      this.say(b.wstart ? 'PARTENZA DALL\'ACQUA: LA VELA TI TIRA SU' : 'POCO VENTO: IN PIEDI SULLA TAVOLA, SU LA VELA CON LA CIMA', 'info');
+      return;
+    }
     if (b.cap === 2) { this.say('SI STA RADDRIZZANDO LA BARCA', 'info'); return; }
     if (b.capT < 2.5) { this.say(Spec.solo ? 'UN ATTIMO: PRIMA SI TORNA ALLA BARCA' : 'UN ATTIMO: PRIMA SI CONTROLLA CHE A GALLA CI SIANO TUTTI', 'info'); return; }
     b.cap = 2; b.capT = 0; b.swim = 0;
@@ -279,6 +287,7 @@ export class Simulation {
   /** Vele in bando: si liberano le scotte e le vele vanno fuori del tutto; di nuovo per riprenderle. */
   toggleBando() {
     const b = this.boat;
+    if (Spec.windsurf && b.cap) { this.right(); return; }          // in acqua SPAZIO fa ripartire
     if (this.capsized()) return;
     b.bando = !b.bando;
     // oltre il traverso la randa resta appoggiata alle sartie e porta ancora: per fermarsi bisogna orzare
@@ -539,9 +548,10 @@ export class Simulation {
       if (e.type === 'capsize') {
         this.stats.capsizes++; this.call = null; this.haulUntil = -100;
         this.talk('prodiere', 'Tutto bene, sono qui!');
-        this.say((e.windward ? 'SCUFFIA SOPRAVENTO! ' : 'SCUFFIA! ') + (Spec.solo ? 'SEI IN ACQUA' : 'TUTTI IN ACQUA'), 'bad', true);
+        if (Spec.windsurf) this.say(FALLS[this.boat.fall][0], 'bad', true);
+        else this.say((e.windward ? 'SCUFFIA SOPRAVENTO! ' : 'SCUFFIA! ') + (Spec.solo ? 'SEI IN ACQUA' : 'TUTTI IN ACQUA'), 'bad', true);
       }
-      if (e.type === 'righted') this.say('BARCA DRITTA! SI RISALE, POI RIPRENDI LE SCOTTE (SPAZIO)', 'good', true);
+      if (e.type === 'righted') this.say(Spec.windsurf ? (this.autoTrim ? 'IN PIEDI! SI RIPARTE DAL TRAVERSO' : 'IN PIEDI! CHIUDI LA VELA E RIPARTI') : 'BARCA DRITTA! SI RISALE, POI RIPRENDI LE SCOTTE (SPAZIO)', 'good', true);
       if (e.type === 'takeoff') this.say('SI VOLA! SPORGITI E TIENI LA BARCA SBANDATA SOPRAVENTO', 'good');
       // arrivando su salvagente, gavitello o pontile si scende apposta
       if (e.type === 'touchdown' && !this.boat.bando && !this.mob && !this.gav && !this.pier) this.say('SCAFO IN ACQUA: POGGIA E PRENDI VELOCITÀ PER RIDECOLLARE', 'info');
@@ -558,7 +568,7 @@ export class Simulation {
     this.checkCourse(dt);
     if (this.boat.cap) {
       // sullo schermo il promemoria torna ogni 8 secondi; dall'acqua non si prendono salvagente, gavitello o pontile
-      if (this.boat.cap === 1 && this.boat.capT > 4 && this.time - this.messageTime > 8) this.say('BARCA SCUFFIATA: RADDRIZZALA (9)', 'warn');
+      if (this.boat.cap === 1 && this.boat.capT > 4 && this.time - this.messageTime > 8) this.say(Spec.windsurf ? 'SEI IN ACQUA: RIPARTI (SPAZIO)' : 'BARCA SCUFFIATA: RADDRIZZALA (9)', 'warn');
     } else { this.checkMob(dt); this.checkGav(dt); checkPier(this); }
     this.historyTimer -= dt;
     if (this.historyTimer <= 0) {
@@ -814,7 +824,8 @@ export class Simulation {
   applyControls(c, dt) {
     const b = this.boat;
     if (c.tillerTarget !== null && c.tillerTarget !== undefined) b.rudder += clamp(c.tillerTarget - b.rudder, -90 * dt, 90 * dt);
-    else if (c.tiller) b.rudder += c.tiller * (c.tillerFine ? 10 : 40) * dt;
+    else if (c.tiller) b.rudder += c.tiller * (c.tillerFine ? 10 : Spec.windsurf && b.flying ? 22 : 40) * dt;
+    else if (Spec.windsurf) b.rudder -= clamp(b.rudder, -45 * dt, 45 * dt);      // mollate le frecce, vela e corpo tornano dritti da soli
     b.rudder = clamp(b.rudder, -Spec.rudderMax, Spec.rudderMax);
     // abbattuta chiamata: la randa va al centro. Con le vele automatiche la cazza subito chi sta alla randa (e risponde
     // "pronti!" quando e' al centro); con le manuali la cazza l'allievo dopo il "pronti!"
@@ -858,10 +869,21 @@ export class Simulation {
   }
 }
 
+/** Windsurf: cosa dire quando si cade, secondo il motivo dato da physics.js: messaggio e spiegazione. */
+const FALLS = {
+  turn: ['CADUTA! CURVA TROPPO STRETTA: IL FOIL HA MOLLATO', 'In volo si gira largo: tocchi brevi, e più vai forte più la curva è ampia'],
+  gybe: ['CADUTA! IL VENTO TI HA STRAPPATO LA VELA', 'In abbattuta si entra veloci: se corri quasi quanto il vento la vela non pesa e gira da sola'],
+  stall: ['CADUTA! FERMI CON LA PRUA NEL VENTO', 'In virata non ci si ferma a metà: passa davanti all\'albero e continua a girare fino alla bolina'],
+  snap: ['CADUTA! VIRATA TROPPO LARGA', 'Dopo la virata fermati di bolina: poggiando subito la vela si riempie prima di averla in mano'],
+  over: ['CADUTA! LA VELA TI HA SBALZATO', 'Troppa vela chiusa: quando la raffica ti solleva aprila subito con la mano di poppa'],
+};
 /** Moth: decollare, restare in volo e portare la barca sbandata sopravento. */
 function foilTip(s, twa, kn) {
   const lee = leeHeel(s);
   if (Spec.windsurf) {
+    if (s.tackT >= 0) return ['Sei davanti all\'albero: passa in fretta e porta la prua sulla bolina', 'info'];
+    if (s.flying && Math.abs(s.u * rad(s.r)) > Spec.falls.grip * 0.75) return ['Curva troppo stretta: raddrizza un poco, il foil sta per mollare', 'bad'];
+    if (twa > 145 && s.aws > Spec.falls.clew - 1) return ['Per abbattere sei troppo lento e la vela tira: orza, prendi velocità e poi poggia', 'warn'];
     if (lee > 10) return ['La tavola va sottovento: apri la vela e porta il peso fuori, in volo si sta sbandati dalla parte del vento', lee > 18 ? 'bad' : 'warn'];
     if (flight(s) < 0.5) {
       if (twa < 33) return null;
@@ -959,6 +981,11 @@ export const Coach = {
   },
   /** Scuffia: cosa succede e cosa fare, passo per passo. */
   capTip(s) {
+    if (Spec.windsurf) {
+      if (s.cap === 1) return s.capT < 6 ? [FALLS[s.fall]?.[1] ?? FALLS.over[1], 'bad'] : ['Resta attaccato alla tavola, che galleggia, e lontano dal foil che taglia. Poi riparti (SPAZIO)', 'warn'];
+      if (s.wstart) return s.swim < 0.45 ? ['Tavola al traverso e albero sopravento: si solleva la vela dalla parte dell\'albero, così l\'acqua scivola via', 'info'] : ['Vela alta sopra la testa e piede di poppa sulla tavola: il vento ti tira su', 'info'];
+      return s.swim < 0.45 ? ['Vento leggero, la vela non ti solleva: si sale sulla tavola coi piedi ai lati dell\'albero', 'info'] : ['Vela su con la cima, piano: braccia tese, schiena dritta, spingono le gambe', 'info'];
+    }
     if (s.board > 0) return ['Barca dritta: si risale a bordo con le scotte in bando. Riprendile (SPAZIO) e riparti piano, camminando esce l\'acqua', 'good'];
     if (s.cap === 2 && s.swim > 0.5 && s.cb > 0.1) return ['La deriva era su: prima la si tira fuori dalla scassa, altrimenti non c\'è niente su cui salire', 'info'];
     if (s.cap === 2) return s.swim < 1

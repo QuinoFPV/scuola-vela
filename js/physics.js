@@ -176,7 +176,7 @@ const MOTH = {
 /** Windsurf foil iQFOiL, la tavola olimpica: 2,20 x 0,95 m e 11 kg, vela da 8 m2 su un albero di 4,90, foil con un montante solo
  *  di 95 cm, ala davanti da 900 cm2 e una piccola dietro. Niente timone: si orza e si poggia inclinando vela e corpo, e nel conto
  *  (rudder) e' l'inclinazione dell'attrezzatura. Misure della classe; le velocita' sono una stima, perche' dati misurati
- *  pubblicati non se ne sono trovati: portanza dell'ala = peso verso gli 8-9 nodi di tavola. Per ora non si cade (capAt 0). */
+ *  pubblicati non se ne sono trovati: portanza dell'ala = peso verso gli 8-9 nodi di tavola. Le cadute: vedi `slips`. */
 const IQFOIL = {
   windsurf: true, length: 2.2, mass: 108, mainArea: 8, ceHeight: 1.7, clrDepth: 0.5, mainX: -0.04, windage: 0.3,
   bowAt: 1.1, halfBeam: 0.48, draft: 1.05, draftUp: 1.05, mainCeAlong: 0.12,
@@ -190,13 +190,17 @@ const IQFOIL = {
   flatStart: 14, flatRate: 0.045,
   foil: { k: 60, from: 2.2, height: 0.5, strut: 0.95, drag: 1.05, strutDrag: 1.3, induced: 0.0009, cg: 1.25, heelUp: 18, heelDown: 4, vent: 20 },
   mobStop: [[6, 10], [8, 20], [10, 25], [20, 30], [30, 20]],
-  gybeKick: 0, capAt: 0,
+  gybeKick: 0, capAt: 38, swimTime: 8,
+  // cadute: grip = accelerazione di lato (m/s2) che il foil regge in curva, per hold secondi; stall = secondi davanti all'albero
+  // con la prua ancora nel vento; snap = gradi dal vento oltre i quali, appena virato, la vela si riempie di colpo; clew = nodi
+  // di vento apparente con cui in abbattuta non si riesce piu' a girarla; start = nodi da cui si riparte dall'acqua
+  falls: { grip: 12, hold: 0.25, stall: 3.5, snap: 85, clew: 8.5, start: 11 },
 };
 const SPECS = { protagonist: PROTAGONIST, j70: { ...PROTAGONIST, ...J70 }, d470: { ...PROTAGONIST, ...D470 }, l4000: { ...PROTAGONIST, ...D470, ...L4000 }, s49: { ...PROTAGONIST, ...D470, ...S49 }, moth: { ...PROTAGONIST, ...D470, ...MOTH }, iqfoil: { ...PROTAGONIST, ...D470, ...MOTH, ...IQFOIL } };
 /** La barca in uso: tutti leggono da qui, useSpec la cambia. */
 export const Spec = { ...PROTAGONIST };
 /** Rimette dritta una barca scuffiata senza manovra (cambio di barca). */
-export const clearCapsize = (s) => { if (s.cap || s.board || s.water) Object.assign(s, { cap: 0, swim: 0, board: 0, water: 0, heel: 0, heelRate: 0, bando: false }); };
+export const clearCapsize = (s) => { if (s.cap || s.board || s.water) Object.assign(s, { cap: 0, swim: 0, board: 0, water: 0, heel: 0, heelRate: 0, bando: false, tackT: -1, slip: 0 }); };
 export function useSpec(id) {
   for (const k of Object.keys(Spec)) delete Spec[k];
   return Object.assign(Spec, SPECS[id] ?? PROTAGONIST);
@@ -358,7 +362,7 @@ export function newBoat() {
     mainSheet: 0.4, jibSheet: 0.4, mainAngle: 30, jibAngle: 25, mainSide: 1, jibSide: 1,
     mainAlpha: 0, jibAlpha: 0, mainLuff: 0, jibLuff: 0, crew: 0, reef: 0, reefTimer: 0, jibTimer: 0, bando: false,
     backMain: 0, mainBacked: false, backAng: 0, mainPush: 0, farfalla: false, jibBlanket: 0,
-    spi: 0, spiUp: 0, spiSide: 1, spiGybe: 0, spiLuff: 0, jibFurl: 0, broaching: false, capOn: false, cap: 0, capSide: 1, capT: 0, swim: 0, board: 0, water: 0, cb: 0, cbSet: 0, cappa: 0, fly: 0, flyRate: 0, lift: 0, vent: 0, flying: false, slam: 0, jibBacked: false, jibAback: 0,
+    spi: 0, spiUp: 0, spiSide: 1, spiGybe: 0, spiLuff: 0, jibFurl: 0, broaching: false, capOn: false, cap: 0, capSide: 1, capT: 0, swim: 0, fall: '', wstart: false, tackT: -1, slip: 0, board: 0, water: 0, cb: 0, cbSet: 0, cappa: 0, fly: 0, flyRate: 0, lift: 0, vent: 0, flying: false, slam: 0, jibBacked: false, jibAback: 0,
     twd: 0, tws: 10, awa: 0, aws: 10, drive: 0, time: 0,
   };
 }
@@ -453,11 +457,37 @@ function spiForce(s, absAwa, windSide, flow, q) {
   return { fx, fy, luff };
 }
 
+/** Windsurf: perche' si cade. In curva troppo stretta il foil molla; in virata ci si ferma con la prua nel vento, o si poggia
+ *  troppo e la vela si riempie prima di averla in mano; in abbattuta, arrivando piano, il vento la strappa. */
+function slips(s, events, dt) {
+  const F = Spec.falls, twa = Math.abs(twaOf(s));
+  s.slip = clamp(s.slip + (s.flying && Math.abs(s.u * rad(s.r)) > F.grip ? dt : -dt), 0, 1);
+  for (const e of events) {
+    // solo manovre vere, col vento in prua o da dietro: partendo al traverso con la vela dal lato sbagliato si gira e basta
+    if (e.type === 'tack' && twa < 45 && s.u > 1 && s.tws > 7.5) s.tackT = 0;
+    if (e.type === 'gybe' && twa > 140 && s.aws > F.clew) return 'gybe';
+  }
+  if (s.slip > F.hold) return 'turn';
+  if (s.tackT >= 0) {
+    s.tackT += dt;
+    if (s.tackT < 2.6 && twa > F.snap && s.tws > 11) return 'snap';
+    if (s.tackT > F.stall && twa < 28) return 'stall';
+    if (s.tackT > 2.6 && twa >= 28) s.tackT = -1;
+  }
+  return Math.abs(s.heel) > Spec.capAt ? 'over' : '';
+}
+
 /** Comincia la scuffia: in acqua le scotte scappano di mano (restano in bando) e lo spi viene giu'. */
-function capsize(s) {
+function capsize(s, fall = '') {
   const windward = Math.sign(s.heel) === (s.awa >= 0 ? 1 : -1);
-  Object.assign(s, { fly: 0, flyRate: 0, lift: 0, vent: 0, flying: false, cap: 1, capSide: Math.sign(s.heel), capT: 0, swim: 0, board: 0, bando: true, spi: 0, backMain: 0, farfalla: false,
+  Object.assign(s, { fly: Spec.windsurf ? s.fly : 0, flyRate: 0, lift: 0, vent: 0, flying: false, cap: 1, capSide: Math.sign(s.heel), capT: 0, swim: 0, board: 0, bando: true, spi: 0, backMain: 0, farfalla: false,
     cappa: 0, jibAback: 0, spiGybe: 0, broaching: false, reefTimer: 0, jibTimer: 0 });
+  if (Spec.windsurf) {
+    // con vento la vela si gira sopravento e tira su chi e' in acqua; con poco vento resta sottovento e la si recupera con la cima
+    const wind = twaOf(s) >= 0 ? 1 : -1;
+    Object.assign(s, { fall, wstart: s.tws >= Spec.falls.start, tackT: -1, slip: 0 });
+    s.capSide = s.wstart ? wind : -wind;
+  }
   return { type: 'capsize', windward };
 }
 
@@ -482,6 +512,22 @@ function capsized(s, wind, dt) {
   s.crew += (0 - s.crew) * Math.min(1, dt * 2);
   const a = Math.abs(s.heel);
   let rate, turn = 0;
+  if (Spec.windsurf) {
+    // la tavola resta piatta: si gira al traverso mentre si recupera la vela, poi si riparte senza altri comandi
+    const best = norm180(s.twd + side * (s.wstart ? -80 : 80) - s.heading);
+    const up = s.cap === 2 ? clamp((s.swim - 0.45) / 0.55, 0, 1) : 0;
+    s.mainSide = s.jibSide = s.wstart ? -side : side;
+    s.mainAngle += (s.mainSide * (3 + (s.wstart ? 40 : 62) * up) - s.mainAngle) * Math.min(1, dt * 4);
+    s.flyRate = Math.min(0, s.flyRate - 5 * dt); s.fly = Math.max(0, s.fly + s.flyRate * dt); s.heelRate = 0; s.heel -= s.heel * Math.min(1, dt * 3);
+    if (s.cap === 2) { s.swim = Math.min(1, s.swim + dt / Spec.swimTime); turn = clamp(best * 0.9, -28, 28); }
+    s.r += (turn - s.r) * Math.min(1, dt * 1.5); s.heading = norm360(s.heading + s.r * dt);
+    if (s.cap === 2 && s.swim === 1 && Math.abs(best) < 15) {
+      const lee = s.wstart ? -side : side;
+      Object.assign(s, { cap: 0, swim: 0, bando: false, mainSide: lee, jibSide: lee, mainSheet: 0.7, crew: -lee * 0.2, heel: 0 });
+      events.push({ type: 'righted' });
+    }
+    return events;
+  }
   if (s.cap === 1) rate = clamp(((s.capT > Spec.turtleAfter ? 172 : 93) - a) * 1.6, -30, s.capT > Spec.turtleAfter ? 6 : 50);
   else {
     // con la deriva su non c'e' niente su cui salire: prima la si tira fuori dalla scassa
@@ -727,7 +773,8 @@ export function step(s, wind, dt) {
   if (s.spiUp > 0.5 && Math.abs(s.heel) > Spec.broachHeel + 4 && !s.broaching) { s.broaching = true; events.push({ type: 'broach' }); }
   else if (Math.abs(s.heel) < Spec.broachHeel - 11) s.broaching = false;
   // la deriva, oltre un certo angolo, non torna piu' su da sola: scuffia (se nel menu e' accesa)
-  if (s.capOn && Spec.capAt) { if (Math.abs(s.heel) > Spec.capAt) events.push(capsize(s)); }
+  if (Spec.falls && s.capOn) { const why = slips(s, events, dt); if (why) events.push(capsize(s, why)); }
+  else if (s.capOn && Spec.capAt) { if (Math.abs(s.heel) > Spec.capAt) events.push(capsize(s)); }
   else if (Math.abs(s.heel) > 55) { s.heel = 55 * Math.sign(s.heel); s.heelRate = 0; }
   return events;
 }

@@ -97,7 +97,8 @@ export class KeyPanel {
     if (s.cap) this.set('Digit9', s.cap === 1 ? 'RADDRIZZA LA BARCA' : 'SI RADDRIZZA…', true);
     else this.set('Digit9', c?.kind === 'tack' ? (c.ready ? 'ORA VIRA!' : 'ASPETTA…') : 'PRONTI A VIRARE?', c?.kind === 'tack', busy || quiet);
     this.set('Digit8', c?.kind === 'gybe' ? (c.ready ? 'ORA ABBATTI!' : 'ASPETTA…') : quiet ? 'RANDA AL CENTRO' : 'PRONTI AD ABBATTERE?', c?.kind === 'gybe', busy || (quiet && !sim.autoTrim));
-    this.set('Space', s.bando ? 'RIPRENDI SCOTTE' : 'VELE IN BANDO', !!s.bando && !s.cap, !!s.cap);
+    if (Spec.windsurf && s.cap) this.set('Space', s.cap === 1 ? 'RIPARTI' : 'SI RIPARTE…', true);
+    else this.set('Space', s.bando ? 'RIPRENDI SCOTTE' : 'VELE IN BANDO', !!s.bando && !s.cap, !!s.cap);
     // il 470 non ha terzaroli: gli stessi due tasti muovono la deriva
     if (Spec.cbLift) { this.set('KeyZ', 'ALZA DERIVA', s.cbSet > 0, !!s.cap || s.cbSet === 1); this.set('KeyX', 'ABBASSA DERIVA', false, !!s.cap || s.cbSet === 0); }
     else { this.set('KeyZ', 'RIDUCI VELE'); this.set('KeyX', 'AUMENTA VELE'); }

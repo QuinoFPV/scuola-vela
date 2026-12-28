@@ -24,7 +24,7 @@ const check = (ok, what) => { if (OTHER && polars) return; console.log((ok ? '  
 const crewed = (ok, what) => { if (!MOTH) check(ok, what); };
 // angolo a cui il pilota risale: il Moth, che dopo la virata riparte da fermo, va tenuto piu' poggiato
 const closeTo = (kn) => MOTH && kn > 12 ? 48 : 42;
-// il windsurf non ha boma da scontrare, ormeggi, chiamate e scuffia: quelle prove per lui non valgono
+// il windsurf non ha boma da scontrare, ormeggi, e chiamate: quelle prove per lui non valgono
 const moored = (ok, what) => { if (!WIND) check(ok, what); };
 // ... e tutto quello che gli si dice non deve parlare di barra, scotte e randa
 const spoken = new Set();
@@ -589,13 +589,14 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
   check(!off.mob && off.message.includes('ANNULLATO'), 'di nuovo per annullare');
   // manovra completa con le distanze dell'istruttore: traverso, virata, gran lasco sotto al salvagente, bolina larga, bando
   for (const from of [90, 140]) {
-    const fm = make(10), to = (twa) => ({ tillerTarget: clamp(norm180(twaOf(fm.boat) - twa) * 1.2 - fm.boat.r * 0.8, -25, 25) });
+    const wide = WIND ? 14 : 25;                 // in volo si gira largo, se no il foil molla e si cade
+    const fm = make(10), to = (twa) => ({ tillerTarget: clamp(norm180(twaOf(fm.boat) - twa) * 1.2 - fm.boat.r * 0.8, -wide, wide) });
     fm.boat.pos = add(lake.center, mul(dirVec(fm.wind.baseDir + 180), 150));
     Object.assign(fm.boat, { heading: norm360(fm.wind.baseDir + from) });
     for (let i = 0; i < 20 * 60; i++) fm.update(1 / 60, to(-from));
     fm.manOverboard();
     const plan = mobPlan(10);
-    let side = Math.sign(twaOf(fm.boat)), phase = 'via', t = 0;
+    let side = Math.sign(twaOf(fm.boat)), phase = 'via', t = 0, short = false;
     while (fm.mob && t < 240) {
       const b = fm.boat, rel = sub(fm.mob.pos, b.pos), d = len(rel), up = dirVec(b.twd);
       const above = rel.x * up.x + rel.y * up.y, off = norm180(bearing(rel) - b.twd);
@@ -605,8 +606,9 @@ check(held < 40 && fastest > -1.8, `con 20 nodi chi spinge il boma cede (tenuto 
       else if (phase === 'giu') { c = to(150 * side); if (above > 10 && -off * side >= 55) phase = 'su'; }
       else {
         const aim = add(fm.mob.pos, mul(up, d > 15 ? 2 : 1));
-        c = { tillerTarget: clamp(norm180(bearing(sub(aim, b.pos)) - b.heading) * 1.2 - b.r * 0.8, -25, 25) };
-        if (d < plan.stop && !b.bando) fm.toggleBando();
+        c = { tillerTarget: clamp(norm180(bearing(sub(aim, b.pos)) - b.heading) * 1.2 - b.r * 0.8, -wide, wide) };
+        if (!b.bando && (short ? speedKn(b) > 2.2 || d < 3 : d < plan.stop)) fm.toggleBando();
+        else if (WIND && b.bando && speedKn(b) < 0.8 && d > 3) { fm.toggleBando(); short = true; }      // ferma prima: richiude un attimo la vela
         if (d < last(speedKn(b)) && speedKn(b) > 2) c = to(30 * Math.sign(twaOf(b)));
       }
       fm.update(1 / 60, c); t += 1 / 60;
@@ -832,7 +834,26 @@ if (!WIND) {
     return sm;
   };
   const crash = (sm, t) => { if (t < 8) return 150; sm.autoTrim = false; sm.boat.mainSheet = 0.9; return -140; };
-  if (WIND) check([20, 30].every((kn) => [45, 90, 150].every((a) => !sail(kn, a).boat.cap)) && !sail(25, 150, crash).boat.cap, 'windsurf: per ora non si cade, neanche con 30 nodi');
+  if (WIND) {
+    check([15, 20, 30].every((kn) => [45, 90, 150].every((a) => !sail(kn, a).boat.cap)), 'windsurf: andando dritti non si cade, neanche con 30 nodi');
+    // ogni errore ha la sua caduta: curva stretta, abbattuta da lenti, fermi a meta' virata, virata troppo larga, vela tenuta chiusa
+    const slow = (sm, t) => { sm.boat.bando = t > 8; return t < 14 ? 100 : -150; };
+    const shut = (sm, t) => { if (t > 8) { sm.autoTrim = false; sm.boat.mainSheet = 0; } return 90; };
+    const errors = { turn: [20, 140, (sm, t) => t < 12 ? 140 : -100], gybe: [20, 100, slow], stall: [15, 50, (sm, t) => t < 12 ? 50 : -8], snap: [15, 50, (sm, t) => t < 12 ? 50 : -125], over: [15, 90, shut] };
+    for (const why in errors) {
+      const [kn, twa, act] = errors[why], sm = sail(kn, twa, act), off = sail(kn, twa, act, false);
+      check(sm.boat.cap === 1 && sm.boat.fall === why && !off.boat.cap && /CADUTA/.test(sm.message), `caduta «${why}»: ${sm.message || '-'} (${sm.boat.fall || 'nessuna'})`);
+    }
+    const wrong = [-60, -88, -90, -91, -95, -120].map((twa) => { const s = newBoat(), w = steady(15); Object.assign(s, { heading: norm360(-twa), u: 2.5, mainSide: -1, capOn: true }); step(s, w, 1 / 120); return s.cap || s.mainSide !== 1; });
+    check(!wrong.some(Boolean), 'partendo con la vela dal lato sbagliato si gira da sola, senza cadere');
+    // si riparte: con vento la vela tira su, con poco la si recupera con la cima
+    for (const kn of [6, 10, 15, 30]) {
+      const sm = sail(kn, 90, (s, t) => { if (t > 5) s.boat.slip = 1; return 90; }), b = sm.boat, go = (secs, f = () => 0) => { let t = 0; for (; t < secs && !f(); t += 1 / 30) { sm.update(1 / 30, { tillerTarget: b.cap ? 0 : clamp(norm180(twaOf(b) - 90 * Math.sign(twaOf(b))) * 1.2 - b.r * 0.8, -25, 25) }); Coach.tips(b, lake); } return t; };
+      go(1); sm.toggleBando(); const early = b.cap === 1; go(10); sm.trimBy('main', 0.1); sm.toggleBando();
+      const t = go(40, () => !b.cap); go(20);
+      check(early && b.wstart === (kn > 11) && t < 14 && !b.cap && speedKn(b) > (kn < 8 ? 2 : 8), `in acqua con ${kn} nodi: ${b.wstart ? "partenza dall'acqua" : 'recupero con la cima'} in ${f0(t)} s, dopo altri 20 s ${f1(speedKn(b))} kn`);
+    }
+  }
   else if (D470) {
     check([10, 20, 25].every((kn) => [42, 60, 90, 130, 165].every((a) => !sail(kn, a).boat.cap)), 'vele regolate: con 10, 20 e 25 nodi il 470 non scuffia a nessuna andatura');
     check(!sail(10, 150, crash).boat.cap && sail(25, 150, crash).boat.cap === 1, 'abbattuta di colpo: con 10 nodi si resta dritti, con 25 si scuffia');

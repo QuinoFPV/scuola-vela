@@ -73,7 +73,7 @@ export class HUD {
     // strumenti
     const tack = this.falseTack ? 'FALSE MURE' : Coach.tack(twa);
     HUD.put('spd', `${speedKn(s).toFixed(1)} nodi`);
-    const pos = HUD.put('posail', s.cap ? 'SCUFFIA' : Coach.pointOfSail(twa) + (tack ? '  ·  ' + tack : ''));
+    const pos = HUD.put('posail', s.cap ? (Spec.windsurf ? 'IN ACQUA' : 'SCUFFIA') : Coach.pointOfSail(twa) + (tack ? '  ·  ' + tack : ''));
     pos.style.color = Math.abs(twa) < 34 || this.falseTack ? COLORS.bad : '#99d9ff';
     const v = vmg(s);
     const m = sim.marks[sim.nextMark];
@@ -269,6 +269,7 @@ export class HUD {
     HUD.put('tReefIn', Spec.cbLift ? 'ALZA DERIVA' : 'RIDUCI').classList.toggle('on', !!Spec.cbLift && s.cbSet > 0);
     HUD.put('tReefOut', Spec.cbLift ? 'GIÙ DERIVA' : 'AUMENTA');
     HUD.put('tBando', s.bando ? 'RIPRENDI LE SCOTTE' : 'VELE IN BANDO').classList.toggle('on', s.bando);
+    $('tBando').style.display = '';
     HUD.put('tBack', s.backMain ? 'MOLLA IL BOMA' : 'SCONTRA RANDA').classList.toggle('on', !!s.backMain);
     // pulsanti che servono solo in certe andature: spi dal traverso in giu', farfalla in poppa, randa scontrata da fermi
     const twa = Math.abs(twaOf(s));
@@ -295,10 +296,10 @@ export class HUD {
     }
     // da scuffiati i due pulsanti blu diventano uno solo, che raddrizza la barca
     if (s.cap && sim.replay === null) {
-      const b = HUD.put('tCall', s.cap === 1 ? 'RADDRIZZA LA BARCA' : 'SI RADDRIZZA…');
+      const b = HUD.put('tCall', Spec.windsurf ? (s.cap === 1 ? 'RIPARTI' : 'SI RIPARTE…') : s.cap === 1 ? 'RADDRIZZA LA BARCA' : 'SI RADDRIZZA…');
       b.classList.add('on'); b.style.display = ''; $('tCallG').style.display = 'none';
       for (const id of ['tSpi', 'tCappa', 'tBack', 'tWing']) $(id).style.display = 'none';
-      $('tBando').classList.remove('on');
+      $('tBando').classList.remove('on'); if (Spec.windsurf) $('tBando').style.display = 'none';
     }
     // lezioni ed esercizi dietro a un pulsante solo; durante un esercizio lo annulla o molla gli ormeggi
     const ex = exerciseKey(sim, this.lesson);
@@ -506,7 +507,7 @@ export class HUD {
       ['ARIA SPORCA', st.dirtyAir ? 'SÌ (scia sottovento)' : 'NO'],
       ['MODALITÀ VOCALE', VOICE_MODES[st.voices ?? 0]],
       // solo con la deriva: le altre barche non scuffiano
-      ...(Spec.dinghy && !Spec.windsurf ? [['SCUFFIA', st.capsize ? 'SÌ (e si raddrizza)' : 'NO']] : []),
+      ...(Spec.windsurf ? [['CADUTE', st.capsize ? 'SÌ (e si riparte)' : 'NO']] : Spec.dinghy ? [['SCUFFIA', st.capsize ? 'SÌ (e si raddrizza)' : 'NO']] : []),
     ];
   }
   /** L'elenco delle lezioni guidate, col voto migliore di ognuna. */

@@ -273,7 +273,10 @@ L'International Moth, il singolo che vola sui foil. Riga BARCA (o tasto V), su t
 
 ## Settima barca: windsurf iQFOiL
 La tavola a vela olimpica che vola sul foil. Riga BARCA (o tasto V), su tutti e due i laghi. Fisica `useSpec('iqfoil')` (`Spec.windsurf`, più `foil` e `solo` del Moth), disegno in `js/windsurf.js`, vela e coperta `iqSail` e `iqDeck` in `js/textures.js`.
-- **Primo pezzo di tre:** naviga, decolla e plana con la quota automatica. Non si cade ancora: virata e abbattuta riescono sempre. Cadute e ripartenza, quota a mano e pompaggio non ci sono.
+- **Due pezzi su tre:** naviga e vola con la quota automatica; si cade e si riparte. Quota a mano, pompaggio e lezione dedicata non ci sono.
+- **Cadute (`slips` in `js/physics.js`, soglie in `Spec.falls`):** curva troppo stretta in volo (oltre 12 m/s² di lato il foil molla); abbattuta da lenti (più di 8,5 nodi di vento apparente quando la vela gira); virata ferma con la prua nel vento per 3,5 s, o poggiata oltre 85° appena passati; vela tenuta chiusa sotto raffica (38° di sbandata). Andando dritti non si cade nemmeno con 30 nodi. Le soglie sono una stima. Si spegne dal menu, riga CADUTE.
+- **Ripartenza:** SPAZIO (o RIPARTI) quando si è in acqua, circa 8 secondi. Da 11 nodi in su partenza dall'acqua: vela sopravento, si alza e tira su chi è a bordo. Con meno vento si sale in piedi e si recupera la vela con la cima. Poi con la vela automatica si riparte da soli dal traverso.
+- **Frecce:** mollandole, vela e corpo tornano dritti da soli; in volo si inclinano più piano (22° al secondo invece di 40).
 - **Comandi:** le frecce girano la prua come sulle barche, ma si vede muoversi l'albero: indietro si orza, avanti si poggia. SPAZIO apre e richiude la vela. Niente barra da scegliere, chiamate, vela scontrata, gavitello e pontile (`offered` in `js/lessons.js`).
 - **Volo:** con 6 nodi di vento resta in acqua, da 8 vola fra i 60° e il traverso, con la tavola a circa 50 cm. In virata torna in acqua e riparte; in abbattuta resta in volo.
 - **Velocità:** con 12 nodi circa 12,5 kn a 45° e 20 al traverso; con 20 nodi 14 e 24, 28 al lasco. È una stima: non abbiamo trovato velocità misurate pubblicate.
@@ -281,7 +284,7 @@ La tavola a vela olimpica che vola sul foil. Riga BARCA (o tasto V), su tutti e 
 - **Disegno:** nostro, guardando foto (nessuna immagine o marchio copiati). Tutta l'attrezzatura ruota intorno al piede d'albero (`buildRig`, `poseRig`). La figura ha i piedi sulla tavola e le mani sul boma, calcolati a ogni fotogramma (`poseRider`): appesa di bolina, dietro la vela in poppa, davanti all'albero in virata. In abbattuta la vela gira davanti alla prua.
 - **Testi:** `windText` in `js/physics.js` traduce le frasi delle barche (randa, scotte, barra) in quelle del windsurf, in un posto solo.
 - **Prove:** volo, velocità e manovre nella serie principale; `node test/selftest.mjs iqfoil` rifà esercizi e lezioni e controlla che nei testi non restino parole da barca.
-- **Fonti:** https://iqfoil.star-board.com/equipment/iqfoil-class/, https://en.wikipedia.org/wiki/IQFoil, https://star-board.com/products/iqfoil-95-windfoil-board, https://www.windsurf.co.uk/foiling-technique-sustained-flight/, https://www.windsurf.co.uk/move-on-up-jem-hall-foiling-around
+- **Fonti:** https://iqfoil.star-board.com/equipment/iqfoil-class/, https://en.wikipedia.org/wiki/IQFoil, https://star-board.com/products/iqfoil-95-windfoil-board, https://www.windsurf.co.uk/foiling-technique-sustained-flight/, https://www.windsurf.co.uk/move-on-up-jem-hall-foiling-around, https://en.wikipedia.org/wiki/Waterstart
 
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.

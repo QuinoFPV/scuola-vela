@@ -94,6 +94,7 @@ export function buildRider(b) {
   const belt = mesh(new THREE.CylinderGeometry(0.16, 0.168, 0.16, 20).scale(1, 1, 0.8), std(0x24272d, 0.8)); belt.position.y = 0.13;
   const hook = mesh(new THREE.BoxGeometry(0.12, 0.05, 0.02), std(0xd1d1d1, 0.2, 1)); hook.position.set(0, 0.15, -0.138);
   p.torso.add(belt, hook); p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); b.tilt.add(p.root);
+  b.rope = mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 8), std(0xd9dde0, 0.7)); b.rope.visible = false; b.wasWet = 0; b.tilt.add(b.rope);
 }
 
 /** Scotte, prolunga, bozzelli e segnavento non ci sono: gli altri pezzi del gioco li cercano, quindi restano ma non si vedono. */
@@ -115,6 +116,14 @@ export function poseRig(b, s, dt) {
     b.turn = { gybe: Math.abs(((s.twd - s.heading) % 360 + 540) % 360 - 180) > 90, t: 0, from: b.sailAngle ?? s.mainAngle, side: b.sailSide };
     b.sailSide = s.mainSide;
   }
+  if (s.cap) {
+    // in acqua: la vela si sdraia da una parte; poi si alza, col vento che la solleva o tirata con la cima
+    b.turn = null; b.sailSide = s.mainSide;
+    const k = lift(s), cant = s.wstart ? 91 - 76 * k : 91 * (1 - k), g = Math.min(1, dt * (s.cap === 1 ? 1.5 + 4 * Math.min(1, s.capT) : 6)), d = s.mainAngle - b.sailAngle;
+    b.sailAngle += Math.atan2(Math.sin(rad(d)), Math.cos(rad(d))) * 57.2958 * g;
+    b.rake ??= { rake: 0, cant: 0 }; b.rake.rake += (6 * k - b.rake.rake) * g; b.rake.cant += (s.capSide * cant - b.rake.cant) * g;
+    setRig(b, b.sailAngle); return;
+  }
   let angle = s.mainAngle;
   const T = b.turn;
   if (T) {
@@ -129,8 +138,63 @@ export function poseRig(b, s, dt) {
   const want = { rake: 7 + 4 * up + clamp(s.rudder * wind, -25, 25) * 0.55 * (1 - 0.6 * run), cant: wind * (2 + 15 * q * (1 - 0.7 * run)) * busy };
   b.rake ??= want; const g = Math.min(1, dt * 5);
   for (const n in want) b.rake[n] += ((Number.isFinite(want[n]) ? want[n] : 0) - b.rake[n]) * g;
+  setRig(b, angle);
+}
+
+function setRig(b, angle) {
   b.rig.rotation.set(rad(b.rake.rake), 0, -rad(b.rake.cant));
   b.rig.updateMatrix(); b.rigIn.updateMatrix(); b.boomPivot.rotation.y = rad(angle); b.boomPivot.updateMatrix();
+}
+/** Quanto e' gia' su la vela mentre si riparte dall'acqua: 0 sdraiata, 1 dritta. */
+const lift = (s) => s.cap === 2 ? ease(clamp((s.swim - 0.42) / 0.55, 0, 1)) : 0;
+
+/** In acqua e ripartenza. Col vento: accanto all'albero, poi sotto la vela che si alza, poi tirati su sulla tavola. Con poco
+ *  vento: si sale in piedi ai lati dell'albero e si tira su la vela con la cima. */
+function poseWater(b, s, dt) {
+  const p = b.crew[0], sd = s.capSide, u = s.cap === 2 ? s.swim : 0, bob = Math.sin(s.time * 2.2) * 0.03, low = -0.47 + bob;
+  const part = (a, z) => ease(clamp((u - a) / (z - a), 0, 1)), deck = (x, z) => deckY(tAt(z), x) + 0.045;
+  let pos, dir, lean = 0.12, bend = -0.15, feet = null, grips = null, rope = false;
+  if (s.wstart) {
+    const near = part(0, 0.3), under = part(0.52, 0.68), rise = part(0.7, 0.98);
+    pos = V(sd * 0.85, low, -0.62).lerp(V(sd * 1.42, low, -0.5), near).lerp(V(sd * 1.0, low + 0.05, 0.42), under);
+    dir = V(-sd, 0, 0).lerp(V(-sd * 0.3, 0, 1), near * (1 - under));
+    lean = 0.12 + 0.25 * under;
+    const f = [V(sd * 0.3, 0, 0.42), V(sd * 0.3, 0, 0.84)]; for (const q of f) q.y = deck(q.x, q.z);
+    pos.lerp(V(sd * (0.3 + Math.sin(lean) * 0.86), deck(0.3, 0.6) + Math.cos(lean) * 0.85, 0.63), rise);
+    if (rise > 0.08) feet = sd > 0 ? [f[1], f[0]] : f;
+    const rail = [V(sd * 0.42, 0.13, -0.5), V(sd * 0.42, 0.13, -0.75)], m = [boomPoint(b, -0.04, 1), boomPoint(b, -0.04, -1)], h = [boomPoint(b, 0.4, sd), boomPoint(b, 0.9, sd)];
+    grips = under > 0.5 ? h : near > 0.5 ? m : rail;
+  } else {
+    const climb = part(0.02, 0.24), stand = part(0.24, 0.42), pull = part(0.42, 0.9), W = -sd;
+    dir = V(sd, 0, 0);
+    lean = 0.1 + 0.5 * pull * (1 - part(0.8, 1)); bend = -0.15 - 0.75 * climb * (1 - stand) - 0.25 * stand * (1 - pull);
+    const f = [V(W * 0.12, 0, -0.42), V(W * 0.12, 0, 0.16)]; for (const q of f) q.y = deck(q.x, q.z);
+    const H = 0.42 + 0.42 * stand;
+    pos = V(W * 0.86, low, -0.12).lerp(V(W * (0.16 + Math.sin(lean) * H), f[0].y + Math.cos(lean) * H, -0.13), climb);
+    if (climb > 0.3) feet = sd > 0 ? f : [f[1], f[0]];
+    rope = stand > 0.4;
+    if (!rope) grips = [V(W * 0.3, 0.14, -0.35), V(W * 0.3, 0.14, 0.1)];
+  }
+  const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.x, -dir.z)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), lean));
+  const g = 1 - Math.exp(-dt * (s.cap === 1 ? 1.5 + 3.5 * Math.min(1, s.capT) : 9));
+  p.root.visible = !b.crewHidden; p.root.position.lerp(pos, g); p.root.quaternion.slerp(q, g);
+  b.bend = (b.bend ?? 0) + (bend - (b.bend ?? 0)) * g; p.torso.rotation.set(b.bend, 0, 0); p.root.updateMatrix();
+  const falling = s.cap === 1 && s.capT < 0.7;
+  for (const i of [0, 1]) {
+    if (feet) leg(p, i, feet[i]);
+    else { p.hips[i].rotation.set(-1.25 + Math.sin(s.time * 3 + i * Math.PI) * 0.25, 0, 0); p.knees[i].rotation.set(-0.35, 0, 0); }
+    if (falling) { p.shoulders[i].rotation.set(2.4, 0, i ? 0.7 : -0.7); p.elbows[i].rotation.set(0.3, 0, 0); }
+    else if (grips) p.reach(i, grips[i]);
+  }
+  b.rope.visible = rope;
+  if (rope) {
+    // la cima va dalla testa del boma alle mani, una sopra l'altra
+    const head = boomPoint(b, -0.06, 0), chest = V(0, 0.42, -0.1).applyMatrix4(p.chain(p.torso)), d = head.clone().sub(chest), far = Math.min(0.5, d.length() - 0.03);
+    d.normalize(); const pump = 0.06 * Math.sin(s.time * 5) * (lift(s) < 0.95 ? 1 : 0), hand = [0, 1].map((i) => p.reach(i, chest.clone().addScaledVector(d, far - 0.05 + (i ? -pump : pump))));
+    const end = hand[0].clone().lerp(hand[1], 0.5), v = head.clone().sub(end); b.rope.position.copy(end).addScaledVector(v, 0.5); b.rope.scale.set(1, Math.max(0.01, v.length()), 1);
+    b.rope.quaternion.setFromUnitVectors(UP, v.normalize());
+  }
+  b.wasWet = 1; b.crewVis = -s.mainSide; b.face = undefined; b.out = 0; b.round = false;
 }
 
 /** Punto del boma nella tavola: l metri dall'albero, sull'arco dalla parte sd (0 = al centro, sull'albero). */
@@ -153,7 +217,9 @@ function leg(p, i, foot) {
 /** Chi e' a bordo: piedi alle cinghie sul bordo sopravento, mani sul boma, corpo appeso tanto piu' fuori quanto piu' la vela
  *  tira. In poppa sta al centro, dietro la vela; in virata passa davanti all'albero, in abbattuta resta a poppa. */
 export function poseRider(b, s, dt) {
-  const p = b.crew[0], target = -s.mainSide || 1, T = b.turn;
+  if (s.cap) { poseWater(b, s, dt); return; }
+  b.rope.visible = false;
+  const p = b.crew[0], target = -s.mainSide || 1, T = b.turn, from = b.wasWet > 0 ? [p.root.position.clone(), p.root.quaternion.clone()] : null;
   p.root.visible = !b.crewHidden;
   b.crewVis = (b.crewVis ?? target) + clamp(target - (b.crewVis ?? target), -dt * 1.5, dt * 1.5);
   const v = b.crewVis, sd = v >= 0 ? 1 : -1, mid = 1 - Math.abs(v), want = clamp(s.crew * target, 0, 1);
@@ -194,6 +260,8 @@ export function poseRider(b, s, dt) {
     if (miss < 0.585 || lean < -0.3) break;
     lean -= 0.04;
   }
+  // appena risaliti: dal posto di prima a quello di sempre senza salti
+  if (from) { b.wasWet = Math.max(0, b.wasWet - dt * 1.6); const g = 1 - b.wasWet ** 2; from[0].lerp(p.root.position, g); from[1].slerp(p.root.quaternion, g); p.root.position.copy(from[0]); p.root.quaternion.copy(from[1]); p.root.updateMatrix(); }
   for (const i of [0, 1]) { leg(p, i, feet[i]); p.reach(i, grips[i]); }
   if (s.bando && !T) { const back = leftAhead ? 1 : 0; p.shoulders[back].rotation.set(0.5, 0, back ? 0.5 : -0.5); p.elbows[back].rotation.set(0.4, 0, 0); }
 }
