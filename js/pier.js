@@ -35,7 +35,7 @@ export function pierPlan(lake, windDir) {
   const cleat = (k) => add(sub(edge, mul(n, 0.3)), mul(t, k));
   const fore = dot(t, h) >= 0 ? 1 : -1;
   return {
-    side, heading, n, t, mid, size, w: L.w, spot: at(0.35), aim: at(side ? 1.3 : 0.35),
+    side, heading, n, t, mid, size, w: L.w, spot: at(0.35), aim: at(side ? (Spec.solo ? 1.15 : 1.3) : 0.35),
     cleats: side ? [cleat(3.8 * fore), cleat(-3.8 * fore)] : [cleat(-0.8), cleat(0.8)],
     from: best((s) => -dot(dirVec(windDir - s * 45), out)), leave: best((s) => dot(dirVec(windDir - s * 90), out)),
   };
@@ -87,7 +87,8 @@ export function pierFix(s, p) {
   };
 }
 /** Si puo' passare la cima: scafo vicino, davanti al tratto buono, messo per il verso giusto. */
-export const pierReach = (s, p) => { const q = pierFix(s, p); return q.gap < PIER.reach && q.gap > -0.6 && q.over < 0 && q.turn < (p.side ? 25 : 45); };
+// sul Moth si passa la cima stando sull'ala, che sporge: si arriva mezzo metro piu' in la'
+export const pierReach = (s, p) => { const q = pierFix(s, p); return q.gap < PIER.reach + (Spec.solo ? 0.5 : 0) && q.gap > -0.6 && q.over < 0 && q.turn < (p.side ? 25 : 45); };
 
 const SIDE = (k) => (k > 0 ? 'dritta' : 'sinistra');
 
@@ -105,6 +106,11 @@ export function pierTip(s, pier) {
   }
   if (s.spi) return ['Al pontile non si arriva con lo spi: ammainalo (E)', 'warn'];
   const q = pierFix(s, p), luff = pierLuff(s.tws), lat = Math.abs(q.lat), d = len(sub(p.aim, s.pos));
+  if (Spec.foil && d < 70) {
+    // in volo si arriverebbe a 12 nodi e piu': prima si scende con le scotte libere, poi si riprendono e ci si avvicina piano
+    if (s.fly > 0.3 && !s.bando && q.ahead > luff + 10) return ['Scendi dai foil: scotte libere (SPAZIO). Al pontile si arriva piano, con lo scafo in acqua', 'warn'];
+    if (s.bando && kn < 4 && (q.ahead > luff + 10 || (lat > 8 && q.ahead > 4))) return ['Bene, scafo in acqua: riprendi le scotte (SPAZIO) e avvicinati piano', 'info'];
+  }
   if (d > 300) return ['Attracco al pontile: torna verso la base, il freccione lo indica', 'info'];
   if (pierReach(s, p)) return kn > PIER.slow ? ['Troppo veloce per passare la cima: scotte libere, e non puntare il pontile', 'bad'] : ['Ci sei: chi è a prua passa la cima a terra', 'good'];
   if (twa < 32 && q.ahead > -3 && q.ahead < luff + 12 && lat < 9) {
@@ -119,7 +125,7 @@ export function pierTip(s, pier) {
   }
   if (q.ahead < 4) return [`Sei troppo sopravento: scendi sottovento al pontile, almeno ${luff + 15} m sotto, e poi risali`, 'info'];
   if (lat < 6 && q.ahead < luff - 6 && kn > 1.6) return [`Troppo vicino per fermarti: poggia verso il largo e riprova da almeno ${luff + 15} m sotto`, 'warn'];
-  if (lat < (p.side ? 5.5 : 4.5) && q.ahead <= luff + 5) return [p.side ? 'Ora orza, col vento in prua, parallelo al pontile: arrivi per abbrivio' : 'Ora orza prua al vento, verso le bitte: arrivi per abbrivio', 'warn'];
+  if (lat < (p.side ? 5.5 : 4.5) + (Spec.solo ? 3 : 0) && q.ahead <= luff + 5) return [p.side ? 'Ora orza, col vento in prua, parallelo al pontile: arrivi per abbrivio' : 'Ora orza prua al vento, verso le bitte: arrivi per abbrivio', 'warn'];
   if (q.ahead < luff - 3) return [`Stai arrivando alto: poggia un poco, devi passare ${luff} m sotto al pontile`, 'warn'];
   return [`Vai a passare ${luff} m sottovento al pontile; quando il posto è dritto davanti al vento, orza`, 'good'];
 }

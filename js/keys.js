@@ -29,6 +29,8 @@ const ORDER3 = [['KeyH', 'KeyL', 'Tab', 'ArrowLeft', 'ArrowRight', 'KeyB', 'Digi
   'WindDown', 'WindUp', 'KeyE', 'ZoomOut', 'ZoomIn', 'KeyC', 'KeyR', 'KeyP', 'Escape'],
 ['KeyH', 'KeyL', 'Tab', 'ArrowLeft', 'ArrowRight', 'KeyB', 'Digit9', 'Digit8', 'Space', 'KeyQ', 'KeyA', 'KeyT', 'KeyW', 'KeyS', 'KeyE',
   'KeyZ', 'KeyX', 'KeyC', 'WindDown', 'WindUp', 'KeyR', 'ZoomOut', 'ZoomIn', 'KeyP', 'Escape']];
+/** Senza fiocco, spi, terzaroli e deriva mobile (Moth) questi non servono. */
+const JIB_KEYS = ['KeyW', 'KeyS', 'KeyE', 'KeyZ', 'KeyX'];
 const ROW = 29, STORE = 'scuolaVela.tasti';
 
 /** L'esercizio in corso: [comando che lo annulla o molla gli ormeggi, scritta]. LEZIONI GUIDATE diventa questo tasto. In
@@ -117,14 +119,14 @@ export class KeyPanel {
   /** Quanti tasti e su quante colonne: lo spazio fra gli strumenti e il riquadro dell'istruttore. Di quel riquadro si tiene
    *  l'altezza massima vista, cosi' i tasti non cambiano posto a ogni consiglio. */
   fit(sim, lesson) {
-    const state = `${innerWidth}x${innerHeight} ${sim.autoTrim} ${sim.settings.aids} ${!!lesson} ${this.off}`;
+    const state = `${!!Spec.solo} ${innerWidth}x${innerHeight} ${sim.autoTrim} ${sim.settings.aids} ${!!lesson} ${this.off}`;
     if (state !== this.state) { this.state = state; this.tipsH = 0; }
     this.tipsH = Math.max(this.tipsH, $('tips').offsetHeight);
     const top = $('instruments').getBoundingClientRect().bottom + 8, room = $('controls').getBoundingClientRect().top - 8 - (this.tipsH ? this.tipsH + 10 : 0) - top;
     const sign = `${state} ${Math.round(top)} ${Math.round(room)}`;
     if (sign === this.sign) return;
     this.sign = sign;
-    const codes = Object.keys(this.items).filter((k) => sim.autoTrim ? !this.items[k].man : true);
+    const codes = Object.keys(this.items).filter((k) => (!sim.autoTrim || !this.items[k].man) && !(Spec.solo && JIB_KEYS.includes(k)));
     let show = this.off ? ['Tab'] : codes, cols = 2;
     if (!this.off) {
       const fits = () => Math.ceil(show.length / cols) * ROW - 4 <= room;

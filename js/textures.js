@@ -71,6 +71,8 @@ export const R4000_MAIN_W = [[0, 2.6], [0.25, 2.3], [0.5, 1.94], [0.75, 1.42], [
 export const L4000_MAIN_W = [[0, 2.6], [0.25, 2.27], [0.5, 1.89], [0.75, 1.37], [0.9, 0.93], [1, 0.08]];
 /** Randa del 49er: 16,1 m² su 7,1 m d'inferitura, stretta e alta, con la penna quadra. */
 export const S49_MAIN_W = [[0, 2.62], [0.25, 2.55], [0.5, 2.4], [0.75, 2.05], [0.9, 1.62], [1, 1.12]];
+/** Vela del Moth: 8,25 m² su 5,1 m d'inferitura sopra il boma, piena di stecche, con la penna quadra. */
+export const MOTH_MAIN_W = [[0, 2.12], [0.25, 2.0], [0.5, 1.72], [0.75, 1.3], [0.9, 0.98], [1, 0.62]];
 export function mainChord(f, W = MAIN_W) {
   const x = Math.min(1, Math.max(0, f));
   let i = 0;
@@ -304,6 +306,31 @@ function s49Sail(main) {
   return tex(c);
 }
 
+/** Vela del Moth: pellicola grigia trasparente con la trama dei fili, tasca d'albero nera, stecche passanti, rinforzi scuri in
+ *  penna, bugna e lungo la base. Il nome della classe e la nazione, senza numero. */
+function mothSail() {
+  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), pxH = H / 5.12;
+  for (const back of [false, true]) {
+    const X = (x) => back ? W * 2 - W * x : W * x, line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
+    const poly = (P, col) => { g.fillStyle = col; g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); g.fill(); };
+    g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
+    g.fillStyle = 'rgba(196,206,212,0.5)'; g.fillRect(0, 0, W * 2, H);
+    // fili che partono da bugna e penna
+    g.strokeStyle = 'rgba(40,48,56,0.3)'; g.lineWidth = 2;
+    for (let k = 0; k <= 16; k++) { line(1, 0, 0.1, k / 16); line(0.55, 1, k / 16, 0); }
+    for (let k = 0; k <= 10; k++) line(1, 0, k / 10, 1);
+    const D1 = 'rgba(24,27,32,0.94)';
+    poly([[0, 0], [1, 0], [1, 0.045], [0.5, 0.03], [0, 0.07]], D1); poly([[1, 0], [0.62, 0], [0.86, 0.06], [1, 0.14]], D1); poly([[0, 1], [1, 1], [1, 0.95], [0.4, 0.93], [0, 0.88]], D1);
+    poly([[0, 0], [0.1, 0], [0.13, 1], [0, 1]], D1); poly([[0.975, 0], [1, 0], [1, 1], [0.965, 1]], D1);
+    g.strokeStyle = 'rgba(20,23,27,0.95)'; g.lineWidth = 7;
+    for (const [a, b] of [[0.13, 0.15], [0.27, 0.295], [0.41, 0.44], [0.55, 0.585], [0.69, 0.725], [0.82, 0.86]]) line(0.02, a, 1, b);
+    g.restore();
+    const put = (text, f, h, font, color, x = 0.55) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / mainChord(f, MOTH_MAIN_W)) / pxH, 1); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore(); };
+    put('MOTH', 0.65, 0.3, 'italic 900', '#d3202e'); put('ITA', 0.5, 0.36, 'bold', '#15181c');
+  }
+  return tex(c);
+}
+
 /** Gennaker del 49er: penna bianca e tricolore a bande verticali, ferzi a raggiera e rinforzi neri. */
 function s49Kite() {
   const W = 1024, H = 1024, [c, g] = canvas(W, H);
@@ -358,6 +385,7 @@ export function sailTexture(style, main) {
   if (style === 'l4000') return l4000Sail(main);
   if (style === 'r4000') return r4000Sail(main);
   if (style === 's49') return s49Sail(main);
+  if (style === 'moth') return mothSail();
   const W = 512, H = 1024;
   const [c, g] = canvas(W, H);
   const black = style === 'black', marv = style === 'marvelia';
@@ -576,6 +604,11 @@ export function hullTexture(style) {
     g.fillStyle = '#f5f6f6'; g.fillRect(0, 0, W, H);
     put('ITA', 0.13, 0.29, 'bold 66px "Helvetica Neue", Arial, sans-serif', '#17398c');
     put('49er', 0.36, 0.25, 'italic 900 62px "Helvetica Neue", Arial, sans-serif', '#17181b');
+  } else if (style === 'moth') {
+    // carbonio a vista, un filo rosso lungo il bordo
+    g.fillStyle = '#1a1c20'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#d3202e'; g.fillRect(0, yPx(0.405), W, yPx(0.39) - yPx(0.405));
+    put('MOTH', 0.3, 0.27, 'italic 900 44px "Helvetica Neue", Arial, sans-serif', '#f2f3f3');
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);

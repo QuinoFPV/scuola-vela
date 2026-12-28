@@ -5,6 +5,8 @@ import { rad, clamp, len, sub, bearing, idealSheets, speedKn, twaOf, leeway, vmg
 import { Coach, WINDS, DIRECTIONS, STEERING, MARK_NAMES, MARK_NEAR, MARK_FAR } from './sim.js';
 import { CAMERAS } from './world.js';
 import { VOICE_MODES } from './voice.js';
+/** Quota di volo del Moth, arrotondata a 5 cm. */
+const flyCm = (s) => Math.round(s.fly * 20) * 5;
 
 const COLORS = { good: '#73ff80', warn: '#ffd94d', bad: '#ff6b61', info: '#ffffff' };
 const $ = (id) => document.getElementById(id);
@@ -78,7 +80,8 @@ export class HUD {
       `Vento apparente  ${s.aws.toFixed(0)} nodi · ${Math.abs(s.awa).toFixed(0)}°`,
       `Prua ${String(s.heading.toFixed(0)).padStart(3, '0')}°   VMG ${Math.abs(v).toFixed(1)} nodi ${v >= 0 ? 'verso il vento' : 'sottovento'}`,
       `Scarroccio ${Math.abs(leeway(s)).toFixed(0)}°   Timone ${s.rudder.toFixed(0)}°`,
-      `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? kiteText(s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? kiteText('   ·   SPI IN AMMAINATA') : ''}${Spec.cbLift ? `   ·   deriva ${boardText(s).toLowerCase()}` : `   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`}`,
+      ...(Spec.foil ? [s.fly > 0.2 ? `<b style="color:#4dff66">IN VOLO</b> · scafo a ${flyCm(s)} cm dall'acqua` : 'Scafo in acqua · si vola da 8 nodi di vento'] : []),
+      `Vele: ${s.backMain ? `RANDA SCONTRATA A ${s.backMain > 0 ? 'DRITTA' : 'SINISTRA'}${key('K')}` : s.bando ? 'IN BANDO' + key('SPAZIO') : (sim.autoTrim ? 'AUTOMATICHE' : 'MANUALI') + key('T')}${s.farfalla ? '   ·   A FARFALLA' + key('Y') : ''}${s.cappa ? '   ·   FIOCCO IN CAPPA' + key('U') : ''}${s.spi ? kiteText(s.spiUp < 1 ? '   ·   SPI IN ISSATA' : '   ·   SPI') + key('E') : s.spiUp > 0 ? kiteText('   ·   SPI IN AMMAINATA') : ''}${Spec.cbLift ? `   ·   deriva ${boardText(s).toLowerCase()}` : Spec.solo ? '' : `   ·   ${SAIL_PLANS[clamp(s.reef, 0, 3)]}${key(s.reef === 0 ? 'Z' : s.reef === 3 ? 'X' : 'Z/X')}`}`,
       next,
       lap,
       ...(sim.lastMob !== null ? [`Uomo a mare: recuperato in ${clock(sim.lastMob)}`] : []),
@@ -103,7 +106,7 @@ export class HUD {
     if (!this.touch) this.drawHelm(s, sim.settings.steering === 2);
     // consigli e filetti
     $('tips').style.display = aids ? 'block' : 'none';
-    $('tell').style.display = aids ? 'block' : 'none';
+    $('tell').style.display = aids && !Spec.solo ? 'block' : 'none';
     if (aids && text) {
       // sui telefoni i tasti Z e X sono i pulsanti RIDUCI e AUMENTA
       let tips = Coach.tips(s, this.lake, sim.mob, sim.gav, sim.pier).map(([t, tone]) => `<li style="color:${COLORS[tone]}">${this.keyless(t)}</li>`);
@@ -117,7 +120,7 @@ export class HUD {
       HUD.put('tipList', tips.join(''), 'innerHTML');
       HUD.put('tipsTitle', L && !L.done ? `LEZIONE ${L.n} · ${L.def.title.toUpperCase()}` : "L'ISTRUTTORE DICE");
     }
-    if (aids) {
+    if (aids && !Spec.solo) {
       const [t, tone] = Coach.telltales(s, sim.gav, sim.pier);
       const verdict = $('tellVerdict');
       verdict.textContent = t; verdict.style.color = COLORS[tone];
@@ -255,14 +258,14 @@ export class HUD {
     const twa = Math.abs(twaOf(s));
     const spiB = HUD.put('tSpi', kiteText(s.spi ? 'AMMAINA SPI' : 'ISSA SPI'));
     spiB.classList.toggle('on', !!s.spi);
-    spiB.style.display = s.spi || twa > 75 ? '' : 'none';
+    spiB.style.display = !Spec.solo && (s.spi || twa > 75) ? '' : 'none';
     const wing = HUD.put('tWing', s.farfalla ? 'TOGLI FARFALLA' : 'FARFALLA');
     wing.classList.toggle('on', s.farfalla);
-    wing.style.display = s.farfalla || (twa > 145 && !s.spi) ? '' : 'none';
+    wing.style.display = Spec.solo ? 'none' : s.farfalla || (twa > 145 && !s.spi) ? '' : 'none';
     $('tBack').style.display = s.backMain || twa < 75 ? '' : 'none';
     const cappa = HUD.put('tCappa', s.cappa ? 'LIBERA FIOCCO' : 'FIOCCO IN CAPPA');
     cappa.classList.toggle('on', !!s.cappa);
-    cappa.style.display = s.cappa || (twa < 130 && !s.spi && !s.backMain) ? '' : 'none';
+    cappa.style.display = Spec.solo ? 'none' : s.cappa || (twa < 130 && !s.spi && !s.backMain) ? '' : 'none';
     HUD.put('tPause', sim.paused ? 'RIPARTI' : 'PAUSA').classList.toggle('on', sim.paused);
     // la chiamata della manovra: un pulsante per la virata e uno per l'abbattuta, sempre tutti e due. Con la modalita'
     // vocale spenta resta solo quello dell'abbattuta, che fa cazzare la randa al centro (con le vele automatiche)
@@ -293,7 +296,7 @@ export class HUD {
     const lap = sim.lapStart !== null ? `  ·  giro ${((sim.time - sim.lapStart) / 60) | 0}:${String(((sim.time - sim.lapStart) | 0) % 60).padStart(2, '0')}` : '';
     const mob = sim.mobShown, gav = sim.pier ? sim.pier.plan.spot : sim.gav ? sim.gavShown : null, m = mob ?? gav ?? sim.marks[sim.nextMark];
     const heel = `${Math.abs(s.heel).toFixed(0)}°`;
-    HUD.put('mini', this.phone.matches ? `Vento ${s.tws.toFixed(0)} nodi · sband. ${heel}\n${!mob && sim.dockedShown ? 'Ormeggiati al pontile' : `${mob ? 'Salvagente' : sim.pier ? 'Pontile' : gav ? 'Gavitello' : 'Boa'} a ${len(sub(m, s.pos)).toFixed(0)} m${lap}`}` : `Sbandamento ${heel}`);
+    HUD.put('mini', this.phone.matches ? `Vento ${s.tws.toFixed(0)} nodi · ${Spec.foil && s.fly > 0.2 ? `VOLA ${flyCm(s)} cm` : `sband. ${heel}`}\n${!mob && sim.dockedShown ? 'Ormeggiati al pontile' : `${mob ? 'Salvagente' : sim.pier ? 'Pontile' : gav ? 'Gavitello' : 'Boa'} a ${len(sub(m, s.pos)).toFixed(0)} m${lap}`}` : `${Spec.foil && s.fly > 0.2 ? `IN VOLO, ${flyCm(s)} cm · ` : ''}Sbandamento ${heel}`);
     $('mini').style.color = Math.abs(s.heel) > 25 ? COLORS.bad : '';
   }
 
@@ -317,7 +320,7 @@ export class HUD {
       g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.sin(rad(a)) * l, py + Math.cos(rad(a)) * l); g.stroke();
     };
     boom(0, -8, s.mainAngle, 38, 4);
-    if (s.jibFurl < 0.5) boom(0, -42, s.jibAngle, 32, 3);
+    if (s.jibFurl < 0.5 && !Spec.solo) boom(0, -42, s.jibAngle, 32, 3);
     if (s.spiUp > 0.2) {
       // lo spi: una vela gialla gonfia davanti alla prua
       g.strokeStyle = s.spiLuff > 0.5 ? 'rgba(255,194,14,0.5)' : '#ffc20e'; g.lineWidth = 6; g.lineCap = 'round';

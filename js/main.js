@@ -69,6 +69,9 @@ async function main() {
     useSpec(B.spec);
     clearCapsize(sim.boat);
     sim.boat.cb = sim.boat.cbSet = 0;
+    Object.assign(sim.boat, { fly: 0, flyRate: 0, lift: 0, vent: 0, flying: false });
+    if (Spec.solo) Object.assign(sim.boat, { spi: 0, spiUp: 0, jibFurl: 0, farfalla: false, cappa: 0 });
+    document.body.classList.toggle('solo', !!Spec.solo);      // una vela sola: via i comandi del fiocco
     world.setBoat(B.sails);
     if (B.spec && st.steering === 2) st.steering = 0;
     if (Spec.dinghy) sim.boat.reef = 0;
@@ -308,7 +311,7 @@ async function main() {
       case 'KeyT':
         sim.autoTrim = !sim.autoTrim;
         sim.boat.bando = false;
-        sim.say(sim.autoTrim ? "VELE AUTOMATICHE: L'ALLIEVO PENSA SOLO AL TIMONE" : TOUCH ? 'VELE MANUALI: CAZZA E LASCA IN BASSO A DESTRA' : 'VELE MANUALI: Q/A RANDA, W/S FIOCCO', 'info');
+        sim.say(sim.autoTrim ? "VELE AUTOMATICHE: L'ALLIEVO PENSA SOLO AL TIMONE" : TOUCH ? 'VELE MANUALI: CAZZA E LASCA IN BASSO A DESTRA' : Spec.solo ? 'VELE MANUALI: Q CAZZA E A LASCA LA RANDA' : 'VELE MANUALI: Q/A RANDA, W/S FIOCCO', 'info');
         break;
       case 'KeyC': world.mode = (world.mode + 1) % 4; world.orbitYaw = 0; world.orbitPitch = 0; world.zoom = 1; break;
       case 'KeyP': sim.paused = !sim.paused; break;
@@ -560,7 +563,7 @@ async function main() {
     if (sim.events.some((e) => e.type === 'shrine')) audio.bell();
     for (const e of sim.events) if (e.type === 'gybe' || e.type === 'tack') audio.boom(e.type === 'gybe' && e.violent);
     const s = sim.shown, quiet = sim.paused || sim.replay !== null;
-    audio.set({ aws: quiet ? 0 : s.aws, speed: quiet ? 0 : speedKn(s), luff: quiet ? 0 : Math.max(s.mainLuff, s.jibLuff * (1 - s.jibFurl), s.spiLuff * s.spiUp), winching: !Spec.dinghy && ((c.main || 0) > 0 || (c.jib || 0) > 0) }, dt);
+    audio.set({ aws: quiet ? 0 : s.aws, speed: quiet ? 0 : speedKn(s), luff: quiet ? 0 : Math.max(s.mainLuff, Spec.solo ? 0 : s.jibLuff * (1 - s.jibFurl), s.spiLuff * s.spiUp), winching: !Spec.dinghy && ((c.main || 0) > 0 || (c.jib || 0) > 0) }, dt);
     hud.refresh(sim, world, now / 1000);
     keyPanel?.refresh(sim, lesson);
     renderer.render(world.scene, world.camera);

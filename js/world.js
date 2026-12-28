@@ -13,7 +13,7 @@ import { waterMaterial, waterGeometry } from './water.js';
 import { buildForest } from './trees.js';
 import { WindTriangle, DirtyAir, RoundingArrows } from './overlays.js';
 import { skyTexture, skyDir, markTexture } from './textures.js';
-import { rad, clamp, dirVec, norm180, norm360, len, sub, bearing, twaOf } from './physics.js';
+import { rad, clamp, dirVec, norm180, norm360, len, sub, bearing, twaOf, flight } from './physics.js';
 import { Waves, MOB } from './sim.js';
 
 export const CAMERAS = ["GOMMONE DELL'ISTRUTTORE", 'TIMONIERE', 'LATERALE', "DALL'ALTO"];
@@ -406,7 +406,7 @@ export class World {
 
   /** Aggiorna tutto per lo stato da mostrare. */
   /** Cambia barca: disegno e lunghezza della scia. */
-  setBoat(style) { this.boat.setStyle(style); this.wake.bow = LOA; }
+  setBoat(style) { this.boat.setStyle(style); this.wake.bow = LOA; this.wake.half = SHAPE.SOLO ? 0.22 : 0.95; }
 
   update(sim, dt, time) {
     const s = sim.shown, waves = sim.waves;
@@ -443,7 +443,9 @@ export class World {
     }
     // scia
     const fwd = dirVec(s.heading), stb = dirVec(s.heading + 90);
-    if (sim.replay === null) this.wake.update({ x: x - fwd.x * 3.7, y: z + fwd.y * 3.7 }, { x: stb.x, y: -stb.y }, { x: fwd.x, y: -fwd.y }, Math.max(0, s.u), s.time);
+    // in volo resta solo il filo di schiuma dei due montanti
+    const aft = SHAPE.SOLO ? 2 : 3.7;
+    if (sim.replay === null) this.wake.update({ x: x - fwd.x * aft, y: z + fwd.y * aft }, { x: stb.x, y: -stb.y }, { x: fwd.x, y: -fwd.y }, Math.max(0, s.u) * (1 - 0.7 * flight(s)), s.time, 1 - flight(s));
     this.bowWave.update(s, s.time);
     // boe
     this.buoys.forEach((b, i) => {

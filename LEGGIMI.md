@@ -256,6 +256,19 @@ Lo skiff olimpico: in due, tutti e due al trapezio, col gennaker. Riga BARCA (o 
 - **Prove:** la velocità è nella serie principale; `node test/selftest.mjs s49` rifà manovre, esercizi e lezioni.
 - **Fonti:** https://en.wikipedia.org/wiki/49er_(dinghy), https://mackayboats.com/index.cfm/boats/49er/, https://ovingtonboats.com/49er/, https://49er.org/wp-content/uploads/2013/07/Target-Times-for-49ers-and-49erFX1.pdf
 
+## Sesta barca: Moth
+L'International Moth, il singolo che vola sui foil. Riga BARCA (o tasto V), su tutti e due i laghi. Fisica `useSpec('moth')` (`Spec.foil`, `Spec.solo`), disegno nella scheda `MOTH` di `js/boat.js`, in `buildMothDeck` e `buildMothFoils`, vela `mothSail` in `js/textures.js`.
+- **Volo:** la portanza delle due ali a T cresce col quadrato della velocità. Verso i 7 nodi di barca regge tutto il peso e lo scafo esce, fino a circa 70 cm; l'astina a prua (qui una regola di quota) lo tiene lì. In volo sparisce la resistenza dello scafo e restano quella delle ali e dei montanti. Troppa sbandata porta aria sull'ala (ventilazione) e la barca ricade. Con 6 e 7 nodi di vento non vola; con 8 decolla fra i 60° e il traverso, poi in volo si può orzare o poggiare. Di bolina stretta o al lasco, da fermi, non parte: prima si prende velocità al traverso.
+- **Sbandata sopravento:** in volo si va sbandati di 12-18° dalla parte del vento; con le vele automatiche ci pensano la randa e il peso.
+- **Velocità:** con 10 nodi 12,5 kn a 50° e 18 al traverso; con 18 nodi 14 e 22, quasi 25 a 125°. Riferimenti: misure GPS e calcolo di una tesi del 2014, più quello che dichiarano velai e regatanti; le barche di oggi sono più svelte di quelle misurate e qui stiamo un po' sopra. È una stima, non una polare di classe.
+- **Da soli (`Spec.solo`):** una vela, niente fiocco, spi, farfalla, cappa, terzaroli, deriva mobile e chiamata della virata; l'8 cazza la randa al centro prima di abbattere. I pannelli e i tasti che non servono spariscono. Per uscire da prua al vento chi timona spinge fuori il boma con la mano.
+- **Manovre:** la virata fa scendere dai foil (poi si poggia e si riparte), l'abbattuta con 15 nodi resta in volo, con 10 no. Con 30 nodi l'abbattuta di colpo scuffia.
+- **Gavitello e pontile:** ci si arriva con lo scafo in acqua. L'istruttore fa scendere dai foil (scotte libere), poi si orza a 5-6 m. Uomo a mare: vele in bando a 25-30 m da 8 nodi in su.
+- **Disegno:** nostro, guardando foto (nessuna immagine o marchio copiati): scafo largo 36 cm, ali di rete con tubi e cuscini neri, castelletto del timone, buttafuori con l'astina, vela a stecche passanti con la tasca scura. Senza numero velico.
+- **Scia:** in volo niente baffo di prua, resta un filo di schiuma dei montanti.
+- **Prove:** decollo, velocità, quota e manovre nella serie principale; `node test/selftest.mjs moth` rifà esercizi e lezioni (saltano quelle su fiocco, spi, deriva mobile ed equipaggio).
+- **Fonti:** https://foils.org/wp-content/uploads/2019/04/2014-Winner-Speed-Sailing-Design-Velocity-Prediction-Program-Dane-Hull-2014.pdf, https://sailmagazine.com/racing/the-view-from-a-moth/, https://www.northsails.com/sailing/en/resources/north-sails-international-moth-speed-guide, https://www.sailingworld.com/racing/moths-to-the-flame, https://en.wikipedia.org/wiki/Moth_(dinghy)
+
 ## Lago di Como: il centro Marvèlia di Dongo
 Una seconda versione con la partenza davanti al centro Marvèlia di Dongo (loc. Bersaglio), sull'Alto Lario, invece che a Castro. Tutto il resto è uguale: barca, fisica, istruttore, esercizi, lezioni.
 - **Come si sceglie:** nel menu, la prima riga LAGO (ISEO · CASTRO o COMO · DONGO). I dati sono altri, quindi la pagina si ricarica. Si può aprire direttamente con https://quinofpv.github.io/scuola-vela/?lago=dongo. Senza indicazioni si apre sempre Iseo: la scelta non resta per le volte dopo. Nel menu la riga selezionata all'apertura è VENTO, così le frecce non cambiano lago per sbaglio.

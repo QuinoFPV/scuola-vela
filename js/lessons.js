@@ -1,6 +1,6 @@
 // Lezioni guidate: un percorso a tappe come a scuola. Ogni tappa ha il suo controllo automatico; alla fine il voto in
 // stelle, che resta salvato. L'istruttore spiega ogni tappa (a voce, con la modalita' vocale accesa).
-import { twaOf, speedKn, norm180, norm360, dirVec, add, sub, mul, len, bearing, idealSheets } from './physics.js';
+import { twaOf, speedKn, norm180, norm360, dirVec, add, sub, mul, len, bearing, idealSheets, kiteText, Spec } from './physics.js';
 import { pierPlan, pierFix, pierLuff } from './pier.js';
 import { Coach, WINDS, mobPlan, gavPlan } from './sim.js';
 
@@ -40,7 +40,9 @@ function manoeuvres(kind, rounds) {
         check: (s) => pos(s) === 'BOLINA STRETTA' && kn(s) > 2.5 }
       : { title: 'GRAN LASCO', text: 'Gran lasco, 135-165° dal vento: tienilo finché la barretta è piena.', hold: 5,
         check: (s) => pos(s) === 'GRAN LASCO' });
-    steps.push(t
+    // da soli (Moth) non c'e' equipaggio da avvisare: per abbattere basta la randa al centro
+    if (Spec.solo) { if (!t) steps.push({ title: 'RANDA AL CENTRO', text: `Metti la randa al centro${n} (8): il boma passerà senza strappi.`, check: (s) => s.call?.kind === 'gybe' && s.call.ready }); }
+    else steps.push(t
       ? { title: 'PRONTI A VIRARE?', text: `Avvisa l'equipaggio${n}: «pronti a virare?» (9) e aspetta il «pronti!».`, check: (s) => s.call?.kind === 'tack' && s.call.ready }
       : { title: 'PRONTI AD ABBATTERE?', text: `Avvisa l'equipaggio${n}: «pronti ad abbattere?» (8) e aspetta il «pronti!». Con le vele automatiche la randa va al centro.`,
         check: (s) => s.call?.kind === 'gybe' && s.call.ready });
@@ -81,17 +83,17 @@ function irons() {
  *  con lo stesso margine dei consigli dell'istruttore (randa 0,09, fiocco 0,1 della corsa della scotta). */
 const trimmed = (s, jib = true) => {
   const b = s.boat, id = idealSheets(b);
-  return !s.autoTrim && !b.bando && Math.abs(b.mainSheet - id.main) <= 0.09 && (!jib || Math.abs(b.jibSheet - id.jib) <= 0.1);
+  return !s.autoTrim && !b.bando && Math.abs(b.mainSheet - id.main) <= 0.09 && (!jib || Spec.solo || Math.abs(b.jibSheet - id.jib) <= 0.1);
 };
 const manual = () => [
   { title: 'VELE MANUALI', text: 'Passa alle vele manuali (T): da qui le scotte le regoli tu.', check: (s) => !s.autoTrim },
   { title: 'RANDA', text: 'Al traverso lasca la randa (A) finché fileggia sul davanti, poi cazzala (Q) quel tanto che basta perché smetta.', hold: 4,
     check: (s) => pos(s) === 'TRAVERSO' && trimmed(s, false) },
-  { title: 'FIOCCO', text: 'Ora il fiocco, coi filetti: se si alza quello sopravento cazza (W), se cade quello sottovento lasca (S).', hold: 4,
-    check: (s) => pos(s) === 'TRAVERSO' && trimmed(s) },
-  { title: 'BOLINA STRETTA', text: 'Orza in bolina stretta e cazza randa e fiocco finché non fileggiano e i filetti sono dritti.', hold: 5,
+  ...(Spec.solo ? [] : [{ title: 'FIOCCO', text: 'Ora il fiocco, coi filetti: se si alza quello sopravento cazza (W), se cade quello sottovento lasca (S).', hold: 4,
+    check: (s) => pos(s) === 'TRAVERSO' && trimmed(s) }]),
+  { title: 'BOLINA STRETTA', text: Spec.solo ? 'Orza in bolina stretta e cazza la randa finché non fileggia.' : 'Orza in bolina stretta e cazza randa e fiocco finché non fileggiano e i filetti sono dritti.', hold: 5,
     check: (s) => pos(s) === 'BOLINA STRETTA' && kn(s) > 3 && trimmed(s) },
-  { title: 'LASCO', text: 'Poggia al lasco e lasca tutte e due: la randa fino al limite del fileggiare, il fiocco coi filetti dritti.', hold: 5,
+  { title: 'LASCO', text: Spec.solo ? 'Poggia al lasco e lasca la randa fino al limite del fileggiare.' : 'Poggia al lasco e lasca tutte e due: la randa fino al limite del fileggiare, il fiocco coi filetti dritti.', hold: 5,
     check: (s) => pos(s) === 'LASCO' && trimmed(s) },
   { title: 'VELE AUTOMATICHE', text: "Fatto: ripassa alle vele automatiche (T), le regola di nuovo l'equipaggio.", check: (s) => s.autoTrim },
 ];
@@ -315,7 +317,8 @@ export class LessonRun {
     const s = this.step;
     this.hold = 0;
     s.start?.(sim, this);
-    sim.talk('istruttore', first ? `Lezione ${this.n}, ${this.def.title.toLowerCase()}. ${s.text}` : s.text);
+    const text = kiteText(s.text);
+    sim.talk('istruttore', first ? `Lezione ${this.n}, ${this.def.title.toLowerCase()}. ${text}` : text);
   }
 
   /** Dopo sim.update; usa il tempo della simulazione, cosi' la pausa e la moviola non contano. */

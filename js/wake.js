@@ -4,7 +4,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { WAVE_HEIGHT } from './water.js';
 import { HL, LOA, tAt, waterlineHalf } from './boat.js';
-import { clamp, dirVec } from './physics.js';
+import { clamp, dirVec, flight, Spec } from './physics.js';
 
 const VERT = /* glsl */`
 uniform float simTime, waveAmp, waveDir;
@@ -111,13 +111,13 @@ export class Wake {
     this.mesh = this.ribbon.mesh;
   }
   reset() { this.points = []; this.run = 0; }
-  /** p = poppa, side = dritta, fwd = prua (x = est, y = sud); speed in m/s. */
-  update(p, side, fwd, speed, time) {
+  /** p = poppa, side = dritta, fwd = prua (x = est, y = sud); speed in m/s; vee: quanto si vedono le onde a V (0 in volo). */
+  update(p, side, fwd, speed, time, vee = 1) {
     const P = this.points, last = P[P.length - 1], prev = P[P.length - 2];
     // la barca e' stata spostata (lezione, ripartenza) o il tempo e' tornato indietro: scia nuova
     if (last && (Math.hypot(last.p.x - p.x, last.p.y - p.y) > 12 || time < last.t)) this.reset();
     const from = prev && this.points.length ? prev : null, step = from ? Math.hypot(from.p.x - p.x, from.p.y - p.y) : 1;
-    const q = { p, side, t: time, speed, s: from ? from.s + step : 0 };
+    const q = { p, side, t: time, speed, vee, s: from ? from.s + step : 0 };
     if (!from || step >= 0.8) this.points.push(q); else this.points[this.points.length - 1] = q;
     const L = this.points, R = this.ribbon;
     while (L.length && time - L[0].t > this.life) L.shift();
@@ -141,11 +141,11 @@ export class Wake {
       for (const a of L) {
         const D = this.bow + here - a.s;
         if (D > 14 + a.speed * 7) continue;
-        arm(a.p.x, a.p.y, a.side.x, a.side.y, D, a.speed, force(a.speed) * born(a), !first); first = false;
+        arm(a.p.x, a.p.y, a.side.x, a.side.y, D, a.speed, force(a.speed) * born(a) * a.vee, !first); first = false;
       }
       for (let i = 1; i <= 8; i++) {
         const d = this.bow * i / 8;
-        arm(p.x + fwd.x * d, p.y + fwd.y * d, side.x, side.y, this.bow - d, speed, force(speed), true);
+        arm(p.x + fwd.x * d, p.y + fwd.y * d, side.x, side.y, this.bow - d, speed, force(speed) * vee, true);
       }
     }
     R.end();
@@ -159,7 +159,7 @@ export class BowWave {
     this.mesh = this.ribbon.mesh;
   }
   update(s, time) {
-    const R = this.ribbon, kn = s.u / 0.514444, k = clamp((kn - 1.5) / 4.8, 0, 1), N = 22;
+    const R = this.ribbon, kn = s.u / 0.514444, k = clamp((kn - 1.5) / 4.8, 0, 1) * (1 - flight(s)), N = 22, slim = Spec.solo ? 0.45 : 1;     // in volo niente baffo
     R.begin();
     if (k > 0.01) {
       const x = s.pos.x, z = -s.pos.y, f = dirVec(s.heading), r = dirVec(s.heading + 90);
@@ -169,8 +169,8 @@ export class BowWave {
         for (let i = 0; i <= N; i++) {
           const q = i / N, zl = z0 + q * (HL - z0 - 0.05), inner = Math.max(0, waterlineHalf(tAt(zl)) - 0.12);
           const rise = Math.min(1, q / 0.10) * Math.exp(-q * 3.4);
-          const H = (0.05 + 0.44 * k * k + 0.22 * plane) * lee * rise * (1 + 0.12 * Math.sin(time * 7 + q * 9 + sd));
-          const W = (0.20 + 0.15 * plane + (0.35 + 0.85 * k + 0.3 * plane) * Math.pow(q, 0.7)) * lee;
+          const H = slim * (0.05 + 0.44 * k * k + 0.22 * plane) * lee * rise * (1 + 0.12 * Math.sin(time * 7 + q * 9 + sd));
+          const W = slim * (0.20 + 0.15 * plane + (0.35 + 0.85 * k + 0.3 * plane) * Math.pow(q, 0.7)) * lee;
           const age = clamp(q * (1.25 - 0.45 * k), 0, 1);
           R.row((c) => {
             // da dentro lo scafo alla cresta, poi giu' fino all'acqua
