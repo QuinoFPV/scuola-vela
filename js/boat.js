@@ -90,7 +90,7 @@ const L4000 = {
   SECTION: [[1, 0], [0.985, 0.14], [0.965, 0.3], [0.94, 0.46], [0.915, 0.56], [0.84, 0.68], [0.72, 0.79], [0.55, 0.89], [0.35, 0.955], [0.17, 0.99], [0, 1]],
 };
 // lo stesso scafo con le vele nuove della classe 4000: coperta bianca e randa con la penna squadrata
-const R4000 = { ...L4000, MAIN_W: R4000_MAIN_W, HEAD_Y: 7.14, DECK_C: 0xf0f1ef, PIT_C: 0xe9ebea };
+const R4000 = { ...L4000, MAIN_W: R4000_MAIN_W, HEAD_Y: 7.14, DECK_C: 0xf0f1ef, PIT_C: 0xe9ebea, DARK_RIG: true };
 // 49er (4,99 x 1,75 m, 2,90 con le ali), guardando le foto e il piano della classe: prua dritta e affilata, scafo a cuneo coi fianchi
 // dritti, coperta quasi piana e poppa aperta. Le ali sono pannelli pieni che salgono verso fuori e finiscono oltre la poppa;
 // il timone sta su un castelletto dietro lo scafo; il fiocco e' autovirante, su una rotaia curva davanti all'albero.
@@ -390,7 +390,7 @@ export class BoatModel {
     this.hullMat.map = k('hull', () => hullTexture(style));
     this.spiMat.map = k('spi', () => spiTexture(style));
     const word = j70 ? 'J/70' : style === 'd470' ? '470' : style === 'l4000' ? 'LASER 4000' : style === 'r4000' ? '4000' : style === 's49' ? '49er' : style === 'moth' ? 'MOTH' : style === 'marvelia' ? 'MARVÈLIA' : 'SPORTACTION';
-    this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70 || style === 's49' || style === 'moth')); m.needsUpdate = true; });
+    this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70 || style === 's49' || style === 'moth' || style === 'r4000')); m.needsUpdate = true; });
     // la randa del Laser 4000 e' di pellicola: ci si vede un po' attraverso; nella versione nuova l'alfa e' gia' nel disegno
     this.mainMat.transparent = style === 'l4000' || style === 'r4000' || style === 's49' || style === 'moth'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
     this.jibMat.transparent = style === 's49';                // la finestra del fiocco
@@ -840,7 +840,7 @@ export class BoatModel {
 
   buildRig() {
     const j70 = this.shape === 'j70', d470 = !!D.DINGHY;
-    const paint = j70 || D.TWIN || D.SOLO ? std(0x17181b, 0.25, 0.2) : d470 ? std(0xb4b9be, 0.35, 0.7) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
+    const paint = j70 || D.TWIN || D.SOLO || D.DARK_RIG ? std(0x17181b, 0.25, 0.2) : d470 ? std(0xb4b9be, 0.35, 0.7) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
     this.sleeve = null;                                       // cambiando barca non resta la tasca di quella di prima
     if (D.BEND) {
       const pts = Array.from({ length: 12 }, (_, k) => { const y = FLOOR_Y + (D.MAST_TOP - FLOOR_Y) * k / 11; return V(0, y, mz + D.BEND(y)); });

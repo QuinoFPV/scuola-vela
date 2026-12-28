@@ -258,19 +258,22 @@ function r4000Sail(main) {
   return tex(c);
 }
 
-/** Gennaker della versione 4000: blu in tinta unita, tre raggiere di ferzi e un quadratino rosso vicino alla mura. */
+/** Gennaker della versione 4000: azzurro in tinta unita, ferzi a raggiera, inferitura bianca, rinforzi piu' scuri e un quadratino rosso alla mura. */
 function r4000Kite() {
-  const W = 1024, H = 1024, [c, g] = canvas(W, H);
-  const sh = g.createRadialGradient(W / 2, H * 0.4, 60, W / 2, H * 0.5, 720); sh.addColorStop(0, '#3c52d6'); sh.addColorStop(1, '#1f2da6');
-  g.fillStyle = sh; g.fillRect(0, 0, W, H);
-  g.strokeStyle = 'rgba(8,12,60,0.5)'; g.lineWidth = 3;
+  const W = 1024, H = 1024, [c, g] = canvas(W, H), AZURE = '#1b9fdc';
+  g.fillStyle = AZURE; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(5,60,110,0.4)'; g.lineWidth = 3;
   const line = (a, b, p, q) => { g.beginPath(); g.moveTo(W * a, H * b); g.lineTo(W * p, H * q); g.stroke(); };
   for (let k = 0; k <= 7; k++) line(k / 7, 0, k / 7, 0.48);
   line(0, 0.48, 1, 0.48); line(0.5, 0.48, 0.5, 1);
   for (const x of [0.12, 0.25, 0.38]) { line(0, 1, x, 0.48); line(1, 1, 1 - x, 0.48); }
   for (const y of [0.6, 0.72, 0.84]) { line(0, 1, 0.5, y); line(1, 1, 0.5, y); }
-  g.fillStyle = '#e0182d'; g.fillRect(W * 0.07, H * 0.9, 44, 44);
-  g.fillStyle = '#17207a'; g.fillRect(0, 0, 8, H); g.fillRect(W - 8, 0, 8, H); g.fillRect(0, H - 10, W, 10);
+  // rinforzi: ai due angoli bassi, in penna e i tre tondi dove passa la cima di recupero
+  g.fillStyle = 'rgba(8,70,150,0.55)';
+  for (const [x, y, r] of [[0, 1, 0.11], [1, 1, 0.11], [0.5, 0.36, 0.024], [0.5, 0.56, 0.024], [0.5, 0.76, 0.024]]) { g.beginPath(); g.arc(W * x, H * y, W * r, 0, 2 * Math.PI); g.fill(); }
+  g.fillRect(0, 0, W, H * 0.05);
+  for (const x of [0.12, 0.88]) { g.fillStyle = '#e0182d'; g.fillRect(W * x - 20, H * 0.85, 40, 40); }
+  g.fillStyle = '#f4f7f8'; g.fillRect(0, 0, 14, H); g.fillRect(W - 14, 0, 14, H); g.fillStyle = '#0f78b4'; g.fillRect(0, H - 10, W, 10);
   return tex(c);
 }
 
