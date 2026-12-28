@@ -106,6 +106,7 @@ class Ribbon {
 /** Scia di poppa e onde a V. half: mezza larghezza alla poppa; bow: metri dalla poppa alla prua (0 = niente V). */
 export class Wake {
   constructor(water, { half = 0.95, bow = LOA } = {}) {
+    this.dense = 1;      // sotto 1: scia piu' sfrangiata, che nasce stretta e sfumata alla poppa (49er)
     this.half = half; this.bow = bow; this.life = 30; this.points = []; this.run = 0;
     this.ribbon = new Ribbon(foamMaterial(water), 900, 5);
     this.mesh = this.ribbon.mesh;
@@ -126,9 +127,9 @@ export class Wake {
     const here = q.s, born = (a) => clamp(a.s / 9, 0, 1);         // nasce sfumata, mai tagliata di netto
     L.forEach((a, i) => {
       const age = time - a.t, life = clamp(age / Math.min(this.life - 1, 6 + a.speed * 5.5), 0, 1);
-      const w = this.half * (0.85 + a.speed * 0.03) + 0.35 * Math.sqrt(age) + age * 0.03;
-      const k = clamp((a.speed - 0.6) / 5.2, 0, 1) * born(a);      // a 6 nodi chiazze, piena solo planando
-      R.row((c) => { const u = c / 2 - 1; return [a.p.x + a.side.x * w * u, 0.03, a.p.y + a.side.y * w * u, u, k, life, 0]; }, i > 0);
+      const w = this.half * (0.85 + a.speed * 0.03) + 0.35 * Math.sqrt(age) + age * 0.03, near = this.dense < 1 ? clamp((here - a.s) / 2.5, 0, 1) : 1;
+      const k = clamp((a.speed - 0.6) / 5.2, 0, 1) * born(a) * this.dense * (0.25 + 0.75 * near);      // a 6 nodi chiazze, piena solo planando
+      R.row((c) => { const u = c / 2 - 1; return [a.p.x + a.side.x * w * u * (0.7 + 0.3 * near), 0.03, a.p.y + a.side.y * w * u * (0.7 + 0.3 * near), u, k, life, 0]; }, i > 0);
     });
     if (this.bow > 0) for (const sd of [-1, 1]) {
       // le creste si aprono di 19,5 gradi (Kelvin), meno quando la barca plana

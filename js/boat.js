@@ -2,7 +2,7 @@
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib, flight, Spec } from './physics.js';
-import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W, R4000_MAIN_W, S49_MAIN_W, MOTH_MAIN_W, mothNet } from './textures.js';
+import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W, R4000_MAIN_W, S49_MAIN_W, MOTH_MAIN_W, mothNet, s49Wing, gripTexture } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -98,7 +98,8 @@ const W49 = even([0.04, 0.17, 0.31, 0.45, 0.58, 0.7, 0.79, 0.84, 0.86, 0.85, 0.8
 const K49 = [[0, 0.12], [0.012, -0.02], [0.08, -0.07], [0.2, -0.11], [0.35, -0.135], [0.5, -0.135], [0.7, -0.1], [1, -0.02]];
 const S49 = {
   LOA: 4.9, BEAM: 1.75, MAST_Z: -0.35, BOOM_Y: 1.4, HEAD_Y: 8.5, MAST_TOP: 8.58, BOOM_L: 2.72, MAIN_W: S49_MAIN_W, MAST_R: 0.036,
-  STAY0: V(0, 0.5, -2.32), STAY1: V(0, 6.2, -0.35), TACK: V(0, 0.58, -2.27), JIB_FOOT: 1.62, JIB_HEAD: 0.96,
+  BEND: (y) => { const h = Math.max(0, y - 0.35); return 0.035 * h + 0.0045 * h * h; },      // albero inclinato e un po' curvo verso poppa
+  STAY0: V(0, 0.5, -2.32), STAY1: V(0, 6.2, 0.009), TACK: V(0, 0.58, -2.27), JIB_FOOT: 1.62, JIB_HEAD: 0.96,
   DINGHY: true, TWIN: true, BOARD_UP: 0.5, BOARD_L: 1.42, BOARD_Z: 0.3, RUD_L: 0.95, CHAIN_Z: 0.12, SWIM_Z: 3.35,
   COCKPIT_Z: -0.15, FLOOR_Y: 0.25, SIDE_DECK: 0.1, CAMBER: 0.05, FLOOR_K: 0.85, DECK_C: 0xf3f4f3, PIT_C: 0xe4e7e8,
   RUDDER_Z: 2.8, TILLER_L: 1.5, TILLER_Y: 0.4, EXT_L: 2.15,
@@ -151,6 +152,8 @@ function useShape(id) {
   HL = LOA / 2;
 }
 useShape('protagonist');
+/** Dove passa l'albero a quella quota: dritto, oppure inclinato e curvo (BEND). */
+const mastZ = (y) => MAST_Z + (D.BEND ? D.BEND(y) : 0);
 // prolunga della barra, winch, mezzo marinaio lungo 2,2 m: uguali per tutte
 const WINCH_TOP = 0.115, HOOK_L = 2.2;
 // tasca della vela del Moth: file in altezza e punti per giro
@@ -199,6 +202,17 @@ export function rod(a, b, radius, mat, seg = 8) {
   m.position.addVectors(a, b).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(UP, d.normalize());
   return m;
+}
+
+/** Montante, deriva o pala: profilo a goccia sottile (bordo d'entrata tondo, d'uscita affilato), un po' rastremato in basso. */
+function foilBlade(top, bottom, chord, taper = 0.18, round = false) {
+  const pos = [], idx = [], N = 14, M = 18;
+  for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) {
+    const q = k / N, a = m / M * 2 * Math.PI, x = (1 - Math.cos(a)) / 2, c = chord * (1 - taper * q) * (round ? Math.sqrt(Math.max(0.03, 1 - q ** 14)) : 1), th = 0.6 * c * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+    pos.push(a < Math.PI ? th : -th, top + (bottom - top) * q, (x - 0.35) * c);
+    if (k && m) { const v = k * (M + 1) + m, r = v - M - 1; idx.push(r - 1, v - 1, r, r, v - 1, v); }
+  }
+  return mesh(geometry(pos, idx), new THREE.MeshStandardMaterial({ color: 0xe6e9ea, roughness: 0.22, side: THREE.DoubleSide }));
 }
 
 /** Materiale delle vele: la tela in controluce si illumina (il sole passa attraverso). */
@@ -379,6 +393,7 @@ export class BoatModel {
     this.boomMats.forEach(([m, c]) => { m.map = k('boom' + c, () => boomTexture(c, word, j70 || style === 's49' || style === 'moth')); m.needsUpdate = true; });
     // la randa del Laser 4000 e' di pellicola: ci si vede un po' attraverso; nella versione nuova l'alfa e' gia' nel disegno
     this.mainMat.transparent = style === 'l4000' || style === 'r4000' || style === 's49' || style === 'moth'; this.mainMat.opacity = style === 'l4000' ? 0.8 : 1;
+    this.jibMat.transparent = style === 's49';                // la finestra del fiocco
     for (const m of [this.mainMat, this.jibMat, this.hullMat, this.spiMat]) m.needsUpdate = true;
   }
 
@@ -451,16 +466,7 @@ export class BoatModel {
    *  d'uscita), il castelletto del timone, il buttafuori con l'astina a prua. */
   buildMothFoils() {
     const carbon = std(0x16181b, 0.25, 0.15), flap = std(0x3a3f46, 0.35), steel = std(0xd1d1d1, 0.2, 1), pale = std(0xe6e9ea, 0.22);
-    // montante: profilo a goccia sottile (bordo d'entrata tondo, d'uscita affilato), un po' rastremato in basso
-    const strut = (top, bottom, chord) => {
-      const pos = [], idx = [], N = 10, M = 18;
-      for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) {
-        const a = m / M * 2 * Math.PI, x = (1 - Math.cos(a)) / 2, c = chord * (1 - 0.18 * k / N), th = 0.6 * c * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
-        pos.push(a < Math.PI ? th : -th, top + (bottom - top) * k / N, (x - 0.35) * c);
-        if (k && m) { const q = k * (M + 1) + m, r = q - M - 1; idx.push(r - 1, q - 1, r, r, q - 1, q); }
-      }
-      return mesh(geometry(pos, idx), new THREE.MeshStandardMaterial({ color: 0xe6e9ea, roughness: 0.22, side: THREE.DoubleSide }));
-    };
+    const strut = foilBlade;
     // ala: pianta rastremata, punte arrotondate, spessore di un paio di centimetri
     const wing = (span, chord) => {
       const pos = [], idx = [], N = 24, M = 12, g = new THREE.Group();
@@ -499,10 +505,16 @@ export class BoatModel {
     const white = std(0xf4f4f2, 0.25), dark = std(0x23262b, 0.4);
     // ruota intorno al perno, in basso e avanti nella scassa: alzandola la punta va verso poppa
     this.board = new THREE.Group(); this.board.position.set(0, 0, D.BOARD_Z ?? -0.26); this.tilt.add(this.board);
-    const plate = D.BOARD_UP ? foil(0.4, -(D.BOARD_L ?? 1.12), 0.33, 0.27, 0.03, 0.022, white) : foil(0.1, -1.1, 0.46, 0.29, 0.1, 0.018, white); plate.position.set(0.009, 0, -0.08); this.board.add(plate);
+    const plate = D.BOARD_UP ? foil(0.4, -(D.BOARD_L ?? 1.12), 0.33, 0.27, 0.03, 0.022, white) : foil(0.1, -1.1, 0.46, 0.29, 0.1, 0.018, white); plate.position.set(0.009, 0, -0.08);
+    if (D.TWIN) { const lama = foilBlade(0.4, -D.BOARD_L, 0.36, 0.2, true); lama.position.z = 0.06; this.board.add(lama); } else this.board.add(plate);
     this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
-    const blade = foil(0.12, -(D.RUD_L ?? 0.74), 0.25, 0.22, 0.03, 0.016, white); blade.position.set(0.008, 0, -0.02); this.rudderPivot.add(blade);
-    for (const sd of [-1, 1]) { const cheek = mesh(new THREE.BoxGeometry(0.012, 0.36, 0.2), dark); cheek.position.set(sd * 0.022, 0.24, 0.07); this.rudderPivot.add(cheek); }
+    const blade = foil(0.12, -(D.RUD_L ?? 0.74), 0.25, 0.22, 0.03, 0.016, white); blade.position.set(0.008, 0, -0.02);
+    if (D.TWIN) {
+      // pala a goccia dentro una cassetta di carbonio dagli spigoli tondi
+      const pala = foilBlade(0.46, -D.RUD_L, 0.25, 0.2, true); pala.position.z = 0.07; this.rudderPivot.add(pala);
+      const box = mesh(new THREE.CapsuleGeometry(0.1, 0.16, 6, 16).scale(0.34, 1, 1.15), std(0x17181b, 0.3, 0.1)); box.position.set(0, 0.24, 0.05); this.rudderPivot.add(box);
+    } else this.rudderPivot.add(blade);
+    if (!D.TWIN) for (const sd of [-1, 1]) { const cheek = mesh(new THREE.BoxGeometry(0.012, 0.36, 0.2), dark); cheek.position.set(sd * 0.022, 0.24, 0.07); this.rudderPivot.add(cheek); }
     for (const y of [0.1, 0.27]) { const g = mesh(new THREE.BoxGeometry(0.04, 0.025, 0.12), std(0xd1d1d1, 0.2, 1)); g.position.set(0, y, -0.05); this.rudderPivot.add(g); }
   }
 
@@ -746,7 +758,8 @@ export class BoatModel {
   /** 49er: le ali piene col bordo nero, la calza fluorescente del gennaker in coperta, la rotaia del fiocco, il castelletto del timone. */
   build49Deck() {
     const black = std(0x17181b, 0.55), pad = std(0x1d1f23, 0.9), grey = std(0x9aa0a6, 0.5), dark = std(0x23262b, 0.35), K = D.RACK, add = (m) => { this.tilt.add(m); return m; };
-    const panel = new THREE.MeshStandardMaterial({ color: 0xf3f4f3, roughness: 0.45, side: THREE.DoubleSide });
+    const panel = new THREE.MeshStandardMaterial({ color: 0xf3f4f3, roughness: 0.35, side: THREE.DoubleSide }), rail = std(0x33383e, 0.75);
+    const top = new THREE.MeshStandardMaterial({ map: s49Wing(), roughness: 0.55, side: THREE.DoubleSide });
     const hb = (z) => halfBeam(tAt(z)), sh = (z) => sheer(tAt(z)), curve = (pts, r, mat, n = 40) => add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 8), mat));
     // ala: u da 0 (falchetta) a 1 (bordo), v da prua a poppa; dietro e' scavata, con la punta esterna che va oltre lo specchio
     const wing = (sd, u, v, dy = 0) => {
@@ -756,13 +769,13 @@ export class BoatModel {
     const N = 16, M = 8;
     for (const sd of [-1, 1]) {
       for (const dy of [0, -0.045]) {
-        const pos = [], idx = [];
-        for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) { const p = wing(sd, m / M, k / N, dy); pos.push(p.x, p.y, p.z); if (k && m) { const q = k * (M + 1) + m, w = q - M - 1; if ((sd > 0) === (dy === 0)) idx.push(w - 1, q, w, w - 1, q - 1, q); else idx.push(w - 1, w, q, w - 1, q, q - 1); } }
-        add(mesh(geometry(pos, idx), panel));
+        const pos = [], idx = [], uv = [];
+        for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) { const p = wing(sd, m / M, k / N, dy); pos.push(p.x, p.y, p.z); uv.push(m / M, 1 - k / N); if (k && m) { const q = k * (M + 1) + m, w = q - M - 1; if ((sd > 0) === (dy === 0)) idx.push(w - 1, q, w, w - 1, q - 1, q); else idx.push(w - 1, w, q, w - 1, q, q - 1); } }
+        add(mesh(geometry(pos, idx, uv), dy ? panel : top));
       }
       const edge = (f) => Array.from({ length: 13 }, (_, k) => f(k / 12));
-      curve(edge((k) => wing(sd, 1, k, -0.022)), 0.034, pad); curve(edge((k) => wing(sd, k, 0, -0.022)), 0.036, pad); curve(edge((k) => wing(sd, k, 1, -0.022)), 0.024, panel);
-      for (const [v, r] of [[0, 0.036], [1, 0.034]]) { const cap = mesh(new THREE.SphereGeometry(r, 12, 8), pad); cap.position.copy(wing(sd, 1, v, -0.022)); add(cap); }
+      curve(edge((k) => wing(sd, 1, k, -0.022)), 0.027, rail); curve(edge((k) => wing(sd, k, 0, -0.022)), 0.026, rail); curve(edge((k) => wing(sd, k, 1, -0.022)), 0.024, panel);
+      for (const [v, r] of [[0, 0.028], [1, 0.028]]) { const cap = mesh(new THREE.SphereGeometry(r, 12, 8), rail); cap.position.copy(wing(sd, 1, v, -0.022)); add(cap); }
       // antiscivolo dove si puntano i piedi, listello all'attacco e due puntoni sotto
       const gp = [], gi = []; for (let k = 0; k <= 10; k++) for (const u of [0.72, 0.96]) { const p = wing(sd, u, 0.06 + 0.82 * k / 10, 0.004); gp.push(p.x, p.y, p.z); if (k && u > 0.9) { const q = k * 2 + 1; if (sd > 0) gi.push(q - 3, q - 1, q - 2, q - 2, q - 1, q); else gi.push(q - 3, q - 2, q - 1, q - 2, q, q - 1); } }
       add(mesh(geometry(gp, gi), std(0xb9bfc4, 0.95), false));
@@ -778,6 +791,12 @@ export class BoatModel {
     // rotaia curva del fiocco, da un bordo all'altro
     const zt = D.CAR_Z, tr = Array.from({ length: 11 }, (_, k) => { const u = k / 5 - 1, z = zt - 0.05 + 0.09 * u * u; return V(u * (hb(zt) - 0.09), sh(zt) + 0.07 + 0.02 * (1 - u * u), z); });
     curve(tr, 0.014, black); for (const p of [tr[0], tr[10]]) add(rod(V(p.x, sh(zt) - 0.02, p.z), p, 0.014, black));
+    // antiscivolo sul fondo del pozzetto, ai due lati della lama
+    const grip = new THREE.MeshStandardMaterial({ map: gripTexture(), roughness: 0.95 });
+    for (const sd of [-1, 1]) { const m = mesh(new THREE.PlaneGeometry(0.3, 1.7), grip, false); m.rotation.x = -Math.PI / 2; m.position.set(sd * 0.24, FLOOR_Y + 0.014, 1.38); add(m); }
+    // piede dell'albero e lande delle sartie
+    const step = mesh(new THREE.CylinderGeometry(0.075, 0.1, 0.05, 20), black); step.position.set(0, deckY(tAt(MAST_Z), 0) + 0.02, MAST_Z); add(step);
+    for (const sd of [-1, 1]) add(rod(V(sd * (hb(D.CHAIN_Z) - 0.04), sh(D.CHAIN_Z) - 0.02, D.CHAIN_Z), V(sd * (hb(D.CHAIN_Z) - 0.05), sh(D.CHAIN_Z) + 0.1, D.CHAIN_Z), 0.009, std(0xd1d1d1, 0.2, 1)));
     // scassa della lama
     const slot = mesh(new THREE.BoxGeometry(0.06, 0.012, 0.42), black); slot.position.set(0, FLOOR_Y + 0.008, D.BOARD_Z + 0.08); add(slot);
     // calza: dalla bocca a prua passa accanto all'albero e finisce nel pozzetto; fluorescente alle estremita', di rete in mezzo
@@ -822,14 +841,17 @@ export class BoatModel {
   buildRig() {
     const j70 = this.shape === 'j70', d470 = !!D.DINGHY;
     const paint = j70 || D.TWIN || D.SOLO ? std(0x17181b, 0.25, 0.2) : d470 ? std(0xb4b9be, 0.35, 0.7) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
+    this.sleeve = null;                                       // cambiando barca non resta la tasca di quella di prima
     if (D.BEND) {
       const pts = Array.from({ length: 12 }, (_, k) => { const y = FLOOR_Y + (D.MAST_TOP - FLOOR_Y) * k / 11; return V(0, y, mz + D.BEND(y)); });
       this.tilt.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, D.MAST_R, 12), paint));
       // tasca d'inferitura: gira con la vela, la aggiorna updateMain
+      if (D.SOLO) {
       const n = SLEEVE_R + 1, idx = [];
       for (let r = 1; r < n; r++) for (let m = 0; m < SLEEVE_M; m++) { const a = (r - 1) * SLEEVE_M + m, b = (r - 1) * SLEEVE_M + (m + 1) % SLEEVE_M; idx.push(a, b, a + SLEEVE_M, b, b + SLEEVE_M, a + SLEEVE_M); }
       this.sleeve = mesh(geometry(new Array(n * SLEEVE_M * 3).fill(0), idx), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.55, side: THREE.DoubleSide }));
       this.sleeve.frustumCulled = false; this.tilt.add(this.sleeve);
+      }
     } else this.tilt.add(rod(V(0, j70 ? 0.9 : d470 ? FLOOR_Y : 1.0, mz), V(0, D.MAST_TOP, mz), D.MAST_R ?? 0.06, paint, 12));
     if (j70) {
       // una crocetta inclinata verso poppa, paterazzo sdoppiato in basso, asta in testa che lo tiene lontano dalla randa
@@ -857,9 +879,9 @@ export class BoatModel {
         this.trapWire.push(wire); this.trapHandle.push(handle); this.tilt.add(wire, handle);
       }
       for (const s of [-1, 1]) {
-        const tc = tAt(D.CHAIN_Z), chain = V(s * (halfBeam(tc) - 0.04), sheer(tc) + 0.03, D.CHAIN_Z), a = V(s * 0.44, 3.1, mz + 0.16), b = V(s * 0.36, 5, mz + 0.13);
-        this.tilt.add(rod(V(0, 3.1, mz), a, 0.011, paint), rod(V(0, 5, mz), b, 0.01, paint));
-        for (const [p, q] of [[chain, a], [a, b], [b, V(0, STAY1.y, mz)], [chain, V(0, 3, mz)], [b, V(0, 7.6, mz)]]) this.tilt.add(rod(p, q, 0.004, this.lineMat, 5));
+        const tc = tAt(D.CHAIN_Z), chain = V(s * (halfBeam(tc) - 0.04), sheer(tc) + 0.03, D.CHAIN_Z), a = V(s * 0.44, 3.1, mastZ(3.1) + 0.16), b = V(s * 0.36, 5, mastZ(5) + 0.13);
+        this.tilt.add(rod(V(0, 3.1, mastZ(3.1)), a, 0.011, paint), rod(V(0, 5, mastZ(5)), b, 0.01, paint));
+        for (const [p, q] of [[chain, a], [a, b], [b, STAY1], [chain, V(0, 3, mastZ(3))], [b, V(0, 7.6, mastZ(7.6))]]) this.tilt.add(rod(p, q, 0.004, this.lineMat, 5));
       }
     } else if (d470) {
       // una crocetta, sartie e i cavi del trapezio (li muove updateTrapeze); niente paterazzo
@@ -922,7 +944,7 @@ export class BoatModel {
     if (D.KITE) {
       if (!D.DINGHY) for (const sd of [-1, 1]) winch(winchAt(sd), 0.07);
       // bompresso di carbonio: esce a dritta dello strallo quando si issa il gennaker
-      this.sprit = mesh(new THREE.CylinderGeometry(D.DINGHY ? 0.025 : 0.035, D.DINGHY ? 0.025 : 0.035, 1, 10), black); this.tilt.add(this.sprit);
+      this.sprit = mesh(new THREE.CylinderGeometry(D.DINGHY && !D.TWIN ? 0.025 : 0.035, D.DINGHY && !D.TWIN ? 0.025 : 0.035, 1, 12), black); this.tilt.add(this.sprit);
     } else if (this.shape === 'protagonist') for (const sd of [-1, 1]) {
       const tops = [V(sd * 0.42, 1.42, -2.92)], mids = [V(sd * 0.42, 1.12, -2.87)];
       for (const z of [-2.15, -1.05, 0.0, 1.05, 2.1]) {
@@ -981,6 +1003,16 @@ export class BoatModel {
 
   buildCrew() {
     if (D.SOLO) { this.crew = [new Sailor(0x1f6fd0, 0x17191d, 0xf4f5f5, true)]; this.out = 0; this.crew[0].root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(this.crew[0].root); return; }
+    if (D.TWIN) {
+      // in muta e casco, con la cintura del trapezio e il suo gancio
+      this.crew = [new Sailor(0xd8262c, 0x17191d, 0xf4f5f5, true), new Sailor(0x1f6fd0, 0x17191d, 0x202329, true)]; this.out = 0;
+      for (const p of this.crew) {
+        const belt = mesh(new THREE.CylinderGeometry(0.158, 0.165, 0.13, 20, 1, false).scale(1, 1, 0.8), std(0x2b2f36, 0.7)); belt.position.y = 0.14;
+        const hook = mesh(new THREE.BoxGeometry(0.09, 0.045, 0.02), std(0xd1d1d1, 0.2, 1)); hook.position.set(0, 0.15, -0.135);
+        p.torso.add(belt, hook); p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(p.root);
+      }
+      return;
+    }
     this.crew = [new Sailor(0xe62619, 0x26385f, 0xf2f2f2), new Sailor(0xffb80d, D.DINGHY ? 0x24282e : 0xebebeb, 0x1a4db3)];
     if (!D.DINGHY) this.crew.push(new Sailor(0x2a9fd8, 0x2b2b2b, 0xff6a00));      // sulle derive si e' in due
     this.out = 0;
@@ -1342,7 +1374,7 @@ export class BoatModel {
    *  l'altro sta appeso lungo la sartia. */
   updateTrapeze(p, sd, ext, hand, show, n = 0) {
     this.trapWire.slice(n * 2, n * 2 + 2).forEach((w, i) => {
-      const zw = (D.CHAIN_Z ?? -0.43) + 0.08 + n * 0.12, side = i ? 1 : -1, top = V(side * 0.03, D.TRAPEZE_Y, MAST_Z), t = tAt(zw), knob = this.trapHandle[n * 2 + i];
+      const zw = (D.CHAIN_Z ?? -0.43) + 0.08 + n * 0.12, side = i ? 1 : -1, top = V(side * 0.03, D.TRAPEZE_Y, mastZ(D.TRAPEZE_Y)), t = tAt(zw), knob = this.trapHandle[n * 2 + i];
       const used = show && ext > 0.02 && side === sd;
       const end = used ? V(0, 0.08, -0.13).applyMatrix4(p.chain(p.torso)) : V(side * (halfBeam(t) - 0.07), sheer(t) + 0.35, zw);
       const grip = end.clone().lerp(top, 0.55 / Math.max(1, end.distanceTo(top)));
@@ -1571,7 +1603,7 @@ export class BoatModel {
     this.genSide = this.genSide === undefined ? lee : this.genSide + clamp(lee - this.genSide, -dt * 1.1, dt * 1.1);
     const k = this.genSide, full = up * Math.min(1, 0.25 + Math.abs(k)), deep = clamp((Math.abs(s.awa) - 70) / 80, 0, 1), luff = s.spiLuff;
     const tack = tip.clone().add(V(0, (0.18 + 0.35 * deep) * K, 0));
-    const head = V(k * 0.15 * K, 1.4 * K + up * (D.KITE_Y - 1.4 * K), MAST_Z - 0.35 * K);
+    const head = V(k * 0.15 * K, 1.4 * K + up * (D.KITE_Y - 1.4 * K), mastZ(1.4 * K + up * (D.KITE_Y - 1.4 * K)) - 0.35 * K);
     // la bugna: stretta e indietro all'orza, in fuori e avanti in poppa
     const clew = V(k * (1.75 + 1.05 * deep) * K, (1.75 + 0.35 * deep) * K, tack.z + (4.75 - 1.75 * deep) * K).lerp(V(k * 0.5 * K, 1.2 * K, tack.z + 2 * K), 1 - up);
     const { push: clearOfMain, nx, nz } = this.mainPlane(s);
@@ -1707,8 +1739,9 @@ export class BoatModel {
     // in volo la prua non tocca: schizzano solo i due montanti, poco, dove tagliano l'acqua
     const up = flight(s);
     sp.acc += Math.max(0, speed - 4.5) * (0.4 + waves.amp * 4) * 70 * dt * (D.SOLO ? 0.45 + 0.75 * up : 1);
-    const flying = up > 0.5;
-    const from = (k) => { const p = flying ? V(0, -s.fly, k % 3 ? D.BOARD_Z : D.RUDDER_Z) : V(0, 0.35, -HL + 0.55); p.applyMatrix4(this.tilt.matrixWorld); if (flying) p.y = 0.04; return p; };
+    // il 49er in planata alza l'acqua a meta' scafo, dove esce il fondo, non piu' a prua
+    const flying = up > 0.5, plan = D.TWIN ? clamp((speed - 8) / 4, 0, 1) : 0, wide = 0.3 + 0.42 * plan;
+    const from = (k) => { const p = flying ? V(0, -s.fly, k % 3 ? D.BOARD_Z : D.RUDDER_Z) : V(0, 0.35 - 0.2 * plan, -HL + 0.55 + plan * (1.1 + Math.random() * 1.2)); p.applyMatrix4(this.tilt.matrixWorld); if (flying) p.y = 0.04; return p; };
     const fw = dirVec(s.heading);
     while (sp.acc >= 1) {
       sp.acc -= 1;
@@ -1723,7 +1756,7 @@ export class BoatModel {
         sp.life[k] = 0.35 + Math.random() * 0.4;
         continue;
       }
-      arr[k * 3] = bowW.x + out * Math.cos(rad(s.heading)) * 0.3 + (Math.random() - 0.5) * 0.3; arr[k * 3 + 1] = bowW.y; arr[k * 3 + 2] = bowW.z + out * Math.sin(rad(s.heading)) * 0.3 + (Math.random() - 0.5) * 0.3;
+      arr[k * 3] = bowW.x + out * Math.cos(rad(s.heading)) * wide + (Math.random() - 0.5) * 0.3; arr[k * 3 + 1] = bowW.y; arr[k * 3 + 2] = bowW.z + out * Math.sin(rad(s.heading)) * wide + (Math.random() - 0.5) * 0.3;
       const sideways = out * (0.6 + Math.random() * 2);
       sp.vel[k * 3] = fw.x * 1.5 + Math.cos(rad(s.heading)) * sideways;
       sp.vel[k * 3 + 1] = 1.5 + Math.random() * 2;

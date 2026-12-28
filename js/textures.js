@@ -277,32 +277,67 @@ function r4000Kite() {
 /** Vele del 49er di oggi: laminato nero con le stecche verdi fluorescenti per tutta la larghezza, le finestre trasparenti in basso, il
  *  tricolore e ITA in alto. Le finestre della randa stanno nell'alfa del disegno. */
 function s49Sail(main) {
-  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), GREEN = '#8df02a', film = 'rgba(178,198,208,0.34)';
-  const sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, '#22262c'); sh.addColorStop(1, '#2b3037'); g.fillStyle = sh; g.fillRect(0, 0, W * 2, H);
+  const W = main ? 1024 : 768, H = main ? 2048 : 1536, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), GREEN = '#8df02a', slope = main ? 0.022 : 0.015;
   const tall = main ? 7.1 : 5.4, pxH = H / tall, wide = (f) => main ? mainChord(f, S49_MAIN_W) : 1.62 * (1 - f) + 0.05;
+  const battens = main ? [0.14, 0.29, 0.44, 0.59, 0.735, 0.87] : [0.19, 0.42, 0.65];
   for (const back of [false, true]) {
-    const X = (x) => back ? W * 2 - W * x : W * x, poly = (P) => { g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); };
-    const rect = (x0, x1, y, h) => g.fillRect(Math.min(X(x0), X(x1)), y, W * (x1 - x0), h), line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
-    // trama del laminato
+    const X = (x) => back ? W * 2 - W * x : W * x, line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
+    const poly = (P, col) => { g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); g.fillStyle = col; g.fill(); };
     g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
-    g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 2;
-    for (let k = 1; k < 14; k++) line(1, 0.0, k / 14, 1);
-    // finestre
-    const window = (P, clear) => { poly(P); if (clear) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(); g.restore(); } g.fillStyle = clear ? film : '#8b9aa3'; g.fill(); };
-    if (main) { window([[0.1, 0.03], [0.42, 0.03], [0.6, 0.125], [0.1, 0.125]], true); window([[0.56, 0.03], [0.84, 0.03], [0.88, 0.125], [0.73, 0.125]], true); }
-    else window([[0.16, 0.05], [0.66, 0.05], [0.6, 0.16], [0.2, 0.16]], false);
-    g.strokeStyle = GREEN; g.lineWidth = 7;
-    for (const [a, b] of main ? [[0.14, 0.15], [0.29, 0.305], [0.44, 0.46], [0.59, 0.612], [0.735, 0.76], [0.87, 0.9]] : [[0.19, 0.205], [0.42, 0.435], [0.65, 0.665]]) line(0, a, 1, b);
-    g.restore();
-    g.fillStyle = '#14161a'; rect(0, 0.03, 0, H); rect(0.985, 1, 0, H); rect(0, 1, H - 9, 9);
-    // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
-    const put = (text, f, h, font, color, x = 0.52) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / wide(f)) / pxH, 1); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore(); };
+    const sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, '#1f2328'); sh.addColorStop(1, '#2b3037'); g.fillStyle = sh; g.fillRect(0, 0, W * 2, H);
+    // ferzi alternati, trama incrociata del laminato e fibre che partono da bugna e penna
+    [0, ...battens, 1].forEach((f, k, a) => { if (k % 2) poly([[0, a[k - 1]], [1, a[k - 1] + slope], [1, f + slope], [0, f]], 'rgba(255,255,255,0.025)'); });
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.045)'; for (let k = -30; k < 60; k++) { line(0, k / 60, 1, k / 60 + 0.3); line(0, k / 60 + 0.3, 1, k / 60); }
+    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.075)'; for (let k = 1; k < 22; k++) line(1, 0, 0, k / 20); for (let k = 0; k <= 12; k++) line(main ? 0.6 : 0.5, 1, k / 12, 0.3);
+    // finestra: sulla randa e' grande e curva, davanti in basso; sul fiocco un trapezio al piede
+    const win = () => {
+      g.beginPath();
+      if (main) { g.moveTo(X(0.06), yOf(0.014)); g.lineTo(X(0.7), yOf(0.014)); g.bezierCurveTo(X(0.62), yOf(0.06), X(0.46), yOf(0.118), X(0.24), yOf(0.128)); g.lineTo(X(0.06), yOf(0.128)); }
+      else { g.moveTo(X(0.12), yOf(0.035)); g.lineTo(X(0.74), yOf(0.035)); g.quadraticCurveTo(X(0.7), yOf(0.12), X(0.56), yOf(0.165)); g.lineTo(X(0.14), yOf(0.165)); }
+      g.closePath();
+    };
+    win(); g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(); g.restore(); g.fillStyle = 'rgba(178,198,208,0.3)'; g.fill();
+    g.save(); g.clip(); g.strokeStyle = 'rgba(235,242,246,0.28)'; g.lineWidth = 1.5; for (let k = -8; k < 14; k++) { line(0, k / 60, 1, k / 60 + 0.24); line(0, k / 60 + 0.24, 1, k / 60); } g.restore();
+    win(); g.strokeStyle = '#14161a'; g.lineWidth = 10; g.stroke();
+    // rinforzo di bugna a raggiera, con le costole chiare
+    const R = main ? 0.27 : 0.24, ry = R * wide(0) * pxH;
+    for (const [k, al] of [[1.25, 0.5], [1, 1]]) { g.fillStyle = `rgba(14,16,20,${al})`; g.beginPath(); g.ellipse(X(1), yOf(0), W * R * k, ry * k, 0, 0, 2 * Math.PI); g.fill(); }
+    g.strokeStyle = 'rgba(200,208,214,0.32)'; g.lineWidth = 3; for (let k = 1; k < 9; k++) { const a = k / 9 * Math.PI / 2; g.beginPath(); g.moveTo(X(1 - 0.04 * Math.cos(a)), H - ry * 0.15 * Math.sin(a)); g.lineTo(X(1 - R * Math.cos(a)), H - ry * Math.sin(a)); g.stroke(); }
     if (main) {
-      put('49er', 0.94, 0.42, 'italic 900', GREEN);
-      const y0 = yOf(0.855), h = yOf(0.765) - y0; ['#1f9a4a', '#f4f5f4', '#d3232f'].forEach((col, k) => { g.fillStyle = col; const a = 0.1 + k * 0.28; rect(a, a + 0.28, y0, h); });
-      put('ITA', 0.685, 0.62, 'bold', '#f4f5f4');
-    } else put('49er', 0.3, 0.26, 'italic 900', GREEN, 0.46);
+      // bandiera a tutta corda fra due stecche
+      ['#1f9a4a', '#f4f5f4', '#d3232f'].forEach((col, k) => { const a = k / 3, d = (k + 1) / 3; poly([[a, 0.735 + slope * a], [d, 0.735 + slope * d], [d, 0.87 + slope * d], [a, 0.87 + slope * a]], col); });
+      g.fillStyle = 'rgba(214,221,226,0.85)'; g.beginPath(); g.ellipse(X(0.075), yOf(0.405), W * 0.035, H * 0.02, 0, 0, 2 * Math.PI); g.fill();      // rinforzo dove la vela tocca la crocetta
+    }
+    // stecche verdi nelle loro tasche
+    for (const f of battens) { g.strokeStyle = '#111317'; g.lineWidth = main ? 26 : 20; line(0, f, 1, f + slope); g.strokeStyle = GREEN; g.lineWidth = main ? 9 : 7; line(0.01, f, 0.985, f + slope); }
+    // bordi
+    g.fillStyle = '#111317'; const rect = (x0, x1, y, h) => g.fillRect(Math.min(X(x0), X(x1)), y, W * (x1 - x0), h); rect(0, main ? 0.045 : 0.03, 0, H); rect(0.98, 1, 0, H); rect(0, 1, H - 16, 16); rect(0, 1, 0, 22);
+    // filetti: due file sul fiocco, tre in balumina sulla randa
+    g.lineWidth = 6; for (const f of main ? [0.36, 0.66, 0.93] : [0.28, 0.52, 0.76]) { g.strokeStyle = back ? '#35c257' : '#ee3340'; if (main) line(0.93, f, 0.995, f + 0.002); else line(0.12, f, 0.3, f - 0.004); }
+    g.restore();
+    // la tela segue la corda, che si stringe salendo: si allarga il disegno per restare proporzionato
+    const put = (text, f, h, font, color, x = 0.52, turn = 0) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / wide(f)) / pxH, 1); g.rotate(turn); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore(); };
+    if (main) { put('49er', 0.945, 0.36, 'italic 900', GREEN, 0.5, back ? -Math.PI / 2 : Math.PI / 2); put('ITA', 0.672, 0.6, 'bold', '#f4f5f4', 0.56); }
+    else put('49er', 0.31, 0.27, 'italic 900', GREEN, 0.5);
   }
+  return tex(c);
+}
+
+/** Puntini in rilievo dell'antiscivolo, grigio chiaro. */
+function dots(g, x, y, w, h, base = '#bcc2c7') {
+  g.save(); g.beginPath(); g.roundRect(x, y, w, h, 14); g.clip(); g.fillStyle = base; g.fillRect(x, y, w, h);
+  for (let j = 0; j * 7 < h; j++) for (let i = 0; i * 8 < w; i++) { g.fillStyle = 'rgba(70,78,86,0.4)'; g.fillRect(x + i * 8 + (j % 2) * 4, y + j * 7, 3, 3); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x + i * 8 + (j % 2) * 4, y + j * 7 - 1, 3, 1); }
+  g.restore();
+}
+export function gripTexture() { const [c, g] = canvas(192, 1024); g.fillStyle = '#e4e7e8'; g.fillRect(0, 0, 192, 1024); dots(g, 6, 6, 180, 1012); return tex(c); }
+
+/** Ala del 49er: pannello bianco con le zone antiscivolo e le giunte. u da scafo a bordo, v da prua (in alto) a poppa. */
+export function s49Wing() {
+  const W = 512, H = 1536, [c, g] = canvas(W, H);
+  g.fillStyle = '#f4f5f5'; g.fillRect(0, 0, W, H);
+  for (const [y, h] of [[0.05, 0.27], [0.345, 0.27], [0.64, 0.2]]) { dots(g, W * 0.13, H * y, W * 0.5, H * h, '#ccd1d5'); }
+  g.strokeStyle = 'rgba(90,98,106,0.35)'; g.lineWidth = 3; g.strokeRect(W * 0.08, H * 0.03, W * 0.6, H * 0.84);
+  g.fillStyle = 'rgba(120,128,136,0.25)'; g.fillRect(0, 0, 14, H);
   return tex(c);
 }
 
@@ -365,17 +400,24 @@ export function mothNet() {
 
 /** Gennaker del 49er: penna bianca e tricolore a bande verticali, ferzi a raggiera e rinforzi neri. */
 function s49Kite() {
-  const W = 1024, H = 1024, [c, g] = canvas(W, H);
+  // tricolore a bande e penna bianca; i ferzi partono a raggiera dai tre angoli, con le cuciture doppie e i rinforzi a spicchi
+  const W = 2048, H = 2048, [c, g] = canvas(W, H);
   ['#1f9a4a', '#f6f7f6', '#d3232f'].forEach((col, k) => { g.fillStyle = col; g.fillRect(W * k / 3, 0, W / 3 + 1, H); });
   g.fillStyle = '#f6f7f6'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.27); g.quadraticCurveTo(W / 2, H * 0.21, 0, H * 0.27); g.fill();
-  g.strokeStyle = 'rgba(20,30,40,0.22)'; g.lineWidth = 3;
-  const line = (a, b, p, q) => { g.beginPath(); g.moveTo(W * a, H * b); g.lineTo(W * p, H * q); g.stroke(); };
-  for (let k = 1; k < 9; k++) line(k / 9, 0, k / 9, 0.62);
-  line(0, 0.62, 1, 0.62); for (let k = 1; k < 7; k++) { line(0, 1, k / 7, 0.62); line(1, 1, k / 7, 0.62); }
+  const tri = (P, col) => { g.beginPath(); P.forEach(([x, y], k) => k ? g.lineTo(W * x, H * y) : g.moveTo(W * x, H * y)); g.closePath(); g.fillStyle = col; g.fill(); };
+  const seam = (a, b, p, q) => { for (const [d, col] of [[-2, 'rgba(20,30,40,0.26)'], [3, 'rgba(255,255,255,0.22)']]) { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.moveTo(W * a + d, H * b); g.lineTo(W * p + d, H * q); g.stroke(); } };
+  const shade = 'rgba(10,20,30,0.05)', N = 10;
+  for (let k = 0; k < N; k++) {
+    if (k % 2) { tri([[k / N, 0], [(k + 1) / N, 0], [(k + 1) / N, 0.4], [k / N, 0.4]], shade); for (const x of [0, 1]) tri([[x, 1], [k / N, 0.68], [(k + 1) / N, 0.68]], shade); }
+    if (k) { seam(k / N, 0, k / N, 0.4); seam(0, 1, k / N, 0.68); seam(1, 1, k / N, 0.68); }
+  }
+  for (const y of [0.4, 0.54, 0.68]) seam(0, y, 1, y);
   g.fillStyle = '#17181b';
-  for (const x of [0, W]) { g.beginPath(); g.moveTo(x, H); g.arc(x, H, 70, 0, 2 * Math.PI); g.fill(); }
-  g.beginPath(); g.arc(W / 2, H * 0.5, 15, 0, 2 * Math.PI); g.fill();
-  g.fillRect(0, 0, 8, H); g.fillRect(W - 8, 0, 8, H); g.fillRect(0, H - 10, W, 10);
+  for (const x of [0, W]) for (const [r, al] of [[230, 0.12], [175, 0.2], [110, 1]]) { g.globalAlpha = al; g.beginPath(); g.arc(x, H, r, 0, 2 * Math.PI); g.fill(); }
+  g.globalAlpha = 0.16; g.fillRect(0, 0, W, 90); g.globalAlpha = 1; g.fillRect(0, 0, W, 36);
+  // rinforzo tondo a mezza vela, dove tira la cima di recupero
+  g.globalAlpha = 0.18; g.beginPath(); g.arc(W / 2, H * 0.54, 62, 0, 2 * Math.PI); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(W / 2, H * 0.54, 24, 0, 2 * Math.PI); g.fill();
+  g.fillRect(0, 0, 14, H); g.fillRect(W - 14, 0, 14, H); g.fillRect(0, H - 16, W, 16);
   return tex(c);
 }
 
@@ -632,10 +674,15 @@ export function hullTexture(style) {
     put('4000', 0.17, 0.33, 'italic 900 78px "Helvetica Neue", Arial, sans-serif', '#ffffff');
     put('ITA 4713', 0.82, 0.285, 'bold 32px "Helvetica Neue", Arial, sans-serif', '#ffffff');
   } else if (style === 's49') {
-    // tutto bianco, la nazione a prua e il nome della classe a meta' scafo, dove finiscono le ali
-    g.fillStyle = '#f5f6f6'; g.fillRect(0, 0, W, H);
-    put('ITA', 0.13, 0.29, 'bold 66px "Helvetica Neue", Arial, sans-serif', '#17398c');
-    put('49er', 0.36, 0.25, 'italic 900 62px "Helvetica Neue", Arial, sans-serif', '#17181b');
+    // bianco lucido, il fondo grigio chiaro sotto lo spigolo, un filo scuro sulla piega; a prua la nazione e tre lame tricolori
+    g.fillStyle = '#f6f7f7'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#c3c9cd'; g.fillRect(0, yPx(0.05), W, H); g.fillStyle = '#7f888f'; g.fillRect(0, yPx(0.055), W, 3);
+    for (const half of [0, 1]) {
+      const u = (q) => W * (half === 0 ? 0.5 * (1 - q) : 0.5 + 0.5 * q);
+      ['#1f9a4a', '#d9dddf', '#d3232f'].forEach((col, k) => { const q = 0.2 + k * 0.018; g.fillStyle = col; g.beginPath(); g.moveTo(u(q), yPx(0.12)); g.lineTo(u(q + 0.013), yPx(0.12)); g.lineTo(u(q + 0.053), yPx(0.38)); g.lineTo(u(q + 0.04), yPx(0.38)); g.fill(); });
+    }
+    put('ITA', 0.115, 0.27, 'bold 66px "Helvetica Neue", Arial, sans-serif', '#17398c');
+    put('49er', 0.37, 0.22, 'italic 900 70px "Helvetica Neue", Arial, sans-serif', '#17181b');
   } else if (style === 'moth') {
     // rosso lucido, il fondo scuro e il nome della classe a prua
     g.fillStyle = '#c9202c'; g.fillRect(0, 0, W, H);
