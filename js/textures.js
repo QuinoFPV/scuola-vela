@@ -309,25 +309,57 @@ function s49Sail(main) {
 /** Vela del Moth: pellicola grigia trasparente con la trama dei fili, tasca d'albero nera, stecche passanti, rinforzi scuri in
  *  penna, bugna e lungo la base. Il nome della classe e la nazione, senza numero. */
 function mothSail() {
-  const W = 512, H = 1024, [c, g] = canvas(W * 2, H), yOf = (f) => H * (1 - f), pxH = H / 5.12;
+  const W = 1024, H = 2048, [c, g] = canvas(W * 2, H), pxH = H / 5.12, yOf = (f) => H * (1 - f);
+  const chord = (f) => mainChord(f, MOTH_MAIN_W), slope = 0.018;               // le stecche salgono un po' verso la balumina
+  const battens = [0.13, 0.265, 0.4, 0.535, 0.67, 0.8, 0.915];
   for (const back of [false, true]) {
     const X = (x) => back ? W * 2 - W * x : W * x, line = (x0, f0, x1, f1) => { g.beginPath(); g.moveTo(X(x0), yOf(f0)); g.lineTo(X(x1), yOf(f1)); g.stroke(); };
-    const poly = (P, col) => { g.fillStyle = col; g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); g.fill(); };
+    const path = (P) => { g.beginPath(); P.forEach(([x, f], k) => k ? g.lineTo(X(x), yOf(f)) : g.moveTo(X(x), yOf(f))); g.closePath(); };
+    const poly = (P, col) => { path(P); g.fillStyle = col; g.fill(); };
     g.save(); g.beginPath(); g.rect(back ? W : 0, 0, W, H); g.clip();
-    g.fillStyle = 'rgba(196,206,212,0.5)'; g.fillRect(0, 0, W * 2, H);
-    // fili che partono da bugna e penna
-    g.strokeStyle = 'rgba(40,48,56,0.3)'; g.lineWidth = 2;
-    for (let k = 0; k <= 16; k++) { line(1, 0, 0.1, k / 16); line(0.55, 1, k / 16, 0); }
-    for (let k = 0; k <= 10; k++) line(1, 0, k / 10, 1);
-    const D1 = 'rgba(24,27,32,0.94)';
-    poly([[0, 0], [1, 0], [1, 0.045], [0.5, 0.03], [0, 0.07]], D1); poly([[1, 0], [0.62, 0], [0.86, 0.06], [1, 0.14]], D1); poly([[0, 1], [1, 1], [1, 0.95], [0.4, 0.93], [0, 0.88]], D1);
-    poly([[0, 0], [0.1, 0], [0.13, 1], [0, 1]], D1); poly([[0.975, 0], [1, 0], [1, 1], [0.965, 1]], D1);
-    g.strokeStyle = 'rgba(20,23,27,0.95)'; g.lineWidth = 7;
-    for (const [a, b] of [[0.13, 0.15], [0.27, 0.295], [0.41, 0.44], [0.55, 0.585], [0.69, 0.725], [0.82, 0.86]]) line(0.02, a, 1, b);
+    // laminato grigio fumo, un po' diverso da un ferzo all'altro
+    g.fillStyle = 'rgba(112,122,130,0.62)'; g.fillRect(0, 0, W * 2, H);
+    [0, ...battens, 1].forEach((f, k, a) => { if (k && k % 2) poly([[0, a[k - 1]], [1, a[k - 1] + slope], [1, f + slope], [0, f]], 'rgba(150,160,168,0.2)'); });
+    // trama incrociata del laminato e fibre che corrono lungo gli sforzi
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(22,27,32,0.2)';
+    for (let k = -30; k < 60; k++) { line(0, k / 60, 1, k / 60 + 0.34); line(0, k / 60 + 0.34, 1, k / 60); }
+    g.lineWidth = 2; g.strokeStyle = 'rgba(18,22,26,0.36)';
+    for (let k = 0; k <= 26; k++) line(1, 0, 0.05, k / 26);
+    for (let k = 0; k <= 18; k++) line(0.6, 1, k / 18, 0);
+    const dark = 'rgba(22,24,28,0.96)';
+    // rinforzi agli angoli, a scalini tondi
+    for (const [r, al] of [[0.34, 0.35], [0.26, 0.55], [0.18, 0.96]]) { g.fillStyle = `rgba(22,24,28,${al})`; g.beginPath(); g.ellipse(X(1), yOf(0), W * r, H * r * 0.42, 0, 0, 2 * Math.PI); g.fill(); g.beginPath(); g.ellipse(X(0.1), yOf(0), W * r, H * r * 0.36, 0, 0, 2 * Math.PI); g.fill(); }
+    poly([[0, 1], [1, 1], [1, 0.965], [0.45, 0.945], [0, 0.93]], dark);
+    // tasca d'inferitura larga 22 cm a ogni quota, balumina e base bordate
+    const edge = Array.from({ length: 21 }, (_, k) => [0.22 * (1 - 0.35 * k / 20) / chord(k / 20), k / 20]); poly([[0, 0], ...edge, [0, 1]], dark);
+    poly([[0.982, 0], [1, 0], [1, 1], [0.965, 1]], dark); poly([[0, 0], [1, 0], [1, 0.012], [0, 0.012]], dark);
+    // finestre trasparenti in basso
+    g.globalCompositeOperation = 'destination-out'; const win = [[0.3, 0.035], [0.72, 0.035], [0.66, 0.108], [0.34, 0.1]], win2 = [[0.3, 0.16], [0.68, 0.17], [0.62, 0.235], [0.33, 0.225]];
+    for (const w of [win, win2]) poly(w, 'rgba(0,0,0,0.8)'); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = dark; g.lineWidth = 9; g.lineJoin = 'round'; for (const w of [win, win2]) { path(w); g.stroke(); }
+    // fascia bianca col nome della classe
+    poly([[0, 0.408], [1, 0.408 + slope], [1, 0.527 + slope], [0, 0.527]], 'rgba(244,246,247,0.95)'); poly([[0, 0], ...edge, [0, 1]], dark);
+    // stecche passanti, piu' quelle corte sulla balumina
+    for (const f of battens) { g.strokeStyle = dark; g.lineWidth = 17; line(0.02, f, 1, f + slope); g.strokeStyle = 'rgba(96,102,110,0.8)'; g.lineWidth = 2; line(0.06, f + 0.0018, 0.98, f + slope + 0.0018); }
+    g.strokeStyle = dark; g.lineWidth = 12; for (const f of [0.332, 0.602, 0.735, 0.858]) line(0.8, f + slope * 0.8, 1, f + slope);
+    // filetti segnavento
+    g.lineWidth = 5; for (const [x, f] of [[0.42, 0.33], [0.42, 0.6], [0.5, 0.86]]) { g.strokeStyle = back ? '#35b257' : '#e0303c'; line(x, f, x + 0.12, f - 0.004); }
     g.restore();
-    const put = (text, f, h, font, color, x = 0.55) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / mainChord(f, MOTH_MAIN_W)) / pxH, 1); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore(); };
-    put('MOTH', 0.65, 0.3, 'italic 900', '#d3202e'); put('ITA', 0.5, 0.36, 'bold', '#15181c');
+    const put = (text, f, h, font, color, x) => { g.save(); g.translate(X(x), yOf(f)); g.scale((W / chord(f)) / pxH, 1); g.font = `${font} ${h * pxH}px "Helvetica Neue", Arial, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore(); };
+    put('MOTH', 0.476, 0.46, 'italic 900', '#d3202e', 0.56); put('ITA', 0.615, 0.42, 'bold', '#f3f5f6', 0.52);
   }
+  return tex(c);
+}
+
+/** Rete delle ali del Moth: tessuto chiaro a maglia fitta, cuciture e bordi scuri. u da scafo a bordo, v da prua a poppa. */
+export function mothNet() {
+  const W = 512, H = 768, [c, g] = canvas(W, H);
+  g.fillStyle = '#cfd4d7'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(60,68,76,0.28)'; for (let y = 0; y < H; y += 6) for (let x = (y / 6 % 2) * 3; x < W; x += 6) g.fillRect(x, y, 2, 2);
+  g.fillStyle = 'rgba(40,46,52,0.88)'; g.fillRect(0, 0, 26, H); g.fillRect(W - 44, 0, 44, H); g.fillRect(0, 0, W, 20); g.fillRect(0, H - 34, W, 34);
+  g.strokeStyle = 'rgba(70,78,86,0.75)'; g.lineWidth = 3; for (const [a, b, p, q] of [[0, 0.42, 1, 0.2], [0, 0.42, 1, 0.8]]) { g.beginPath(); g.moveTo(W * a, H * b); g.lineTo(W * p, H * q); g.stroke(); }
+  // zona ruvida dove si appoggiano i piedi e ci si siede
+  g.fillStyle = 'rgba(38,43,49,0.8)'; g.beginPath(); g.roundRect(W * 0.2, H * 0.3, W * 0.3, H * 0.52, 18); g.fill();
   return tex(c);
 }
 
@@ -605,10 +637,12 @@ export function hullTexture(style) {
     put('ITA', 0.13, 0.29, 'bold 66px "Helvetica Neue", Arial, sans-serif', '#17398c');
     put('49er', 0.36, 0.25, 'italic 900 62px "Helvetica Neue", Arial, sans-serif', '#17181b');
   } else if (style === 'moth') {
-    // carbonio a vista, un filo rosso lungo il bordo
-    g.fillStyle = '#1a1c20'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#d3202e'; g.fillRect(0, yPx(0.405), W, yPx(0.39) - yPx(0.405));
-    put('MOTH', 0.3, 0.27, 'italic 900 44px "Helvetica Neue", Arial, sans-serif', '#f2f3f3');
+    // rosso lucido, il fondo scuro e il nome della classe a prua
+    g.fillStyle = '#c9202c'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#17191d'; g.fillRect(0, yPx(-0.02), W, H);
+    g.fillStyle = '#f2f3f3'; g.fillRect(0, yPx(-0.005), W, yPx(-0.02) - yPx(-0.005));
+    put('MOTH', 0.36, 0.27, 'italic 900 52px "Helvetica Neue", Arial, sans-serif', '#f5f6f6');
+    put('ITA', 0.17, 0.2, 'bold 34px "Helvetica Neue", Arial, sans-serif', '#f5f6f6');
   } else if (style === 'd470') {
     // tutto bianco anche sotto, un filetto rosso e uno blu sotto il bottazzo e il numero verso poppa
     g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);

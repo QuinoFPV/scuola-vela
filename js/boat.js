@@ -2,7 +2,7 @@
 // Y in alto, linea di galleggiamento a y = 0 (come nella versione Mac).
 import * as THREE from './vendor/three.module.min.js';
 import { rad, clamp, dirVec, mainReefs, stormJib, flight, Spec } from './physics.js';
-import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W, R4000_MAIN_W, S49_MAIN_W, MOTH_MAIN_W } from './textures.js';
+import { sailTexture, hullTexture, boomTexture, dropTexture, stormTexture, spiTexture, mainChord, J70_MAIN_W, D470_MAIN_W, L4000_MAIN_W, R4000_MAIN_W, S49_MAIN_W, MOTH_MAIN_W, mothNet } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -116,11 +116,12 @@ const S49 = {
 // International Moth: 3,355 m, scafo largo 36 cm, ali di rete che salgono verso fuori fino a 2,25 m, una vela sola con la tasca
 // scura intorno all'albero. Sotto la deriva e sotto il timone, che sta su un castelletto dietro la poppa, un'ala a T; davanti
 // alla prua l'astina che tocca l'acqua e regola la quota.
-const WM = even([0.012, 0.05, 0.088, 0.12, 0.145, 0.162, 0.172, 0.178, 0.178, 0.172, 0.16]);
-const KM = [[0, 0.05], [0.02, -0.03], [0.1, -0.08], [0.3, -0.12], [0.6, -0.125], [0.85, -0.09], [1, -0.04]];
+const WM = even([0.006, 0.04, 0.078, 0.115, 0.145, 0.166, 0.178, 0.178, 0.168, 0.148, 0.12]);
+const KM = [[0, 0.06], [0.02, 0], [0.1, -0.06], [0.3, -0.12], [0.6, -0.125], [0.85, -0.06], [1, 0.03]];
 const MOTH = {
   LOA: 3.355, BEAM: 0.36, MAST_Z: -0.5, BOOM_Y: 0.98, HEAD_Y: 6.1, MAST_TOP: 6.14, BOOM_L: 2.2, MAIN_W: MOTH_MAIN_W, MAST_R: 0.028,
-  STAY0: V(0, 0.45, -1.6), STAY1: V(0, 4.3, -0.5), TACK: V(0, 0.5, -1.55), JIB_FOOT: 0.4, JIB_HEAD: 0.5,
+  BEND: (y) => { const h = Math.max(0, y - 0.42); return 0.05 * h + 0.014 * h * h; },      // albero inclinato e curvo verso poppa
+  STAY0: V(0, 0.33, -1.62), STAY1: V(0, 4.3, -0.095), TACK: V(0, 0.5, -1.55), JIB_FOOT: 0.4, JIB_HEAD: 0.5,
   DINGHY: true, SOLO: true, BOARD_UP: 0.01, BOARD_Z: -0.1, STRUT: 1.02, SWIM_Z: 2.5,
   COCKPIT_Z: 1.6775, FLOOR_Y: 0.4, SIDE_DECK: 0.05, CAMBER: 0.02, FLOOR_K: 0.85, DECK_C: 0x1b1d21, PIT_C: 0x1b1d21,
   RUDDER_Z: 2.12, TILLER_L: 0.8, TILLER_Y: 0.44, EXT_L: 1.35,
@@ -130,7 +131,8 @@ const MOTH = {
   RACK: { x: 1.1, up: 0.34, z0: -0.3, z1: 1.5 },
   WAVE: [1.4, 0.5], HELM_EYE: [0.95, 1.3, 0.85],
   halfBeam: (t) => Math.max(0.008, mainChord(t, WM)),
-  sheer: (t) => 0.42 + 0.03 * (1 - t) ** 2,
+  // la coperta scende verso prua, davanti all'albero
+  sheer: (t) => { const k = clamp(t / 0.4, 0, 1); return t < 0.4 ? 0.29 + 0.16 * Math.sin(k * Math.PI / 2) : 0.45 - 0.03 * (t - 0.4) / 0.6; },
   keelLine: (t) => alongKeel(KM, t),
   SECTION: [[1, 0], [0.99, 0.25], [0.96, 0.5], [0.88, 0.7], [0.72, 0.85], [0.48, 0.94], [0.24, 0.985], [0, 1]],
 };
@@ -151,6 +153,8 @@ function useShape(id) {
 useShape('protagonist');
 // prolunga della barra, winch, mezzo marinaio lungo 2,2 m: uguali per tutte
 const WINCH_TOP = 0.115, HOOK_L = 2.2;
+// tasca della vela del Moth: file in altezza e punti per giro
+const SLEEVE_R = 24, SLEEVE_M = 14;
 const winchAt = (side) => { const t = tAt(WINCH_Z), x = side * (halfBeam(t) - D.WINCH_IN); return V(x, deckY(t, x) + 0.07, WINCH_Z); };
 
 const deckIn = (t) => D.sideDeck ? D.sideDeck(t) : SIDE_DECK;                      // larghezza dei passavanti
@@ -210,36 +214,49 @@ function sailMaterial(map, sunDir) {
 
 /** Una persona dell'equipaggio: gambe e braccia snodate, cerata e giubbotto salvagente. Guarda verso -Z. */
 class Sailor {
-  constructor(vest, jacket, cap) {
+  /** wet: in muta aderente e casco, giubbotto stretto (Moth). */
+  constructor(vest, jacket, cap, wet = false) {
     this.root = new THREE.Group();
-    const skin = std(0xdba885, 0.6), trousers = std(0x1f2438, 0.8), jk = std(jacket, 0.55), vs = std(vest, 0.6);
+    const skin = std(0xdba885, 0.6), trousers = std(wet ? 0x15171b : 0x1f2438, wet ? 0.6 : 0.8), jk = std(jacket, 0.55), vs = std(vest, 0.6);
     const capsule = (r, h, m) => mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, h - 2 * r), 4, 12), m);
     this.hips = []; this.knees = []; this.shoulders = []; this.elbows = [];
     for (const sd of [-1, 1]) {
       const hip = new THREE.Group(); hip.position.set(sd * 0.1, 0, 0);
-      const thigh = capsule(0.078, 0.46, trousers); thigh.rotation.x = Math.PI / 2; thigh.position.z = -0.22; hip.add(thigh);
+      const thigh = capsule(wet ? 0.07 : 0.078, 0.46, trousers); thigh.rotation.x = Math.PI / 2; thigh.position.z = -0.22; hip.add(thigh);
       const knee = new THREE.Group(); knee.position.z = -0.44;
-      const shin = capsule(0.065, 0.46, trousers); shin.position.y = -0.22; knee.add(shin);
-      const shoe = mesh(new THREE.BoxGeometry(0.1, 0.08, 0.26), std(0xe6e6e6, 0.6)); shoe.position.set(0, -0.46, -0.07); knee.add(shoe);
+      const shin = capsule(wet ? 0.052 : 0.065, 0.46, trousers); shin.position.y = -0.22; knee.add(shin);
+      const shoe = mesh(wet ? new THREE.CapsuleGeometry(0.042, 0.17, 4, 10).rotateX(Math.PI / 2) : new THREE.BoxGeometry(0.1, 0.08, 0.26), std(wet ? 0x24272c : 0xe6e6e6, 0.6)); shoe.position.set(0, -0.46, -0.07); knee.add(shoe);
       hip.add(knee); this.root.add(hip);
       this.hips.push(hip); this.knees.push(knee);
     }
     this.torso = new THREE.Group(); this.root.add(this.torso);
-    const pelvis = mesh(new THREE.BoxGeometry(0.32, 0.16, 0.22), trousers); pelvis.position.y = 0.05; this.torso.add(pelvis);
+    const pelvis = mesh(wet ? new THREE.SphereGeometry(0.15, 14, 10).scale(1.08, 0.75, 0.85) : new THREE.BoxGeometry(0.32, 0.16, 0.22), trousers); pelvis.position.y = 0.05; this.torso.add(pelvis);
     const body = capsule(0.15, 0.58, jk); body.position.y = 0.33; this.torso.add(body);
     const vestN = capsule(0.19, 0.42, vs); vestN.position.y = 0.42; vestN.scale.set(1.05, 1, 0.82); this.torso.add(vestN);
-    const collar = mesh(new THREE.TorusGeometry(0.1, 0.05, 8, 16), vs); collar.rotation.x = Math.PI / 2; collar.position.y = 0.66; this.torso.add(collar);
+    if (wet) {
+      // giubbotto aderente: corpo a V, spallacci, fascia chiara; collo sottile
+      body.scale.set(1, 1, 0.8); vestN.scale.set(0.9, 1.12, 0.7); vestN.position.y = 0.42;
+      for (const sd of [-1, 1]) { const strap = capsule(0.04, 0.16, vs); strap.position.set(sd * 0.11, 0.6, 0); strap.rotation.z = sd * 0.9; this.torso.add(strap); }
+      const band = mesh(new THREE.CylinderGeometry(0.174, 0.174, 0.04, 24).scale(1, 1, 0.785), std(0xeef0f1, 0.6)); band.position.y = 0.4; this.torso.add(band);
+      const neck = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 12), jk); neck.position.y = 0.66; this.torso.add(neck);
+    }
+    const collar = mesh(new THREE.TorusGeometry(0.1, 0.05, 8, 16), vs); collar.rotation.x = Math.PI / 2; collar.position.y = 0.66; if (!wet) this.torso.add(collar);
     const head = mesh(new THREE.SphereGeometry(0.1, 16, 12), skin); head.position.y = 0.79; this.torso.add(head);
     const capM = std(cap, 0.7);
-    const capG = mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.07, 16), capM); capG.position.y = 0.865; this.torso.add(capG);
-    const visor = mesh(new THREE.BoxGeometry(0.15, 0.015, 0.12), capM); visor.position.set(0, 0.84, -0.13); this.torso.add(visor);
+    const capG = mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.07, 16), capM); capG.position.y = 0.865; if (!wet) this.torso.add(capG);
+    if (wet) {
+      // casco con la calotta bassa sulla nuca e il sottogola
+      const shell = mesh(new THREE.SphereGeometry(0.122, 20, 12, 0, 2 * Math.PI, 0, Math.PI * 0.56).rotateX(0.22), std(cap, 0.25)); shell.position.y = 0.805; this.torso.add(shell);
+      const chin = mesh(new THREE.TorusGeometry(0.098, 0.007, 6, 20), std(0x17191d, 0.7)); chin.rotation.y = Math.PI / 2; chin.position.y = 0.79; this.torso.add(chin);
+    }
+    const visor = mesh(new THREE.BoxGeometry(0.15, 0.015, 0.12), capM); visor.position.set(0, 0.84, -0.13); if (!wet) this.torso.add(visor);
     const glasses = mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), std(0x0d0d0d, 0.1)); glasses.position.set(0, 0.8, -0.095); this.torso.add(glasses);
     for (const sd of [-1, 1]) {
       const sh = new THREE.Group(); sh.position.set(sd * 0.22, 0.58, 0);
-      const upper = capsule(0.052, 0.32, jk); upper.position.y = -0.15; sh.add(upper);
+      const upper = capsule(wet ? 0.046 : 0.052, 0.32, jk); upper.position.y = -0.15; sh.add(upper);
       const el = new THREE.Group(); el.position.y = -0.3;
       const fore = capsule(0.046, 0.3, jk); fore.position.y = -0.14; el.add(fore);
-      const hand = mesh(new THREE.SphereGeometry(0.045, 10, 8), skin); hand.position.y = -0.3; el.add(hand);
+      const hand = mesh(new THREE.SphereGeometry(wet ? 0.04 : 0.045, 10, 8), wet ? std(0x2a2d33, 0.7) : skin); hand.position.y = -0.3; el.add(hand);
       sh.add(el); this.torso.add(sh);
       this.shoulders.push(sh); this.elbows.push(el);
     }
@@ -433,8 +450,17 @@ export class BoatModel {
   /** Moth: due montanti verticali con l'ala a T in fondo (quella davanti porta quasi tutto il peso, il flap sta sul bordo
    *  d'uscita), il castelletto del timone, il buttafuori con l'astina a prua. */
   buildMothFoils() {
-    const carbon = std(0x16181b, 0.25, 0.15), flap = std(0x3a3f46, 0.35), steel = std(0xd1d1d1, 0.2, 1);
-    const strut = (top, bottom, chord) => { const m = mesh(new THREE.CylinderGeometry(chord / 2, chord / 2, top - bottom, 20), carbon); m.scale.x = 0.14; m.position.y = (top + bottom) / 2; return m; };
+    const carbon = std(0x16181b, 0.25, 0.15), flap = std(0x3a3f46, 0.35), steel = std(0xd1d1d1, 0.2, 1), pale = std(0xe6e9ea, 0.22);
+    // montante: profilo a goccia sottile (bordo d'entrata tondo, d'uscita affilato), un po' rastremato in basso
+    const strut = (top, bottom, chord) => {
+      const pos = [], idx = [], N = 10, M = 18;
+      for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) {
+        const a = m / M * 2 * Math.PI, x = (1 - Math.cos(a)) / 2, c = chord * (1 - 0.18 * k / N), th = 0.6 * c * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+        pos.push(a < Math.PI ? th : -th, top + (bottom - top) * k / N, (x - 0.35) * c);
+        if (k && m) { const q = k * (M + 1) + m, r = q - M - 1; idx.push(r - 1, q - 1, r, r, q - 1, q); }
+      }
+      return mesh(geometry(pos, idx), new THREE.MeshStandardMaterial({ color: 0xe6e9ea, roughness: 0.22, side: THREE.DoubleSide }));
+    };
     // ala: pianta rastremata, punte arrotondate, spessore di un paio di centimetri
     const wing = (span, chord) => {
       const pos = [], idx = [], N = 24, M = 12, g = new THREE.Group();
@@ -448,13 +474,17 @@ export class BoatModel {
       return g;
     };
     this.board = new THREE.Group(); this.board.position.set(0, 0, D.BOARD_Z); this.tilt.add(this.board);
-    this.board.add(strut(0.5, -D.STRUT, 0.13)); const main = wing(0.98, 0.125); main.position.y = -D.STRUT; this.board.add(main);
+    this.board.add(strut(0.1, -D.STRUT, 0.115)); const main = wing(0.98, 0.125); main.position.y = -D.STRUT; this.board.add(main);
     this.rudderPivot = new THREE.Group(); this.rudderPivot.position.z = D.RUDDER_Z; this.tilt.add(this.rudderPivot);
-    this.rudderPivot.add(strut(0.5, -D.STRUT + 0.03, 0.11)); const aft = wing(0.78, 0.105); aft.position.y = -D.STRUT + 0.03; this.rudderPivot.add(aft);
-    for (const sd of [-1, 1]) for (const [y0, y1] of [[0.4, 0.42], [0.03, 0.16]]) this.tilt.add(rod(V(sd * 0.14, y0, HL - 0.02), V(0, y1, D.RUDDER_Z - 0.05), 0.012, carbon));
+    this.rudderPivot.add(strut(0.46, -D.STRUT + 0.03, 0.095)); const aft = wing(0.78, 0.105); aft.position.y = -D.STRUT + 0.03; this.rudderPivot.add(aft);
+    // castelletto carenato: un guscio di carbonio che si stringe dallo specchio al timone, e due tubi in basso
+    const box = [], w0 = halfBeam(1) * 0.9, z0 = HL - 0.01, z1 = D.RUDDER_Z - 0.05;
+    for (const [w, y0, y1, z] of [[w0, 0.24, sheer(1) - 0.01, z0], [0.02, 0.33, 0.44, z1]]) box.push(-w, y1, z, w, y1, z, w * 0.75, y0, z, -w * 0.75, y0, z);
+    this.tilt.add(mesh(geometry(box.concat(), [0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4, 4, 7, 6, 4, 6, 5]), new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.25, metalness: 0.15, side: THREE.DoubleSide, flatShading: true })));
+    for (const sd of [-1, 1]) this.tilt.add(rod(V(sd * w0 * 0.6, 0.07, z0), V(0, 0.16, z1), 0.009, carbon));
     for (const y of [0.42, 0.16]) { const g = mesh(new THREE.BoxGeometry(0.03, 0.03, 0.09), steel); g.position.set(0, y, D.RUDDER_Z - 0.05); this.tilt.add(g); }
     // buttafuori e astina: la muove update, con la punta sempre sull'acqua
-    this.tilt.add(rod(V(0, 0.4, -HL + 0.25), V(0, 0.46, -HL - 0.42), 0.012, carbon));
+    this.tilt.add(rod(V(0, 0.33, -HL + 0.3), V(0, 0.4, -HL - 0.42), 0.011, carbon));
     this.wand = mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 6), std(0xe8e23a, 0.5)); this.tilt.add(this.wand);
   }
 
@@ -768,20 +798,22 @@ export class BoatModel {
    *  sotto il bordo dove ci si siede. */
   buildMothDeck() {
     const black = std(0x17181b, 0.3, 0.1), pad = std(0x202227, 0.85), K = D.RACK, add = (m) => { this.tilt.add(m); return m; };
-    const net = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.93 });
+    const net = new THREE.MeshStandardMaterial({ map: mothNet(), roughness: 0.85, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }), air = std(0xe3e6e8, 0.45);
     const hb = (z) => halfBeam(tAt(z)), sh = (z) => sheer(tAt(z)), curve = (pts, r, mat, n = 32) => add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 10), mat));
     // u da 0 (scafo) a 1 (bordo), v da prua a poppa: il bordo e' piu' corto davanti
     const wing = (sd, u, v, dy = 0) => { const z0 = K.z0 + 0.36 * u, z = z0 + (K.z1 - z0) * v, h = hb(z) - 0.01; return V(sd * (h + (K.x - h) * u), sh(z) + 0.01 + K.up * u - 0.03 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) + dy, z); };
     const N = 12, M = 8, edge = (f) => Array.from({ length: 9 }, (_, k) => f(k / 8));
     for (const sd of [-1, 1]) {
-      const pos = [], idx = [];
-      for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) { const p = wing(sd, m / M, k / N); pos.push(p.x, p.y, p.z); if (k && m) { const q = k * (M + 1) + m, w = q - M - 1; if (sd > 0) idx.push(w - 1, q, w, w - 1, q - 1, q); else idx.push(w - 1, w, q, w - 1, q, q - 1); } }
-      add(mesh(geometry(pos, idx), net));
-      for (const v of [0, 1]) { curve(edge((k) => wing(sd, k, v, -0.012)), 0.018, black); add(rod(wing(sd, 0.62, v, -0.02), V(sd * hb(wing(sd, 0, v).z) * 0.9, 0.12, wing(sd, 0, v).z), 0.011, black)); }
+      const pos = [], idx = [], uv = [];
+      for (let k = 0; k <= N; k++) for (let m = 0; m <= M; m++) { const p = wing(sd, m / M, k / N); pos.push(p.x, p.y, p.z); uv.push(m / M, k / N); if (k && m) { const q = k * (M + 1) + m, w = q - M - 1; if (sd > 0) idx.push(w - 1, q, w, w - 1, q - 1, q); else idx.push(w - 1, w, q, w - 1, q, q - 1); } }
+      add(mesh(geometry(pos, idx, uv), net));
+      for (const v of [0, 1]) { curve(edge((k) => wing(sd, k, v, -0.012 + (v ? 0 : 0.03 * Math.sin(Math.PI * k)))), v ? 0.016 : 0.021, black); add(rod(wing(sd, 0.62, v, -0.02), V(sd * hb(wing(sd, 0, v).z) * 0.9, 0.12, wing(sd, 0, v).z), 0.011, black)); }
       curve(edge((k) => wing(sd, 1, k, -0.012)), 0.019, black);
       // cuscino sotto il bordo, cinghie per i piedi, fasce scure di rinforzo della rete
-      const a = wing(sd, 0.95, 0.05, -0.075), b = wing(sd, 0.95, 0.97, -0.075), p = mesh(new THREE.CapsuleGeometry(0.06, a.distanceTo(b) - 0.12, 6, 14), pad);
+      const a = wing(sd, 0.95, 0.05, -0.075), b = wing(sd, 0.95, 0.97, -0.075), p = mesh(new THREE.CapsuleGeometry(0.052, a.distanceTo(b) - 0.12, 8, 18), air);
       p.position.addVectors(a, b).multiplyScalar(0.5); p.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize()); add(p);
+      // manovre correnti: due cime colorate che girano sulla rete fino al bordo
+      for (const [v, u, col] of [[0.34, 0.8, 0x2f9e4f], [0.42, 0.8, 0xc9252f]]) add(rod(wing(sd, 0.02, v - 0.2, 0.012), wing(sd, u, v, 0.012), 0.004, std(col, 0.7), 5));
       for (const u of [0.3, 0.42]) add(rod(wing(sd, u, 0.2, 0.035), wing(sd, u, 0.9, 0.035), 0.01, pad, 6));
       for (const [u0, u1] of [[0, 0.07], [0.86, 0.99]]) { const q = [], t = []; for (let k = 0; k <= 8; k++) for (const u of [u0, u1]) { const w = wing(sd, u, k / 8, 0.004); q.push(w.x, w.y, w.z); if (k && u === u1) { const n = k * 2 + 1; if (sd > 0) t.push(n - 3, n - 1, n - 2, n - 2, n - 1, n); else t.push(n - 3, n - 2, n - 1, n - 2, n, n - 1); } } add(mesh(geometry(q, t), pad, false)); }
     }
@@ -790,7 +822,15 @@ export class BoatModel {
   buildRig() {
     const j70 = this.shape === 'j70', d470 = !!D.DINGHY;
     const paint = j70 || D.TWIN || D.SOLO ? std(0x17181b, 0.25, 0.2) : d470 ? std(0xb4b9be, 0.35, 0.7) : std(0xededed, 0.3, 0.2), mz = MAST_Z;
-    this.tilt.add(rod(V(0, j70 ? 0.9 : d470 ? FLOOR_Y : 1.0, mz), V(0, D.MAST_TOP, mz), D.MAST_R ?? 0.06, paint, 12));
+    if (D.BEND) {
+      const pts = Array.from({ length: 12 }, (_, k) => { const y = FLOOR_Y + (D.MAST_TOP - FLOOR_Y) * k / 11; return V(0, y, mz + D.BEND(y)); });
+      this.tilt.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, D.MAST_R, 12), paint));
+      // tasca d'inferitura: gira con la vela, la aggiorna updateMain
+      const n = SLEEVE_R + 1, idx = [];
+      for (let r = 1; r < n; r++) for (let m = 0; m < SLEEVE_M; m++) { const a = (r - 1) * SLEEVE_M + m, b = (r - 1) * SLEEVE_M + (m + 1) % SLEEVE_M; idx.push(a, b, a + SLEEVE_M, b, b + SLEEVE_M, a + SLEEVE_M); }
+      this.sleeve = mesh(geometry(new Array(n * SLEEVE_M * 3).fill(0), idx), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.55, side: THREE.DoubleSide }));
+      this.sleeve.frustumCulled = false; this.tilt.add(this.sleeve);
+    } else this.tilt.add(rod(V(0, j70 ? 0.9 : d470 ? FLOOR_Y : 1.0, mz), V(0, D.MAST_TOP, mz), D.MAST_R ?? 0.06, paint, 12));
     if (j70) {
       // una crocetta inclinata verso poppa, paterazzo sdoppiato in basso, asta in testa che lo tiene lontano dalla randa
       for (const s of [-1, 1]) {
@@ -805,9 +845,9 @@ export class BoatModel {
     } else if (D.SOLO) {
       // Moth: una crocetta, sartie alla radice delle ali
       for (const s of [-1, 1]) {
-        const chain = V(s * 0.5, 0.56, -0.12), sp = V(s * 0.3, 2.35, mz + 0.12);
-        this.tilt.add(rod(V(0, 2.35, mz), sp, 0.009, paint));
-        for (const [p, q] of [[chain, sp], [sp, V(0, STAY1.y, mz)]]) this.tilt.add(rod(p, q, 0.003, this.lineMat, 5));
+        const chain = V(s * 0.5, 0.58, -0.12), y = 2.5, z = mz + D.BEND(y), sp = V(s * 0.34, y + 0.03, z + 0.1);
+        this.tilt.add(rod(V(0, y, z), sp, 0.01, paint));
+        for (const [p, q] of [[chain, sp], [sp, STAY1]]) this.tilt.add(rod(p, q, 0.003, this.lineMat, 5));
       }
     } else if (D.TWIN) {
       // 49er: albero di carbonio, due ordini di crocette e quattro cavi del trapezio (due per lato)
@@ -846,16 +886,16 @@ export class BoatModel {
     this.boomPivot = new THREE.Group(); this.boomPivot.position.set(0, BOOM_Y - 0.05, mz); this.tilt.add(this.boomPivot);
     const plain = std(j70 || D.TWIN || D.SOLO ? 0x17181b : d470 ? 0xb4b9be : 0xf2f2f2, 0.3);
     this.boomMats = [0.42, 0.58].map((c) => [new THREE.MeshStandardMaterial({ roughness: 0.3 }), c]);
-    const boom = mesh(new THREE.BoxGeometry(d470 ? 0.055 : 0.08, d470 ? 0.075 : j70 ? 0.11 : 0.14, D.BOOM_L), [this.boomMats[0][0], this.boomMats[1][0], plain, plain, plain, plain]);
+    const boom = mesh(new THREE.BoxGeometry(D.SOLO ? 0.045 : d470 ? 0.055 : 0.08, d470 ? 0.075 : j70 ? 0.11 : 0.14, D.BOOM_L), [this.boomMats[0][0], this.boomMats[1][0], plain, plain, plain, plain]);
     boom.position.z = D.BOOM_L / 2 - 0.005;
     this.boomPivot.add(boom);
     // vang sotto il boma; sul Laser 4000 e' un puntone sopra il boma, che lascia libero il pozzetto
     if (D.SOLO) for (const s of [-1, 1]) this.boomPivot.add(rod(V(s * 0.03, -0.03, 0.85), V(s * 0.015, -0.42, 0.06), 0.011, std(0x17181b, 0.3)));
     else if (D.RACK) this.boomPivot.add(rod(V(0.035, 0.62, 0.05), V(0.035, 0.05, 0.85), 0.014, std(0x262626, 0.4)));
     else this.boomPivot.add(rod(V(0, -0.03, 0.95), V(0, -0.6, 0.12), 0.018, std(0x262626, 0.4)));
-    if (D.TWIN) {
+    if (D.TWIN || D.SOLO) {
       // la base della randa scende curva dal boma fino al piede dell'albero: un pezzo di tela che gira col boma
-      const sh = new THREE.Shape(); sh.moveTo(0.03, 0.03); sh.lineTo(1.3, 0.03); sh.quadraticCurveTo(0.62, -0.06, 0.34, -0.48); sh.quadraticCurveTo(0.2, -0.74, 0.04, -0.86); sh.closePath();
+      const sh = new THREE.Shape(); sh.moveTo(0.03, 0.03); if (D.SOLO) { sh.lineTo(1.75, 0.03); sh.quadraticCurveTo(0.8, -0.1, 0.42, -0.4); sh.lineTo(0.03, -0.46); } else { sh.lineTo(1.3, 0.03); sh.quadraticCurveTo(0.62, -0.06, 0.34, -0.48); sh.quadraticCurveTo(0.2, -0.74, 0.04, -0.86); } sh.closePath();
       const m = mesh(new THREE.ShapeGeometry(sh, 12), new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.5, side: THREE.DoubleSide })); m.rotation.y = -Math.PI / 2; this.boomPivot.add(m);
     }
     const boomBlock = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), std(0x151515, 0.4));
@@ -867,7 +907,7 @@ export class BoatModel {
     this.reefBundle.visible = false;
     this.boomPivot.add(this.reefBundle);
     // segnavento
-    this.windex = new THREE.Group(); this.windex.position.set(0, D.MAST_TOP + 0.05, mz); this.tilt.add(this.windex);
+    this.windex = new THREE.Group(); this.windex.position.set(0, D.MAST_TOP + 0.05, mz + (D.BEND ? D.BEND(D.MAST_TOP) : 0)); this.tilt.add(this.windex);
     const arrow = mesh(new THREE.BoxGeometry(0.02, 0.02, 0.55), std(0x000000)); arrow.position.z = -0.05; this.windex.add(arrow);
     const vane = mesh(new THREE.BoxGeometry(0.01, 0.14, 0.14), std(0xdd2222)); vane.position.z = 0.22; this.windex.add(vane);
   }
@@ -940,7 +980,7 @@ export class BoatModel {
   bowEye() { return this.tilt.localToWorld(V(0, sheer(0) + 0.03, -HL + 0.15)); }
 
   buildCrew() {
-    if (D.SOLO) { this.crew = [new Sailor(0xe62619, 0x17191d, 0xf2f2f2)]; this.out = 0; this.crew[0].root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(this.crew[0].root); return; }
+    if (D.SOLO) { this.crew = [new Sailor(0x1f6fd0, 0x17191d, 0xf4f5f5, true)]; this.out = 0; this.crew[0].root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.tilt.add(this.crew[0].root); return; }
     this.crew = [new Sailor(0xe62619, 0x26385f, 0xf2f2f2), new Sailor(0xffb80d, D.DINGHY ? 0x24282e : 0xebebeb, 0x1a4db3)];
     if (!D.DINGHY) this.crew.push(new Sailor(0x2a9fd8, 0x2b2b2b, 0xff6a00));      // sulle derive si e' in due
     this.out = 0;
@@ -1000,9 +1040,9 @@ export class BoatModel {
 
   buildSpray() {
     // spruzzi: piccole gocce nel mondo
-    this.spray = { n: 260, life: new Float32Array(260), vel: new Float32Array(260 * 3), next: 0, acc: 0 };
+    this.spray = { n: 480, life: new Float32Array(480), vel: new Float32Array(480 * 3), next: 0, acc: 0 };
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(260 * 3).fill(-9999), 3));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(480 * 3).fill(-9999), 3));
     this.sprayPoints = new THREE.Points(g, new THREE.PointsMaterial({ map: dropTexture(), size: 0.09, transparent: true, depthWrite: false, opacity: 0.85 }));
     this.sprayPoints.frustumCulled = false;
   }
@@ -1021,7 +1061,7 @@ export class BoatModel {
     const calm = 1 - 0.8 * flight(s); this.root.position.set(x, sm.heave * calm + (s.fly || 0), z);
     this.root.rotation.set(0, -rad(s.heading), 0);
     this.tilt.rotation.set(sm.pitch * calm, 0, -(rad(s.heel) + sm.roll * calm));
-    if (D.SOLO) { const h = 0.46 + Math.max(0, s.fly), a = Math.acos(clamp(h / 1.3, 0.05, 1)), p = V(0, 0.46, -HL - 0.4); this.setLine(this.wand, p, p.clone().add(V(0, -1.3 * Math.cos(a), 1.3 * Math.sin(a)))); }
+    if (D.SOLO) { const h = 0.4 + Math.max(0, s.fly), a = Math.acos(clamp(h / 1.3, 0.05, 1)), p = V(0, 0.4, -HL - 0.4); this.setLine(this.wand, p, p.clone().add(V(0, -1.3 * Math.cos(a), 1.3 * Math.sin(a)))); }
     // deriva del 470: ruota sul perno; lama del 4000: si sfila in su
     if (D.BOARD_UP) this.board.position.y = D.BOARD_UP * (s.cb || 0); else if (D.DINGHY) this.board.rotation.x = -rad(78) * (s.cb || 0);
     // scuffiata: sdraiata galleggia alta su un fianco (le casse d'aria), rovesciata un po' meno
@@ -1140,10 +1180,16 @@ export class BoatModel {
     for (const m of [this.extension, this.extGrip, this.extJoint, ...this.mainTail]) m.visible = show;
     // timoniere
     let t = tAt(D.HELM_Z), x = this.crewVis * (this.seatX(D.HELM_Z, q) - 0.17 + 0.1 * hike);
-    helm.root.position.set(x, seatY(D.HELM_Z, x) + 0.08, D.HELM_Z);
+    // Moth: seduta proprio sul bordo dell'ala, col corpo tutto fuori
+    if (D.SOLO) x += sideK * 0.17 * hike;
+    helm.root.position.set(x, seatY(D.HELM_Z, D.SOLO ? clamp(x, -1.1, 1.1) : x) + 0.08, D.HELM_Z);
     helm.root.rotation.set(0, (Math.PI / 2 - 0.25) * sideK, 0);
     helm.sit(hike, 0.4);
-    if (D.SOLO) for (const n of [0, 1]) { helm.knees[n].rotation.x = -1.42 + 0.17 * hike; helm.hips[n].rotation.x = 0.42 - 0.12 * hike; }      // ginocchia raccolte, coi piedi sulla rete
+    if (D.SOLO) {
+      // gambe distese sulla rete fino alle cinghie; piu' vento, piu' busto fuori
+      helm.torso.rotation.x += 0.42 * hike;
+      for (const n of [0, 1]) { helm.hips[n].rotation.x = 0.14 - 0.17 * hike + 0.05 * n; helm.knees[n].rotation.x = 0.8 + 0.22 * hike - 0.12 * n; }
+    }
     if (helmExt > 0.02) this.trapeze(helm, sd, helmExt, D.HELM_Z);
     this.steer(helm, s, sideK, true, helmExt > 0.02);
     // l'altra mano (quella di prua) tiene la scotta della randa che esce dal bozzello sulla panca
@@ -1470,15 +1516,28 @@ export class BoatModel {
       const f = r / R, y = BOOM_Y + f * Hv, fo = (drop + f * Hv) / H;
       const chord = mainChord(fo, D.MAIN_W);
       const a = rad(s.mainAngle + side * twist * f);
-      const dx = Math.sin(a), dz = Math.cos(a), nx = Math.cos(a) * side, nz = -Math.sin(a) * side;
+      const dx = Math.sin(a), dz = Math.cos(a), nx = Math.cos(a) * side, nz = -Math.sin(a) * side, luffZ = MAST_Z + (D.BEND ? D.BEND(y) : 0);
       for (let c = 0; c <= C; c++) {
         const xc = c / C, prof = 4.83 * xc * Math.pow(1 - xc, 1.3);
         let belly = 0.1 * chord * prof * (1 - 0.3 * f) * fill;
         if (s.mainLuff > 0) belly += 0.07 * chord * prof * s.mainLuff * Math.sin(time * 13 - xc * 9 + f * 5);
         pts[i++] = dx * xc * chord + nx * belly;
         pts[i++] = y;
-        pts[i++] = MAST_Z + dz * xc * chord + nz * belly;
+        pts[i++] = luffZ + dz * xc * chord + nz * belly;
       }
+    }
+    if (this.sleeve) {
+      // profilo a goccia lungo 20 cm intorno all'albero, girato come la vela a quella quota
+      const p = this.sleeve.geometry.attributes.position;
+      for (let r = 0; r <= SLEEVE_R; r++) {
+        const y = BOOM_Y - 0.5 * (r === 0) + (HEAD_Y - BOOM_Y) * r / SLEEVE_R, f = clamp((y - BOOM_Y) / H, 0, 1), a = rad(s.mainAngle + side * twist * f), k = 1 - 0.35 * f, z = MAST_Z + D.BEND(y), chord = mainChord(f, D.MAIN_W);
+        for (let m = 0; m < SLEEVE_M; m++) {
+          const g = m / SLEEVE_M * 2 * Math.PI, q = (1 - Math.cos(g)) / 2, along = (q * 0.24 - 0.04) * k, xc = clamp(along / chord, 0, 1);
+          const w = Math.sin(g) * 0.042 * k * Math.sqrt(1 - q * 0.9) + side * 0.1 * chord * 4.83 * xc * Math.pow(1 - xc, 1.3) * (1 - 0.3 * f) * fill;
+          p.setXYZ(r * SLEEVE_M + m, Math.sin(a) * along + Math.cos(a) * w, y, z + Math.cos(a) * along - Math.sin(a) * w);
+        }
+      }
+      p.needsUpdate = true; this.sleeve.geometry.computeVertexNormals();
     }
     this.writeSail(this.main, pts);
   }
@@ -1647,13 +1706,23 @@ export class BoatModel {
     const sp = this.spray, arr = this.sprayPoints.geometry.attributes.position.array;
     // in volo la prua non tocca: schizzano solo i due montanti, poco, dove tagliano l'acqua
     const up = flight(s);
-    sp.acc += Math.max(0, speed - 4.5) * (0.4 + waves.amp * 4) * 70 * dt * (D.SOLO ? 0.45 - 0.3 * up : 1);
-    const bowW = up > 0.5 ? new THREE.Vector3(0, 0.05 - s.fly, sp.next % 3 ? D.BOARD_Z : D.RUDDER_Z) : new THREE.Vector3(0, 0.35, -HL + 0.55).applyMatrix4(this.tilt.matrixWorld);
+    sp.acc += Math.max(0, speed - 4.5) * (0.4 + waves.amp * 4) * 70 * dt * (D.SOLO ? 0.45 + 0.75 * up : 1);
+    const flying = up > 0.5;
+    const from = (k) => { const p = flying ? V(0, -s.fly, k % 3 ? D.BOARD_Z : D.RUDDER_Z) : V(0, 0.35, -HL + 0.55); p.applyMatrix4(this.tilt.matrixWorld); if (flying) p.y = 0.04; return p; };
     const fw = dirVec(s.heading);
     while (sp.acc >= 1) {
       sp.acc -= 1;
       const out = Math.random() < 0.5 + clamp(s.heel / 60, -0.3, 0.3) ? 1 : -1;     // di piu' sottovento
       const k = sp.next; sp.next = (sp.next + 1) % sp.n;
+      const bowW = from(k);
+      if (flying) {
+        // pennacchio dei montanti: goccioline che restano quasi ferme mentre la barca scappa via
+        const q = Math.random(), w = out * (0.15 + Math.random() * 0.5), cs = Math.cos(rad(s.heading)), sn = Math.sin(rad(s.heading)), back = q * speed * 0.514 * dt;
+        arr[k * 3] = bowW.x - fw.x * back; arr[k * 3 + 1] = 0.04; arr[k * 3 + 2] = bowW.z + fw.y * back;
+        sp.vel[k * 3] = fw.x * 1.2 + cs * w; sp.vel[k * 3 + 1] = 0.7 + Math.random() * (0.5 + speed * 0.07); sp.vel[k * 3 + 2] = -fw.y * 1.2 + sn * w;
+        sp.life[k] = 0.35 + Math.random() * 0.4;
+        continue;
+      }
       arr[k * 3] = bowW.x + out * Math.cos(rad(s.heading)) * 0.3 + (Math.random() - 0.5) * 0.3; arr[k * 3 + 1] = bowW.y; arr[k * 3 + 2] = bowW.z + out * Math.sin(rad(s.heading)) * 0.3 + (Math.random() - 0.5) * 0.3;
       const sideways = out * (0.6 + Math.random() * 2);
       sp.vel[k * 3] = fw.x * 1.5 + Math.cos(rad(s.heading)) * sideways;
@@ -1678,6 +1747,7 @@ export class BoatModel {
       sp.vel[k * 3 + 1] -= 9.8 * dt;
       arr[k * 3] += sp.vel[k * 3] * dt; arr[k * 3 + 1] += sp.vel[k * 3 + 1] * dt; arr[k * 3 + 2] += sp.vel[k * 3 + 2] * dt;
     }
+    this.sprayPoints.material.size = flying ? 0.075 : 0.09;
     this.sprayPoints.geometry.attributes.position.needsUpdate = true;
   }
 }
