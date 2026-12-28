@@ -228,9 +228,9 @@ function sailMaterial(map, sunDir) {
 
 /** Una persona dell'equipaggio: gambe e braccia snodate, cerata e giubbotto salvagente. Guarda verso -Z. */
 class Sailor {
-  /** wet: in muta aderente e casco, giubbotto stretto (Moth); 'muta': solo la muta e il cappello australiano (4000 nuovo),
-   *  e allora vest e' il colore dei pannelli sulle spalle e sulle braccia. */
-  constructor(vest, jacket, cap, wet = false) {
+  /** wet: in muta aderente e casco, giubbotto stretto (Moth); 'muta': solo la muta e il cappello australiano, o con peak il
+   *  cappellino con la visiera (4000 nuovo); allora vest e' il colore dei pannelli sulle spalle e sulle braccia. */
+  constructor(vest, jacket, cap, wet = false, peak = false) {
     this.root = new THREE.Group();
     const bare = wet === 'muta';
     const skin = std(0xdba885, 0.6), trousers = std(wet ? 0x15171b : 0x1f2438, wet ? 0.6 : 0.8), jk = std(jacket, 0.55), vs = std(vest, 0.6);
@@ -265,15 +265,28 @@ class Sailor {
     const head = mesh(new THREE.SphereGeometry(0.1, 16, 12), skin); head.position.y = 0.79; this.torso.add(head);
     const capM = std(cap, 0.7);
     const capG = mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.07, 16), capM); capG.position.y = 0.865; if (!wet) this.torso.add(capG);
-    if (bare) {
-      // cappello australiano: tesa larga e morbida, un po' rialzata ai lati, fascia scura e sottogola
-      const P = [[0, 0.115], [0.05, 0.112], [0.085, 0.092], [0.1, 0.05], [0.106, 0], [0.15, -0.006], [0.19, -0.02], [0.215, -0.04]].map(([x, y]) => new THREE.Vector2(x, y));
-      const g = new THREE.LatheGeometry(P, 32), q = g.attributes.position;
-      for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), r = Math.hypot(x, z), k = clamp((r - 0.106) / 0.11, 0, 1); q.setY(i, q.getY(i) + 0.05 * k * (x / (r || 1)) ** 2); }
+    if (bare && peak) {
+      // cappellino: calotta tonda a spicchi, bottone in cima e visiera curva
+      const dome = mesh(new THREE.SphereGeometry(0.108, 20, 10, 0, 2 * Math.PI, 0, Math.PI * 0.5).scale(1, 0.92, 1.04), capM); dome.position.y = 0.818; this.torso.add(dome);
+      const button = mesh(new THREE.SphereGeometry(0.01, 8, 6), capM); button.position.y = 0.919; this.torso.add(button);
+      const g = new THREE.CircleGeometry(0.088, 20, 0, Math.PI).rotateX(-Math.PI / 2).scale(1, 1, 1.35), q = g.attributes.position;
+      for (let k = 0; k < q.count; k++) q.setY(k, -2 * q.getX(k) ** 2 - 0.12 * Math.abs(q.getZ(k)));
       g.computeVertexNormals();
-      const hat = mesh(g, new THREE.MeshStandardMaterial({ color: cap, roughness: 0.9, side: THREE.DoubleSide })); hat.position.y = 0.835; this.torso.add(hat);
-      const ribbon = mesh(new THREE.CylinderGeometry(0.105, 0.109, 0.026, 24), std(0x3b3128, 0.8)); ribbon.position.y = 0.852; this.torso.add(ribbon);
-      const chin = mesh(new THREE.TorusGeometry(0.102, 0.004, 6, 20), std(0x3b3128, 0.8)); chin.rotation.y = Math.PI / 2; chin.position.y = 0.79; this.torso.add(chin);
+      const bill = mesh(g, new THREE.MeshStandardMaterial({ color: cap, roughness: 0.7, side: THREE.DoubleSide })); bill.position.set(0, 0.842, -0.075); this.torso.add(bill);
+    } else if (bare) {
+      // cappello australiano zuppo: tesa corta ripiegata in su ai lati, molle davanti e dietro; la tela bagnata e' piu' scura verso il bordo
+      const P = [[0, 0.092], [0.045, 0.094], [0.08, 0.078], [0.098, 0.04], [0.103, 0], [0.122, -0.004], [0.14, -0.009], [0.157, -0.016], [0.172, -0.026]].map(([x, y]) => new THREE.Vector2(x, y));
+      const g = new THREE.LatheGeometry(P, 40), q = g.attributes.position, col = [], dry = new THREE.Color(cap), soaked = new THREE.Color(cap).multiplyScalar(0.15);
+      for (let k = 0; k < q.count; k++) {
+        const x = q.getX(k), z = q.getZ(k), r = Math.hypot(x, z) || 1, f = clamp((r - 0.103) / 0.069, 0, 1) * (r < 1 ? 1 : 0), a = Math.atan2(x, z), side = (x / r) ** 2;
+        const fold = f * side ** 1.5, wave = 0.007 * f * Math.sin(a * 5 + 1);
+        q.setXYZ(k, x * (1 - 0.3 * fold), q.getY(k) + 0.082 * fold - 0.014 * f * (1 - side) + wave, z * (1 + 0.05 * f));
+        const c = dry.clone().lerp(soaked, clamp(0.5 + 0.5 * f + 0.28 * Math.sin(a * 3 + q.getY(k) * 40), 0, 1)); col.push(c.r, c.g, c.b);
+      }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+      const hat = mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide })); hat.position.y = 0.835; this.torso.add(hat);
+      const ribbon = mesh(new THREE.CylinderGeometry(0.102, 0.106, 0.022, 24), std(0x2e261f, 0.5)); ribbon.position.y = 0.849; this.torso.add(ribbon);
+      const chin = mesh(new THREE.TorusGeometry(0.102, 0.004, 6, 20), std(0x2e261f, 0.8)); chin.rotation.y = Math.PI / 2; chin.position.y = 0.79; this.torso.add(chin);
     } else if (wet) {
       // casco con la calotta bassa sulla nuca e il sottogola
       const shell = mesh(new THREE.SphereGeometry(0.122, 20, 12, 0, 2 * Math.PI, 0, Math.PI * 0.56).rotateX(0.22), std(cap, 0.25)); shell.position.y = 0.805; this.torso.add(shell);
@@ -1030,7 +1043,7 @@ export class BoatModel {
       return;
     }
     if (D.BARE_CREW) {
-      this.crew = [new Sailor(0x9aa3aa, 0x17191d, 0xc9b184, 'muta'), new Sailor(0x2d6fb5, 0x17191d, 0x8d7b55, 'muta')]; this.out = 0;
+      this.crew = [new Sailor(0x9aa3aa, 0x17191d, 0xc9b184, 'muta'), new Sailor(0x2d6fb5, 0x17191d, 0xf2f2f2, 'muta', true)]; this.out = 0;
       // chi va al trapezio ha comunque la cintura col gancio
       const belt = mesh(new THREE.CylinderGeometry(0.162, 0.168, 0.12, 20).scale(1.05, 1, 0.8), std(0x2b2f36, 0.7)); belt.position.y = 0.14;
       const hook = mesh(new THREE.BoxGeometry(0.09, 0.045, 0.02), std(0xd1d1d1, 0.2, 1)); hook.position.set(0, 0.15, -0.138); this.crew[1].torso.add(belt, hook);
